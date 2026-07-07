@@ -1,0 +1,179 @@
+<?php
+namespace App\Livewire\Akreditasi;
+
+use Livewire\Component;
+use Livewire\Attributes\Layout;
+use App\Models\ProgramStudi;
+use App\Models\TahunAkademik;
+use App\Models\InstrumentCriteria;
+use App\Models\InstrumentIndicator;
+use App\Models\IndicatorAchievement;
+use App\Models\AkreditasiInstrument;
+use App\Models\UnitKerja;
+use App\Services\AkreditasiScoreService;
+
+#[Layout('layouts.app')]
+class Capaian extends Component
+{
+    public string $scope = 'prodi';   // 'prodi' | 'institusi'
+    public ?int $prodiId     = null;
+    public ?int $unitKerjaId = null;
+    public ?int $taId        = null;
+    public string $activeTab = '';
+    public array $scores     = []; // [indicator_id => skor]
+    public array $meta       = []; // [indicator_id => ['metode'=>..,'sumber'=>..]]
+
+    public function mount(): void
+    {
+        $this->taId        = TahunAkademik::aktif()?->id;
+        $this->unitKerjaId = UnitKerja::where('tipe_unit', 'universitas')->value('id');
+    }
+
+    public function updatedScope(): void     { $this->activeTab = ''; $this->loadScores(); }
+    public function updatedProdiId(): void   { $this->loadScores(); }
+    public function updatedTaId(): void      { $this->loadScores(); }
+    public function updatedActiveTab(): void {}
+
+    /** Boleh isi capaian untuk lingkup terpilih? (institusi: pengelola institusi; prodi: lingkup prodinya). */
+    private function bisaKelolaScope(): bool
+    {
+        $u = auth()->user();
+        if (!$u->can('akreditasi.manage')) return false;
+        return $this->scope === 'institusi'
+            ? $u->canAccessAllProdi()
+            : $u->canManageAkreditasiProdi($this->prodiId);
+    }
+
+    /** Instrumen aktif sesuai scope. */
+    protected function instrumenAktif(): ?AkreditasiInstrument
+    {
+        return $this->scope === 'institusi'
+            ? AkreditasiInstrument::where('level', 'institusi')->first()
+            : ($this->prodiId ? ProgramStudi::find($this->prodiId)?->instrument : null);
+    }
+
+    /** Tambahkan filter scope (prodi/institusi) ke query achievement. */
+    protected function achScope($query)
+    {
+        return $this->scope === 'institusi'
+            ? $query->whereNull('program_studi_id')->where('unit_kerja_id', $this->unitKerjaId)
+            : $query->where('program_studi_id', $this->prodiId)->whereNull('unit_kerja_id');
+    }
+
+    protected function targetSiap(): bool
+    {
+        return $this->taId && ($this->scope === 'institusi' ? (bool) $this->unitKerjaId : (bool) $this->prodiId);
+    }
+
+    private function loadScores(): void
+    {
+        $this->scores = [];
+        $this->meta   = [];
+        if (! $this->targetSiap()) return;
+
+        $this->achScope(IndicatorAchievement::where('tahun_akademik_id', $this->taId))
+            ->each(function ($a) {
+                $key = (string) $a->instrument_indicator_id;
+                $this->scores[$key] = (string) ($a->skor ?? '');
+                $this->meta[$key]   = ['metode' => $a->metode, 'sumber' => $a->sumber_detail];
+            });
+    }
+
+    public function setRentang(int $indicatorId, int $rentang): void
+    {
+        // Mengubah konfigurasi instrumen (berlaku lintas prodi) → khusus pengelola institusi.
+        abort_unless(auth()->user()->can('akreditasi.manage') && auth()->user()->canAccessAllProdi(), 403);
+        if (!in_array($rentang, [1, 3, 5], true)) return;
+        InstrumentIndicator::where('id', $indicatorId)->update(['rentang_tahun' => $rentang]);
+        session()->flash('success', 'Rentang tahun indikator diperbarui.');
+    }
+
+    public function recomputeAuto(): void
+    {
+        abort_unless($this->bisaKelolaScope(), 403);
+        if (! $this->targetSiap()) {
+            session()->flash('error', 'Lengkapi pilihan lingkup & tahun akademik terlebih dahulu.');
+            return;
+        }
+
+        $svc = app(AkreditasiScoreService::class);
+        $hasil = $this->scope === 'institusi'
+            ? $svc->recomputeForInstitusi($this->unitKerjaId, $this->instrumenAktif()->id, $this->taId)
+            : $svc->recomputeForProdi($this->prodiId, $this->taId);
+
+        $this->loadScores();
+        session()->flash('success', 'Hitung otomatis dari PPEPP selesai. ' . $hasil['pesan']);
+    }
+
+    public function saveCriteria(int $criteriaId): void
+    {
+        abort_unless($this->bisaKelolaScope(), 403);
+        if (! $this->targetSiap()) {
+            session()->flash('error', 'Lengkapi pilihan lingkup & tahun akademik terlebih dahulu.');
+            return;
+        }
+
+        $criteria = InstrumentCriteria::with('indicators')->findOrFail($criteriaId);
+
+        foreach ($criteria->indicators as $ind) {
+            // Indikator otomatis tidak boleh ditimpa input manual — dihitung dari PPEPP.
+            if ($ind->isOtomatis()) continue;
+
+            $key  = (string) $ind->id;
+            $skor = isset($this->scores[$key]) && $this->scores[$key] !== ''
+                ? min((float) $ind->skor_maks, max(0, (float) $this->scores[$key]))
+                : null;
+
+            IndicatorAchievement::updateOrCreate(
+                [
+                    'instrument_indicator_id' => $ind->id,
+                    'program_studi_id'        => $this->scope === 'institusi' ? null : $this->prodiId,
+                    'unit_kerja_id'           => $this->scope === 'institusi' ? $this->unitKerjaId : null,
+                    'tahun_akademik_id'       => $this->taId,
+                ],
+                [
+                    'skor'       => $skor,
+                    'metode'     => 'rubrik',
+                    'created_by' => auth()->id(),
+                ]
+            );
+        }
+
+        session()->flash('success', "Skor rubrik kriteria \"{$criteria->nama}\" berhasil disimpan.");
+    }
+
+    public function render(): \Illuminate\View\View
+    {
+        $prodis         = ProgramStudi::with('instrument')->where('is_active', true)->when(($ids = auth()->user()->accessibleProdiIds()) !== null, fn ($q) => $q->whereIn('id', $ids ?? []))->orderBy('nama')->get();
+        $tahunAkademiks = TahunAkademik::orderByDesc('tahun_mulai')->get();
+        $univNama       = $this->unitKerjaId ? (UnitKerja::find($this->unitKerjaId)?->nama_unit ?? 'Universitas') : 'Universitas';
+
+        $instrument      = $this->instrumenAktif();
+        $criterias       = collect();
+        $filledCount     = 0;
+        $totalIndicators = 0;
+
+        if ($instrument) {
+            $criterias = InstrumentCriteria::where('akreditasi_instrument_id', $instrument->id)
+                ->with('indicators')->orderBy('urutan')->get();
+
+            if ($this->activeTab === '' && $criterias->isNotEmpty()) {
+                $this->activeTab = $criterias->first()->kode;
+            }
+            $totalIndicators = $criterias->sum(fn ($c) => $c->indicators->count());
+
+            if ($this->targetSiap()) {
+                $filledCount = $this->achScope(
+                    IndicatorAchievement::where('tahun_akademik_id', $this->taId)->whereNotNull('skor')
+                )->count();
+            }
+        }
+
+        $activeCriteria = $criterias->firstWhere('kode', $this->activeTab);
+
+        return view('livewire.akreditasi.capaian', compact(
+            'prodis', 'tahunAkademiks', 'univNama', 'instrument', 'criterias',
+            'activeCriteria', 'filledCount', 'totalIndicators'
+        ));
+    }
+}

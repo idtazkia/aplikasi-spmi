@@ -1,0 +1,382 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\IndicatorAchievement;
+use App\Models\InstrumentCriteria;
+use App\Models\InstrumentIndicator;
+use App\Models\ProgramStudi;
+use App\Models\SasaranMutu;
+use App\Models\StandarMutu;
+use App\Models\TracerAlumni;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Menghitung skor capaian indikator akreditasi OTOMATIS dari data siklus PPEPP,
+ * sehingga prediksi peringkat menjadi HASIL evaluasi mutu — bukan input manual.
+ *
+ * Sumber per metode_skor indikator:
+ *   - auto_sasaran : capaian Sasaran Mutu yang tertaut (pivot akreditasi_mappings)
+ *   - auto_tracer  : data Tracer Study (mis. rata-rata IPK lulusan)
+ *   - auto_lkps    : data kuantitatif LKPS (menyusul — belum terstruktur)
+ *   - rubrik       : TIDAK disentuh (dinilai via pilih level rubrik di UI)
+ */
+class AkreditasiScoreService
+{
+    /**
+     * Hitung ulang seluruh skor otomatis untuk satu prodi + tahun akademik.
+     * @return array ringkasan: dihitung, pending, dilewati(rubrik)
+     */
+    public function recomputeForProdi(int $prodiId, int $tahunAkademikId): array
+    {
+        $prodi = ProgramStudi::with('instrument')->findOrFail($prodiId);
+        if (!$prodi->instrument) {
+            return ['dihitung' => 0, 'pending' => 0, 'rubrik' => 0, 'pesan' => 'Prodi belum punya instrumen akreditasi.'];
+        }
+
+        $kriteriaIds = InstrumentCriteria::where('akreditasi_instrument_id', $prodi->instrument->id)->pluck('id');
+        $indikators  = InstrumentIndicator::whereIn('instrument_criteria_id', $kriteriaIds)->get();
+
+        $dihitung = 0; $pending = 0; $rubrik = 0;
+
+        foreach ($indikators as $ind) {
+            if (!$ind->isOtomatis()) { $rubrik++; continue; }
+
+            $hasil = match ($ind->metode_skor) {
+                'auto_sasaran' => $this->dariSasaranMutu($ind, $tahunAkademikId),
+                'auto_tracer'  => $this->dariTracer($ind, $prodiId, $tahunAkademikId),
+                'auto_lkps'    => $this->dariLkps($ind, $prodiId, $tahunAkademikId),
+                default        => null,
+            };
+
+            if ($hasil === null) {
+                // Tak bisa dihitung (data belum ada) → bersihkan skor otomatis basi.
+                IndicatorAchievement::where('instrument_indicator_id', $ind->id)
+                    ->where('program_studi_id', $prodiId)
+                    ->where('tahun_akademik_id', $tahunAkademikId)
+                    ->whereNull('unit_kerja_id')
+                    ->where('metode', 'otomatis')
+                    ->delete();
+                $pending++;
+                continue;
+            }
+
+            IndicatorAchievement::updateOrCreate(
+                [
+                    'instrument_indicator_id' => $ind->id,
+                    'program_studi_id'        => $prodiId,
+                    'tahun_akademik_id'       => $tahunAkademikId,
+                    'unit_kerja_id'           => null,
+                ],
+                [
+                    'nilai'         => $hasil['nilai'],
+                    'skor'          => $hasil['skor'],
+                    'metode'        => 'otomatis',
+                    'sumber_detail' => $hasil['sumber'],
+                    'dihitung_at'   => now(),
+                    'created_by'    => auth()->id() ?? 1,
+                ]
+            );
+            $dihitung++;
+        }
+
+        return [
+            'dihitung' => $dihitung,
+            'pending'  => $pending,
+            'rubrik'   => $rubrik,
+            'pesan'    => "Otomatis dihitung: {$dihitung}, menunggu data: {$pending}, via rubrik: {$rubrik}.",
+        ];
+    }
+
+    /**
+     * Hitung ulang skor otomatis untuk akreditasi tingkat INSTITUSI
+     * (Universitas → BAN-PT IAPT). Disimpan dgn unit_kerja_id, tanpa prodi.
+     */
+    public function recomputeForInstitusi(int $unitKerjaId, int $instrumentId, int $tahunAkademikId): array
+    {
+        $kriteriaIds = InstrumentCriteria::where('akreditasi_instrument_id', $instrumentId)->pluck('id');
+        $indikators  = InstrumentIndicator::whereIn('instrument_criteria_id', $kriteriaIds)->get();
+
+        $dihitung = 0; $pending = 0; $rubrik = 0;
+        foreach ($indikators as $ind) {
+            if (!$ind->isOtomatis()) { $rubrik++; continue; }
+            $hasil = match ($ind->metode_skor) {
+                'auto_sasaran' => $this->dariSasaranMutu($ind, $tahunAkademikId),
+                'auto_lkps'    => $this->dariLkpsInstitusi($ind, $tahunAkademikId),
+                default        => null,
+            };
+            if ($hasil === null) {
+                // Tak bisa dihitung → bersihkan skor otomatis basi (mis. metode/formula berubah).
+                IndicatorAchievement::where('instrument_indicator_id', $ind->id)
+                    ->whereNull('program_studi_id')
+                    ->where('unit_kerja_id', $unitKerjaId)
+                    ->where('tahun_akademik_id', $tahunAkademikId)
+                    ->where('metode', 'otomatis')
+                    ->delete();
+                $pending++;
+                continue;
+            }
+
+            IndicatorAchievement::updateOrCreate(
+                [
+                    'instrument_indicator_id' => $ind->id,
+                    'program_studi_id'        => null,
+                    'unit_kerja_id'           => $unitKerjaId,
+                    'tahun_akademik_id'       => $tahunAkademikId,
+                ],
+                [
+                    'nilai' => $hasil['nilai'], 'skor' => $hasil['skor'],
+                    'metode' => 'otomatis', 'sumber_detail' => $hasil['sumber'],
+                    'dihitung_at' => now(), 'created_by' => auth()->id() ?? 1,
+                ]
+            );
+            $dihitung++;
+        }
+
+        return [
+            'dihitung' => $dihitung, 'pending' => $pending, 'rubrik' => $rubrik,
+            'pesan' => "Institusi — otomatis: {$dihitung}, menunggu data: {$pending}, rubrik: {$rubrik}.",
+        ];
+    }
+
+    /**
+     * Skor dari rata-rata capaian Sasaran Mutu yang tertaut ke indikator.
+     * Konversi: skor = (capaian% / 100) × skor_maks, dibatasi skor_maks.
+     */
+    protected function dariSasaranMutu(InstrumentIndicator $ind, int $tahunAkademikId): ?array
+    {
+        $sasarans = $ind->mappings()
+            ->where('mappable_type', SasaranMutu::class)
+            ->with('mappable')
+            ->get()
+            ->pluck('mappable')
+            ->filter();
+
+        if ($sasarans->isEmpty()) return null;
+
+        $tsTahun = \App\Models\TahunAkademik::find($tahunAkademikId)?->tahun_mulai;
+        if (!$tsTahun) return null;
+        $window = $this->tahunWindow($tsTahun, $ind);
+
+        // Capaian per sasaran per tahun (realisasi pada tahun akademik ybs)
+        $capaians = [];
+        foreach ($sasarans as $s) {
+            if (!$s->target_nilai) continue;
+            foreach ($window as $y) {
+                $r = \App\Models\SasaranMutuRealization::where('sasaran_mutu_id', $s->id)
+                    ->whereBetween('tanggal_realisasi', ["{$y}-07-01", ($y + 1) . "-06-30"])
+                    ->orderByDesc('tanggal_realisasi')->first();
+                if ($r) $capaians[] = ($r->nilai_aktual / $s->target_nilai) * 100;
+            }
+        }
+
+        if (empty($capaians)) return null; // belum ada realisasi dalam rentang → pending
+
+        $avgCapaian = array_sum($capaians) / count($capaians);
+        $skorMaks   = (float) $ind->skor_maks;
+        $skor       = min($skorMaks, round($avgCapaian / 100 * $skorMaks, 2));
+
+        $sumber = count($window) === 1
+            ? "Capaian Sasaran Mutu ({$this->windowLabel($ind)}): " . round($avgCapaian, 1) . '%'
+            : 'Rata-rata capaian ' . count($capaians) . " data ({$this->windowLabel($ind)}): " . round($avgCapaian, 1) . '%';
+
+        return ['nilai' => round($avgCapaian, 2), 'skor' => $skor, 'sumber' => $sumber];
+    }
+
+    /**
+     * Skor dari Tracer Study (IPK lulusan) — per tahun lulus dalam rentang TS.
+     */
+    protected function dariTracer(InstrumentIndicator $ind, int $prodiId, int $tahunAkademikId): ?array
+    {
+        if (stripos($ind->nama, 'IPK') === false) {
+            return null; // indikator tracer lain menyusul
+        }
+
+        $tsTahun = \App\Models\TahunAkademik::find($tahunAkademikId)?->tahun_mulai;
+        if (!$tsTahun) return null;
+        $years = $this->tahunWindow($tsTahun, $ind);
+
+        // Rata-rata IPK lulusan yang lulus dalam jendela tahun (rentang + offset)
+        $avgIpk = TracerAlumni::where('program_studi_id', $prodiId)
+            ->whereIn('tahun_lulus', $years)
+            ->avg('ipk');
+        if ($avgIpk === null) return null;
+
+        $skor = min((float) $ind->skor_maks, round((float) $avgIpk, 2));
+        $sumber = count($years) === 1
+            ? "IPK lulusan ({$this->windowLabel($ind)}): " . round((float) $avgIpk, 2)
+            : 'Rata-rata IPK lulusan ' . count($years) . " th ({$this->windowLabel($ind)}): " . round((float) $avgIpk, 2);
+
+        return ['nilai' => round((float) $avgIpk, 2), 'skor' => $skor, 'sumber' => $sumber];
+    }
+
+    /**
+     * Skor dari metrik LKPS dengan RENTANG indikator (TS, TS-1, …):
+     * hitung nilai formula per tahun dalam rentang, lalu rata-rata,
+     * baru dikonversi via ambang ke skor.
+     * $tahunAkademikId = semester acuan (TS); tahunnya dipakai sebagai TS.
+     */
+    protected function dariLkps(InstrumentIndicator $ind, int $prodiId, int $tahunAkademikId): ?array
+    {
+        if (empty($ind->formula) || empty($ind->lkps_ambang)) {
+            return null; // rumus/ambang belum didefinisikan → pending
+        }
+
+        $tsTahun = \App\Models\TahunAkademik::find($tahunAkademikId)?->tahun_mulai;
+        if (!$tsTahun) return null;
+
+        $evaluator = app(LkpsFormulaEvaluator::class);
+
+        // Nilai formula per tahun dalam jendela (rentang + offset)
+        $perTahun = [];
+        foreach ($this->tahunWindow($tsTahun, $ind) as $tahun) {
+            $taId = $this->repSemesterId($tahun);
+            if (!$taId) continue;
+
+            $metrics = \App\Models\LkpsMetricValue::query()
+                ->where('program_studi_id', $prodiId)
+                ->where('tahun_akademik_id', $taId)
+                ->with('metric')
+                ->get()
+                ->mapWithKeys(fn ($v) => [$v->metric->kode => (float) $v->nilai])
+                ->all();
+            if (empty($metrics)) continue;
+
+            $v = $evaluator->evaluate($ind->formula, $metrics);
+            if ($v !== null) $perTahun[$tahun] = $v;
+        }
+
+        if (empty($perTahun)) return null; // belum ada data → pending
+
+        $avg  = array_sum($perTahun) / count($perTahun);
+        $skor = min((float) $ind->skor_maks, $evaluator->ambangKeSkor($avg, $ind->lkps_ambang));
+
+        $sumber = count($perTahun) === 1
+            ? "LKPS ({$this->windowLabel($ind)}): {$ind->formula} = " . round($avg, 2)
+            : 'Rata-rata ' . count($perTahun) . " th ({$this->windowLabel($ind)}): " . round($avg, 2) . " — {$ind->formula}";
+
+        return ['nilai' => round($avg, 2), 'skor' => $skor, 'sumber' => $sumber];
+    }
+
+    /**
+     * id tahun_akademik semester REPRESENTATIF untuk satu tahun mulai.
+     * Konvensi LKPS: nilai TS diambil dari semester GENAP (akhir tahun akademik);
+     * fallback ke ganjil bila genap belum ada.
+     */
+    protected function repSemesterId(int $tahunMulai): ?int
+    {
+        $tahuns = \App\Models\TahunAkademik::where('tahun_mulai', $tahunMulai)->get();
+        $rep = $tahuns->firstWhere(fn ($t) => strtolower($t->semester ?? '') === 'genap')
+            ?? $tahuns->firstWhere(fn ($t) => strtolower($t->semester ?? '') === 'ganjil')
+            ?? $tahuns->first();
+        return $rep?->id;
+    }
+
+    /**
+     * Daftar tahun (mulai) jendela data indikator: rentang_tahun + offset_tahun.
+     * Jendela = [TS-offset-(rentang-1) … TS-offset]. offset 0 → berakhir di TS.
+     * @return array<int,int>
+     */
+    protected function tahunWindow(int $tsTahun, InstrumentIndicator $ind): array
+    {
+        $rentang = max(1, (int) ($ind->rentang_tahun ?? 3));
+        $offset  = max(0, (int) ($ind->offset_tahun ?? 0));
+        $akhir   = $tsTahun - $offset;
+        return range($akhir - ($rentang - 1), $akhir);
+    }
+
+    /** Label jendela, mis. "TS-2…TS" atau "TS-4…TS-2" (offset). */
+    protected function windowLabel(InstrumentIndicator $ind): string
+    {
+        $rentang = max(1, (int) ($ind->rentang_tahun ?? 3));
+        $offset  = max(0, (int) ($ind->offset_tahun ?? 0));
+        $hi = $offset === 0 ? 'TS' : "TS-{$offset}";
+        $loN = $offset + $rentang - 1;
+        $lo = $loN === 0 ? 'TS' : "TS-{$loN}";
+        return $rentang === 1 ? $hi : "{$lo}…{$hi}";
+    }
+
+    /**
+     * Skor LKPS tingkat INSTITUSI:
+     *  - Indikator "Hasil Akreditasi Prodi" → dari rata-rata capaian prediksi prodi.
+     *  - Lainnya → agregasi (jumlah) metrik LKPS seluruh prodi, evaluasi formula, ambang.
+     */
+    protected function dariLkpsInstitusi(InstrumentIndicator $ind, int $tahunAkademikId): ?array
+    {
+        if (stripos($ind->nama, 'Akreditasi') !== false) {
+            return $this->dariHasilAkreditasiProdi($ind);
+        }
+
+        if (empty($ind->formula) || empty($ind->lkps_ambang)) return null;
+
+        $tsTahun = \App\Models\TahunAkademik::find($tahunAkademikId)?->tahun_mulai;
+        if (!$tsTahun) return null;
+
+        $evaluator = app(LkpsFormulaEvaluator::class);
+        $perTahun = [];
+        foreach ($this->tahunWindow($tsTahun, $ind) as $tahun) {
+            $taId = $this->repSemesterId($tahun);
+            if (!$taId) continue;
+
+            // Agregasi metrik SELURUH prodi pada tahun ini (jumlah)
+            $metrics = \App\Models\LkpsMetricValue::where('tahun_akademik_id', $taId)
+                ->with('metric')->get()
+                ->groupBy(fn ($v) => $v->metric->kode)
+                ->map(fn ($g) => (float) $g->sum('nilai'))->all();
+            if (empty($metrics)) continue;
+
+            $v = $evaluator->evaluate($ind->formula, $metrics);
+            if ($v !== null) $perTahun[$tahun] = $v;
+        }
+
+        if (empty($perTahun)) return null;
+
+        $avg  = array_sum($perTahun) / count($perTahun);
+        $skor = min((float) $ind->skor_maks, $evaluator->ambangKeSkor($avg, $ind->lkps_ambang));
+
+        return [
+            'nilai'  => round($avg, 2),
+            'skor'   => $skor,
+            'sumber' => 'Agregat institusi ' . count($perTahun) . " th ({$this->windowLabel($ind)}): " . round($avg, 2) . " — {$ind->formula}",
+        ];
+    }
+
+    /**
+     * Hasil akreditasi prodi dari PERINGKAT SK RIIL (akreditasi_prodi_aktifs):
+     * tiap peringkat dipetakan ke skor 0–4, lalu dirata-rata se-PT.
+     * Unggul/A=4 · Baik Sekali/B=3 · Baik/C/Terakreditasi=2 · Tidak Terakreditasi=0.
+     */
+    protected function dariHasilAkreditasiProdi(InstrumentIndicator $ind): ?array
+    {
+        $records = \App\Models\AkreditasiProdiAktif::whereNotNull('program_studi_id')
+            ->where('status', 'aktif')
+            ->get()->groupBy('program_studi_id')
+            ->map(fn ($g) => $g->sortByDesc('tanggal_sk')->first());
+
+        if ($records->isEmpty()) return null; // belum ada SK diinput → pending
+
+        $skorPeringkat = function ($peringkat): float {
+            $p = strtolower(trim((string) $peringkat));
+            return match (true) {
+                str_contains($p, 'tidak')                          => 0.0,
+                str_contains($p, 'unggul') || $p === 'a'           => 4.0,
+                str_contains($p, 'baik sekali') || $p === 'b'      => 3.0,
+                str_contains($p, 'baik') || $p === 'c'
+                    || str_contains($p, 'terakreditasi')           => 2.0,
+                default                                            => 0.0,
+            };
+        };
+
+        $avg  = (float) $records->map(fn ($r) => $skorPeringkat($r->peringkat))->avg();
+        $skor = min((float) $ind->skor_maks, round($avg, 2));
+
+        $dist = $records->groupBy(fn ($r) => (string) $r->peringkat)->map->count();
+        $ket  = collect($dist)->map(fn ($n, $p) => "{$n} {$p}")->implode(', ');
+
+        return [
+            'nilai'  => round($avg, 2),
+            'skor'   => $skor,
+            'sumber' => 'Peringkat SK ' . $records->count() . " prodi ({$ket})",
+        ];
+    }
+}

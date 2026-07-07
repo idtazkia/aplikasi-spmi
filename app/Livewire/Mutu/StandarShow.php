@@ -1,0 +1,346 @@
+<?php
+
+namespace App\Livewire\Mutu;
+
+use App\Models\Document;
+use App\Models\StandarDokumenReferensi;
+use App\Models\StandarIndikator;
+use App\Models\StandarMutu;
+use App\Models\StandarPernyataan;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+
+#[Layout('layouts.app')]
+class StandarShow extends Component
+{
+    public StandarMutu $standar;
+    public string $activeTab = 'pernyataan'; // pernyataan|indikator|dokumen|sasaran
+
+    // Pernyataan modal
+    public bool $showPernyataanModal = false;
+    public ?int $editingPernyataanId = null;
+    public string $pKlasifikasi = 'iku'; // iku|ikt
+    public string $audience   = '';
+    public string $behavior   = '';
+    public string $competence = '';
+    public string $degree     = '';
+    public array  $landasan   = [];   // [{jenis, rincian}, ...]
+
+    // Indikator modal
+    public bool $showIndikatorModal = false;
+    public ?int $editingIndikatorId = null;
+    public string $indKode          = '';
+    public string $indKlasifikasi   = 'iku';     // iku|ikt
+    public string $indNama          = '';        // Indikator
+    public string $indTipeSatuan    = 'dokumen'; // dokumen|persentase|angka|huruf
+    public string $indSatuan        = '';        // Satuan Pencapaian (deskriptif)
+    public string $indTargetCapaian = '';        // Target Capaian (teks)
+    public string $indJenisTarget   = 'min';     // arah ≥/≤ (untuk persentase/angka)
+    public string $indStrategi      = '';        // Strategi Pelaksanaan
+    public string $indFrekuensi     = 'tahunan';
+    public array  $indPicUnits      = [];        // PIC Pelaksanaan khusus indikator (kosong = warisi standar)
+    public ?int   $indPernyataanId  = null;      // Pernyataan ABCD induk indikator (opsional)
+
+    // Dokumen referensi modal
+    public bool $showDokumenModal = false;
+    public ?int $newDocumentId    = null;
+    public string $newPeran       = 'pendukung';
+    public string $newCatatan     = '';
+
+    // Delete modals
+    public bool $showDeletePernyataanModal = false;
+    public ?int $deletingPernyataanId = null;
+    public bool $showDeleteIndikatorModal = false;
+    public ?int $deletingIndikatorId = null;
+    public bool $showDeleteDokumenModal = false;
+    public ?int $deletingDokumenId = null;
+
+    public function mount(StandarMutu $standar): void
+    {
+        $this->standar = $standar->load(['unitKerja', 'picUnit', 'creator']);
+    }
+
+    public function setTab(string $tab): void
+    {
+        $this->activeTab = $tab;
+    }
+
+    // ─── Pernyataan ABCD ───
+
+    public function openPernyataanCreate(): void
+    {
+        $this->resetValidation();
+        $this->reset(['editingPernyataanId', 'audience', 'behavior', 'competence', 'degree', 'landasan']);
+        $this->pKlasifikasi = 'iku';
+        $this->showPernyataanModal = true;
+    }
+
+    public function openPernyataanEdit(int $id): void
+    {
+        $this->resetValidation();
+        $p = StandarPernyataan::findOrFail($id);
+        $this->editingPernyataanId = $id;
+        $this->pKlasifikasi = $p->klasifikasi ?: 'iku';
+        $this->audience   = $p->audience;
+        $this->behavior   = $p->behavior;
+        $this->competence = $p->competence;
+        $this->degree     = $p->degree;
+        $this->landasan   = $p->landasan ?? [];
+        $this->showPernyataanModal = true;
+    }
+
+    public function addLandasan(): void
+    {
+        $this->landasan[] = ['jenis' => 'Permendiktisaintek', 'rincian' => ''];
+    }
+
+    public function removeLandasan(int $idx): void
+    {
+        unset($this->landasan[$idx]);
+        $this->landasan = array_values($this->landasan);
+    }
+
+    public function savePernyataan(): void
+    {
+        $this->validate([
+            'pKlasifikasi' => 'required|in:iku,ikt',
+            'audience'   => 'required|string|max:255',
+            'behavior'   => 'required|string|max:1000',
+            'competence' => 'required|string|max:500',
+            'degree'     => 'required|string|max:500',
+        ], [
+            'audience.required'   => 'Audience (siapa) wajib diisi.',
+            'behavior.required'   => 'Behavior (melakukan apa) wajib diisi.',
+            'competence.required' => 'Competence (seberapa baik) wajib diisi.',
+            'degree.required'     => 'Degree (kapan/target) wajib diisi.',
+        ]);
+
+        $data = [
+            'klasifikasi' => $this->pKlasifikasi,
+            'audience'   => $this->audience,
+            'behavior'   => $this->behavior,
+            'competence' => $this->competence,
+            'degree'     => $this->degree,
+            'landasan'   => array_values(array_filter($this->landasan, fn ($l) => ! empty(trim($l['rincian'] ?? '')))) ?: null,
+        ];
+
+        if ($this->editingPernyataanId) {
+            StandarPernyataan::findOrFail($this->editingPernyataanId)->update($data);
+            session()->flash('success', 'Pernyataan berhasil diperbarui.');
+        } else {
+            $data['standar_mutu_id'] = $this->standar->id;
+            $data['urutan'] = ($this->standar->pernyataans()->max('urutan') ?? 0) + 1;
+            StandarPernyataan::create($data);
+            session()->flash('success', 'Pernyataan berhasil ditambahkan.');
+        }
+
+        $this->showPernyataanModal = false;
+        $this->reset(['editingPernyataanId', 'audience', 'behavior', 'competence', 'degree', 'landasan']);
+    }
+
+    public function confirmDeletePernyataan(int $id): void
+    {
+        $this->deletingPernyataanId = $id;
+        $this->showDeletePernyataanModal = true;
+    }
+
+    public function deletePernyataan(): void
+    {
+        if ($this->deletingPernyataanId) {
+            StandarPernyataan::findOrFail($this->deletingPernyataanId)->delete();
+            session()->flash('success', 'Pernyataan dihapus.');
+        }
+        $this->showDeletePernyataanModal = false;
+        $this->deletingPernyataanId = null;
+    }
+
+    // ─── Indikator ───
+
+    public function openIndikatorCreate(): void
+    {
+        $this->resetValidation();
+        $this->reset(['editingIndikatorId', 'indKode', 'indNama', 'indSatuan', 'indTargetCapaian', 'indStrategi', 'indPicUnits', 'indPernyataanId']);
+        $this->indKlasifikasi = 'iku';
+        $this->indTipeSatuan = 'dokumen';
+        $this->indJenisTarget = 'min';
+        $this->indFrekuensi = 'tahunan';
+        $this->showIndikatorModal = true;
+    }
+
+    public function openIndikatorEdit(int $id): void
+    {
+        $this->resetValidation();
+        $i = StandarIndikator::findOrFail($id);
+        $this->editingIndikatorId = $id;
+        $this->indKode          = $i->kode;
+        $this->indKlasifikasi   = $i->klasifikasi ?: 'iku';
+        $this->indNama          = $i->nama;
+        $this->indTipeSatuan    = $i->tipe_satuan ?: ($i->jenis_capaian === 'dokumen' ? 'dokumen' : 'angka');
+        $this->indSatuan        = $i->satuan ?? '';
+        // Target Capaian: teks bila ada (dokumen/huruf), selain itu angka target.
+        $this->indTargetCapaian = $i->target_teks !== null && $i->target_teks !== ''
+            ? $i->target_teks
+            : ($i->target !== null ? rtrim(rtrim((string) $i->target, '0'), '.') : '');
+        $this->indJenisTarget   = $i->jenis_target ?: 'min';
+        $this->indStrategi      = $i->strategi ?? '';
+        $this->indFrekuensi     = $i->frekuensi ?: 'tahunan';
+        $this->indPicUnits      = $i->picUnits()->pluck('unit_kerjas.id')->map(fn ($v) => (string) $v)->toArray();
+        $this->indPernyataanId  = $i->standar_pernyataan_id;
+        $this->showIndikatorModal = true;
+    }
+
+    public function saveIndikator(): void
+    {
+        $this->validate([
+            'indKode'          => 'nullable|string|max:50',
+            'indKlasifikasi'   => 'required|in:iku,ikt',
+            'indNama'          => 'required|string|max:1000',
+            'indTipeSatuan'    => 'required|in:dokumen,persentase,angka,huruf',
+            'indSatuan'        => 'nullable|string|max:255',
+            'indTargetCapaian' => 'nullable|string|max:1000',
+            'indJenisTarget'   => 'required|in:min,max',
+            'indStrategi'      => 'nullable|string|max:2000',
+            'indFrekuensi'     => 'required|in:bulanan,triwulan,semester,tahunan',
+            'indPernyataanId'  => 'nullable|exists:standar_pernyataans,id',
+        ], [], [
+            'indNama' => 'indikator',
+        ]);
+
+        $numerik = in_array($this->indTipeSatuan, ['persentase', 'angka'], true);
+        $target = null;
+        if ($numerik && $this->indTargetCapaian !== '' && preg_match('/-?\d+(?:[.,]\d+)?/', $this->indTargetCapaian, $m)) {
+            $target = (float) str_replace(',', '.', $m[0]);
+        }
+
+        // Kode otomatis bila dikosongkan: <kode standar>-IK<nn>.
+        $kode = trim($this->indKode);
+        if ($kode === '') {
+            $next = ($this->standar->indikators()->count()) + 1;
+            $kode = sprintf('%s-IK%02d', $this->standar->kode ?: 'STD', $next);
+        }
+
+        $data = [
+            'kode'          => $kode,
+            'klasifikasi'   => $this->indKlasifikasi,
+            'standar_pernyataan_id' => $this->indPernyataanId ?: null,
+            'nama'          => $this->indNama,
+            'satuan'        => $this->indSatuan ?: null,             // Satuan Pencapaian (deskriptif)
+            'tipe_satuan'   => $this->indTipeSatuan,
+            'jenis_capaian' => $this->indTipeSatuan === 'dokumen' ? 'dokumen' : 'kuantitatif',
+            'target_teks'   => $this->indTargetCapaian ?: null,       // Target Capaian (teks tampilan)
+            'target'        => $target,                               // angka utk MONEV (persentase/angka)
+            'jenis_target'  => $this->indJenisTarget,
+            'target_min'    => null,
+            'target_max'    => null,
+            'strategi'      => $this->indStrategi ?: null,
+            'frekuensi'     => $this->indFrekuensi,
+        ];
+
+        if ($this->editingIndikatorId) {
+            $ind = StandarIndikator::findOrFail($this->editingIndikatorId);
+            $ind->update($data);
+            session()->flash('success', 'Indikator berhasil diperbarui.');
+        } else {
+            $data['standar_mutu_id'] = $this->standar->id;
+            $data['urutan'] = ($this->standar->indikators()->max('urutan') ?? 0) + 1;
+            $ind = StandarIndikator::create($data);
+            session()->flash('success', 'Indikator berhasil ditambahkan.');
+        }
+
+        // PIC Pelaksanaan khusus indikator (kosong = warisi PIC Pelaksanaan standar).
+        $ind->syncPic($this->indPicUnits);
+
+        $this->showIndikatorModal = false;
+    }
+
+    public function confirmDeleteIndikator(int $id): void
+    {
+        $this->deletingIndikatorId = $id;
+        $this->showDeleteIndikatorModal = true;
+    }
+
+    public function deleteIndikator(): void
+    {
+        if ($this->deletingIndikatorId) {
+            StandarIndikator::findOrFail($this->deletingIndikatorId)->delete();
+            session()->flash('success', 'Indikator dihapus.');
+        }
+        $this->showDeleteIndikatorModal = false;
+        $this->deletingIndikatorId = null;
+    }
+
+    // ─── Dokumen Referensi ───
+
+    public function openDokumenAdd(): void
+    {
+        $this->resetValidation();
+        $this->reset(['newDocumentId', 'newCatatan']);
+        $this->newPeran = 'pendukung';
+        $this->showDokumenModal = true;
+    }
+
+    public function attachDokumen(): void
+    {
+        $this->validate([
+            'newDocumentId' => 'required|exists:documents,id',
+            'newPeran'      => 'required|in:rujukan_hukum,pendukung,turunan',
+            'newCatatan'    => 'nullable|string|max:500',
+        ]);
+
+        // Cek duplicate
+        $exists = StandarDokumenReferensi::where('standar_mutu_id', $this->standar->id)
+            ->where('document_id', $this->newDocumentId)
+            ->exists();
+
+        if ($exists) {
+            session()->flash('error', 'Dokumen sudah terlampir pada standar ini.');
+            return;
+        }
+
+        StandarDokumenReferensi::create([
+            'standar_mutu_id' => $this->standar->id,
+            'document_id'     => $this->newDocumentId,
+            'peran'           => $this->newPeran,
+            'catatan'         => $this->newCatatan ?: null,
+        ]);
+
+        session()->flash('success', 'Dokumen referensi berhasil dilampirkan.');
+        $this->showDokumenModal = false;
+    }
+
+    public function confirmDetachDokumen(int $id): void
+    {
+        $this->deletingDokumenId = $id;
+        $this->showDeleteDokumenModal = true;
+    }
+
+    public function detachDokumen(): void
+    {
+        if ($this->deletingDokumenId) {
+            StandarDokumenReferensi::findOrFail($this->deletingDokumenId)->delete();
+            session()->flash('success', 'Dokumen referensi dilepas.');
+        }
+        $this->showDeleteDokumenModal = false;
+        $this->deletingDokumenId = null;
+    }
+
+    public function render(): \Illuminate\View\View
+    {
+        $this->standar->load([
+            'pernyataans.indikators.picUnits',
+            'pernyataans.indikators.standarMutu.picPelaksanaan',
+            'indikators.picUnits',
+            'indikators.pernyataan',
+            'picPelaksanaan',
+            'dokumenReferensis.document',
+            'sasaranMutus.renop',
+        ]);
+
+        $availableDocuments = Document::orderBy('nama')->limit(200)->get();
+        // PIC Pelaksanaan standar = default warisan untuk indikator yang tak di-override.
+        $picPelaksanaanStandar = $this->standar->picPelaksanaan;
+        $allUnits = \App\Models\UnitKerja::where('is_active', true)->orderBy('nama_unit')->get();
+
+        return view('livewire.mutu.standar-show', compact('availableDocuments', 'picPelaksanaanStandar', 'allUnits'));
+    }
+}

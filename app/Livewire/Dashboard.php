@@ -1,0 +1,266 @@
+<?php
+
+namespace App\Livewire;
+
+use Livewire\Component;
+use Livewire\Attributes\Layout;
+use App\Models\VisiMisiPeriode;
+use App\Models\VisiMisiDokumen;
+use App\Models\Rip;
+use App\Models\Renstra;
+use App\Models\Renop;
+use App\Models\SasaranMutu;
+use App\Models\StandarMutu;
+use App\Models\StandarIndikator;
+use App\Models\UnitKerja;
+use App\Models\TahunAkademik;
+use App\Models\AmiPeriode;
+use App\Models\AmiJadwal;
+use App\Models\AmiTemuan;
+use App\Models\AmiChecklist;
+use App\Models\AmiCarRtl;
+use App\Models\MonevPeriode;
+use App\Models\MonevPelaksanaan;
+use App\Models\ProgramStudi;
+use Illuminate\Support\Facades\DB;
+
+#[Layout('layouts.app')]
+class Dashboard extends Component
+{
+    public function render(): \Illuminate\View\View
+    {
+        $u = auth()->user();
+
+        // Tentukan varian dashboard sesuai mode & peran.
+        if ($u->activeMode() === 'auditor') {
+            return $this->dashboardAuditor($u);
+        }
+        if ($u->isInstitutionalManager()) {
+            return $this->dashboardPengelola();   // admin / LPM / pimpinan universitas
+        }
+        if ($u->hasAnyRole(['wakil_rektor', 'pimpinan_fakultas', 'pimpinan_prodi', 'pimpinan_unit'])) {
+            return $this->dashboardUnit($u);
+        }
+        return $this->dashboardPribadi($u);        // dosen / staf
+    }
+
+    /** Dashboard pengelola — pandangan institusi penuh (existing). */
+    private function dashboardPengelola(): \Illuminate\View\View
+    {
+        $tahunAkademik = TahunAkademik::aktif();
+        $activePeriode = VisiMisiPeriode::where('is_active', true)->first();
+        $dokumenCount  = $activePeriode
+            ? VisiMisiDokumen::where('visi_misi_periode_id', $activePeriode->id)->count()
+            : 0;
+
+        $ripAktif  = Rip::where('is_aktif', true)->with('fases')->first();
+        $faseAktif = $ripAktif?->faseAktif();
+
+        $renstraAktif = Renstra::where('status', 'aktif')
+            ->with(['sasaranStrategis.ikus', 'sasaranStrategis.roadmapInisiatifs'])
+            ->orderByDesc('tahun_awal')->first();
+
+        $renopAktif = Renop::where('status', 'aktif')->with('sasaranMutus')
+            ->orderByDesc('created_at')->first();
+
+        $totalIku = 0;
+        $roadmapStats = ['berjalan' => 0, 'selesai' => 0, 'belum_dimulai' => 0, 'ditunda' => 0, 'dibatalkan' => 0];
+        if ($renstraAktif) {
+            foreach ($renstraAktif->sasaranStrategis as $ss) {
+                $totalIku += $ss->ikus->count();
+                foreach ($ss->roadmapInisiatifs as $rm) {
+                    $key = $rm->status ?? 'belum_dimulai';
+                    $roadmapStats[$key] = ($roadmapStats[$key] ?? 0) + 1;
+                }
+            }
+        }
+        $totalRoadmap = array_sum($roadmapStats);
+
+        $totalSasaranMutu = $renopAktif?->sasaranMutus->count() ?? 0;
+        $overdueCount = $renopAktif
+            ? $renopAktif->sasaranMutus->filter(fn ($sm) => $sm->tanggal_target && $sm->tanggal_target->isPast())->count()
+            : 0;
+
+        $stats = [
+            'unit_kerja'   => UnitKerja::count(),
+            'rip'          => Rip::count(),
+            'renstra'      => Renstra::count(),
+            'renop'        => Renop::count(),
+            'sasaran_mutu' => SasaranMutu::count(),
+            'standar_mutu' => StandarMutu::count(),
+            'iku_total'    => $totalIku,
+        ];
+
+        // ── Grafik institusi ──
+        $monevPeriodeAktif = MonevPeriode::where('status', 'aktif')->orderByDesc('tanggal_mulai')->first();
+        $monevInstRows = $monevPeriodeAktif
+            ? MonevPelaksanaan::where('monev_periode_id', $monevPeriodeAktif->id)
+                ->selectRaw('status_capaian, COUNT(*) c')->groupBy('status_capaian')->pluck('c', 'status_capaian')->all()
+            : [];
+        $monevInstChart = [
+            'memenuhi'       => (int) ($monevInstRows['memenuhi'] ?? 0),
+            'melampaui'      => (int) ($monevInstRows['melampaui'] ?? 0),
+            'belum_memenuhi' => (int) ($monevInstRows['belum_memenuhi'] ?? 0),
+            'menyimpang'     => (int) ($monevInstRows['menyimpang'] ?? 0),
+            'belum_dinilai'  => (int) ($monevInstRows['belum_dinilai'] ?? 0),
+        ];
+
+        // Tren capaian MONEV antar-periode (maks 6 periode terakhir). "Tercapai" = memenuhi + melampaui.
+        $trenPeriodes = MonevPeriode::orderBy('tanggal_mulai')->get()->slice(-6)->values();
+        $trenLabels = $trenTercapai = $trenRata = [];
+        foreach ($trenPeriodes as $p) {
+            $total = MonevPelaksanaan::where('monev_periode_id', $p->id)->count();
+            $tercapai = MonevPelaksanaan::where('monev_periode_id', $p->id)->whereIn('status_capaian', ['memenuhi', 'melampaui'])->count();
+            // Rata-rata persentase capaian (mentah) — dapat > 100% bila indikator melampaui target.
+            $avg = MonevPelaksanaan::where('monev_periode_id', $p->id)->whereNotNull('persen_capaian')->avg('persen_capaian');
+            $trenLabels[]   = $p->kode ?: $p->nama;
+            $trenTercapai[] = $total > 0 ? round($tercapai / $total * 100) : 0;
+            $trenRata[]     = $avg !== null ? round((float) $avg) : 0;
+        }
+
+        $temuanInstRows = AmiTemuan::selectRaw('kategori, COUNT(*) c')->groupBy('kategori')->pluck('c', 'kategori')->all();
+        $temuanInstChart = [
+            'kts_major' => (int) ($temuanInstRows['kts_major'] ?? 0),
+            'kts_minor' => (int) ($temuanInstRows['kts_minor'] ?? 0),
+            'observasi' => (int) ($temuanInstRows['observasi'] ?? 0),
+            'aoc'       => (int) ($temuanInstRows['aoc'] ?? 0),
+            'ofi'       => (int) ($temuanInstRows['ofi'] ?? 0),
+        ];
+
+        return view('livewire.dashboard', compact(
+            'tahunAkademik', 'activePeriode', 'dokumenCount', 'ripAktif', 'faseAktif',
+            'renstraAktif', 'renopAktif', 'roadmapStats', 'totalRoadmap',
+            'totalSasaranMutu', 'overdueCount', 'stats',
+            'monevPeriodeAktif', 'monevInstChart', 'temuanInstChart',
+            'trenLabels', 'trenTercapai', 'trenRata',
+        ));
+    }
+
+    /** Dashboard auditor — tugas audit (jadwal, checklist, temuan, deadline). */
+    private function dashboardAuditor($u): \Illuminate\View\View
+    {
+        $auditorId = $u->auditor()->value('id');
+        $periodeAktif = AmiPeriode::where('status', 'aktif')->orderByDesc('tanggal_mulai')->first();
+
+        // Jadwal audit yang ditugaskan kepada saya (sebagai ketua/anggota) di periode aktif.
+        $jadwals = AmiJadwal::with(['auditiUnit', 'periode'])
+            ->when($periodeAktif, fn ($q) => $q->where('ami_periode_id', $periodeAktif->id))
+            ->whereHas('auditors', fn ($q) => $q->where('auditors.id', $auditorId))
+            ->orderByDesc('tanggal_pelaksanaan')->get();
+
+        $jadwalIds = $jadwals->pluck('id');
+
+        $checklistBelum = AmiChecklist::whereIn('ami_jadwal_id', $jadwalIds)
+            ->where('status_pemenuhan', 'belum_dinilai')->count();
+        $checklistTotal = AmiChecklist::whereIn('ami_jadwal_id', $jadwalIds)->count();
+
+        // Temuan yang SAYA buat.
+        $temuanSaya = AmiTemuan::with(['jadwal.auditiUnit'])
+            ->where('temukan_oleh', $u->id)->latest('id')->get();
+        $temuanOverdue = $temuanSaya->filter(fn ($t) => $t->isOverdueClosing())->count();
+        $temuanOpen = $temuanSaya->where('status_tindak_lanjut', '!=', 'closed')->count();
+
+        $stats = [
+            'jadwal'          => $jadwals->count(),
+            'checklist_belum' => $checklistBelum,
+            'temuan'          => $temuanSaya->count(),
+            'temuan_overdue'  => $temuanOverdue,
+        ];
+
+        return view('livewire.dashboard-auditor', compact(
+            'periodeAktif', 'jadwals', 'checklistBelum', 'checklistTotal',
+            'temuanSaya', 'temuanOpen', 'temuanOverdue', 'stats',
+        ));
+    }
+
+    /** Dashboard pimpinan unit/fakultas/prodi — ter-scope ke unit aktif. */
+    private function dashboardUnit($u): \Illuminate\View\View
+    {
+        $unit = $u->activeUnit();
+        // Lihat-laporan rekursif: atasan melihat capaian semua unit di bawahnya berjenjang.
+        $unitIds = $u->reportableUnitIds() ?? [];
+
+        // MONEV periode aktif — kelengkapan pengisian indikator unit (PIC efektif).
+        $monevPeriode = MonevPeriode::where('status', 'aktif')->orderByDesc('tanggal_mulai')->first();
+        $indikatorWajib = $unit ? StandarIndikator::forPicUnit((int) $unit->id)->count() : 0;
+        $monevTerisi = ($monevPeriode && !empty($unitIds))
+            ? MonevPelaksanaan::where('monev_periode_id', $monevPeriode->id)->whereIn('unit_kerja_id', $unitIds)->count()
+            : 0;
+
+        // Temuan & RTL unit.
+        $temuanUnit = !empty($unitIds)
+            ? AmiTemuan::with('jadwal.auditiUnit')->whereHas('jadwal', fn ($q) => $q->whereIn('auditi_unit_id', $unitIds))->get()
+            : collect();
+        $temuanOpen = $temuanUnit->where('status_tindak_lanjut', '!=', 'closed')->count();
+
+        $rtlUnit = !empty($unitIds)
+            ? AmiCarRtl::with('temuan.jadwal.auditiUnit')
+                ->whereHas('temuan.jadwal', fn ($q) => $q->whereIn('auditi_unit_id', $unitIds))->get()
+            : collect();
+        $rtlOpen = $rtlUnit->where('status', '!=', 'closed')->count();
+        $rtlOverdue = $rtlUnit->filter(fn ($r) => $r->isOverdue())->count();
+
+        // Akreditasi prodi (bila unit = prodi).
+        $prodi = $unit ? ProgramStudi::with('akreditasiAktif.instrument', 'instrument')->where('unit_kerja_id', $unit->id)->first() : null;
+
+        // ── Data grafik ──
+        // Capaian MONEV unit (periode aktif) per status.
+        $monevRows = ($monevPeriode && !empty($unitIds))
+            ? MonevPelaksanaan::where('monev_periode_id', $monevPeriode->id)->whereIn('unit_kerja_id', $unitIds)
+                ->selectRaw('status_capaian, COUNT(*) c')->groupBy('status_capaian')->pluck('c', 'status_capaian')->all()
+            : [];
+        $monevChart = [
+            'memenuhi'       => (int) ($monevRows['memenuhi'] ?? 0),
+            'melampaui'      => (int) ($monevRows['melampaui'] ?? 0),
+            'belum_memenuhi' => (int) ($monevRows['belum_memenuhi'] ?? 0),
+            'menyimpang'     => (int) ($monevRows['menyimpang'] ?? 0),
+            'belum_dinilai'  => (int) ($monevRows['belum_dinilai'] ?? 0),
+        ];
+        $monevBelumIsi = max(0, $indikatorWajib - $monevTerisi);
+
+        // Temuan per kategori.
+        $temuanKategori = ['kts_major' => 0, 'kts_minor' => 0, 'observasi' => 0, 'aoc' => 0, 'ofi' => 0];
+        foreach ($temuanUnit as $t) {
+            if (isset($temuanKategori[$t->kategori])) $temuanKategori[$t->kategori]++;
+        }
+
+        // Status RTL.
+        $rtlSelesai = $rtlUnit->where('status', 'closed')->count();
+        $rtlChart = [
+            'selesai' => $rtlSelesai,
+            'overdue' => $rtlOverdue,
+            'proses'  => max(0, $rtlUnit->count() - $rtlSelesai - $rtlOverdue),
+        ];
+
+        $stats = [
+            'indikator_wajib' => $indikatorWajib,
+            'monev_terisi'    => $monevTerisi,
+            'temuan_open'     => $temuanOpen,
+            'rtl_overdue'     => $rtlOverdue,
+        ];
+
+        return view('livewire.dashboard-unit', compact(
+            'unit', 'monevPeriode', 'indikatorWajib', 'monevTerisi',
+            'temuanUnit', 'temuanOpen', 'rtlUnit', 'rtlOpen', 'rtlOverdue',
+            'prodi', 'stats', 'monevChart', 'monevBelumIsi', 'temuanKategori', 'rtlChart',
+        ));
+    }
+
+    /** Dashboard dosen/staf — tugas pribadi (RTL yang jadi tanggung jawabnya). */
+    private function dashboardPribadi($u): \Illuminate\View\View
+    {
+        // RTL di mana saya menjadi PIC.
+        $rtlSaya = AmiCarRtl::with('temuan.jadwal.auditiUnit')
+            ->where('pic_user_id', $u->id)->latest('id')->get();
+        $rtlOpen = $rtlSaya->where('status', '!=', 'closed')->count();
+        $rtlOverdue = $rtlSaya->filter(fn ($r) => $r->isOverdue())->count();
+
+        $stats = [
+            'rtl_total'   => $rtlSaya->count(),
+            'rtl_open'    => $rtlOpen,
+            'rtl_overdue' => $rtlOverdue,
+        ];
+
+        return view('livewire.dashboard-pribadi', compact('rtlSaya', 'rtlOpen', 'rtlOverdue', 'stats'));
+    }
+}

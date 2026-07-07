@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Livewire\Pengendalian\Rtm;
+
+use App\Models\Rtm;
+use App\Models\TahunAkademik;
+use App\Models\User;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+
+#[Layout('layouts.app')]
+class Form extends Component
+{
+    public ?Rtm $rtm = null;
+
+    public ?int    $tahun_akademik_id = null;
+    public string  $nama              = '';
+    public ?string $tanggal           = null;
+    public ?string $jam_mulai         = null;
+    public ?string $jam_selesai       = null;
+    public string  $tempat            = '';
+    public string  $deskripsi         = '';
+    public ?int    $pemimpin_rapat_id = null;
+    public string  $status            = 'rencana';
+    public array   $agenda            = [];
+
+    public function mount(?Rtm $rtm = null): void
+    {
+        abort_unless(auth()->user()->can('pengendalian.manage'), 403);
+        if ($rtm) {
+            $this->rtm = $rtm;
+            $this->tahun_akademik_id = $this->rtm->tahun_akademik_id;
+            $this->nama              = $this->rtm->nama;
+            $this->tanggal           = $this->rtm->tanggal?->format('Y-m-d');
+            $this->jam_mulai         = $this->rtm->jam_mulai;
+            $this->jam_selesai       = $this->rtm->jam_selesai;
+            $this->tempat            = $this->rtm->tempat ?? '';
+            $this->deskripsi         = $this->rtm->deskripsi ?? '';
+            $this->pemimpin_rapat_id = $this->rtm->pemimpin_rapat_id;
+            $this->status            = $this->rtm->status;
+            $this->agenda            = $this->rtm->agenda ?? [];
+        } else {
+            $this->tahun_akademik_id = TahunAkademik::aktif()?->id;
+            $this->tanggal = now()->format('Y-m-d');
+        }
+    }
+
+    public function addAgenda(): void
+    {
+        $this->agenda[] = [
+            'nomor'        => count($this->agenda) + 1,
+            'topik'        => '',
+            'durasi_menit' => 30,
+            'presenter'    => '',
+        ];
+    }
+
+    public function removeAgenda(int $idx): void
+    {
+        unset($this->agenda[$idx]);
+        $this->agenda = array_values($this->agenda);
+    }
+
+    public function save()
+    {
+        abort_unless(auth()->user()->can('pengendalian.manage'), 403);
+        $this->validate([
+            'tahun_akademik_id' => 'required|exists:tahun_akademiks,id',
+            'nama'              => 'required|string|max:255',
+            'tanggal'           => 'required|date',
+            'jam_mulai'         => 'nullable',
+            'jam_selesai'       => 'nullable',
+            'tempat'            => 'nullable|string|max:255',
+            'deskripsi'         => 'nullable|string|max:2000',
+            'pemimpin_rapat_id' => 'nullable|exists:users,id',
+            'status'            => 'required|in:rencana,terlaksana,tindak_lanjut,selesai',
+        ]);
+
+        $data = [
+            'tahun_akademik_id' => $this->tahun_akademik_id,
+            'nama'              => $this->nama,
+            'tanggal'           => $this->tanggal,
+            'jam_mulai'         => $this->jam_mulai ?: null,
+            'jam_selesai'       => $this->jam_selesai ?: null,
+            'tempat'            => $this->tempat ?: null,
+            'deskripsi'         => $this->deskripsi ?: null,
+            'pemimpin_rapat_id' => $this->pemimpin_rapat_id,
+            'status'            => $this->status,
+            'agenda'            => array_values(array_filter($this->agenda, fn($a) => !empty(trim($a['topik'] ?? '')))),
+        ];
+
+        if ($this->rtm) {
+            $this->rtm->update($data);
+            $rtm = $this->rtm;
+        } else {
+            $data['created_by'] = auth()->id();
+            $rtm = Rtm::create($data);
+        }
+
+        session()->flash('success', $this->rtm ? 'RTM diperbarui.' : 'RTM dibuat.');
+        return redirect()->route('pengendalian.rtm.show', $rtm);
+    }
+
+    public function render(): \Illuminate\View\View
+    {
+        $tahunAkademiks = TahunAkademik::orderByDesc('tahun_mulai')->orderBy('semester')->get();
+        $users = User::orderBy('nama_lengkap')->get();
+        return view('livewire.pengendalian.rtm.form', compact('tahunAkademiks', 'users'));
+    }
+}

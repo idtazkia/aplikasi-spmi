@@ -1,0 +1,60 @@
+@php
+    $base   = 'display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 12px;font-size:13px;font-weight:600;border:1px solid #E4E2DB;background:#fff;color:#5B6B7E;transition:all .15s;';
+    $active = 'display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 12px;font-size:13px;font-weight:700;border:1px solid #2451a8;background:#2451a8;color:#fff;';
+    $muted  = 'display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 12px;font-size:13px;font-weight:600;border:1px solid #EEECE4;background:#FBFAF7;color:#cbd5e1;cursor:not-allowed;';
+@endphp
+@if ($paginator->hasPages())
+<nav role="navigation" aria-label="Navigasi Halaman" class="flex items-center justify-between gap-3 flex-wrap">
+    {{-- Info jumlah --}}
+    <p class="text-xs" style="color:#8594A6;">
+        Menampilkan
+        @if ($paginator->firstItem())
+            <span class="font-semibold" style="color:#5B6B7E;">{{ $paginator->firstItem() }}</span>–<span class="font-semibold" style="color:#5B6B7E;">{{ $paginator->lastItem() }}</span>
+        @else
+            {{ $paginator->count() }}
+        @endif
+        dari <span class="font-semibold" style="color:#5B6B7E;">{{ $paginator->total() }}</span> data
+    </p>
+
+    {{-- Tombol halaman --}}
+    <div class="inline-flex items-center" style="border-radius:9px;overflow:hidden;box-shadow:0 1px 2px rgba(14,31,51,.04);">
+        {{-- Sebelumnya --}}
+        @if ($paginator->onFirstPage())
+            <span style="{{ $muted }}border-top-left-radius:9px;border-bottom-left-radius:9px;" aria-disabled="true">
+                <svg width="16" height="16" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+            </span>
+        @else
+            <a href="{{ $paginator->previousPageUrl() }}" rel="prev" style="{{ $base }}border-top-left-radius:9px;border-bottom-left-radius:9px;" onmouseover="this.style.background='#f4f8ff';this.style.color='#2451a8'" onmouseout="this.style.background='#fff';this.style.color='#5B6B7E'" aria-label="Sebelumnya">
+                <svg width="16" height="16" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+            </a>
+        @endif
+
+        {{-- Nomor halaman --}}
+        @foreach ($elements as $element)
+            @if (is_string($element))
+                <span style="{{ $base }}border-left:0;color:#94a3b8;" aria-disabled="true">{{ $element }}</span>
+            @endif
+            @if (is_array($element))
+                @foreach ($element as $page => $url)
+                    @if ($page == $paginator->currentPage())
+                        <span style="{{ $active }}border-left:0;" aria-current="page">{{ $page }}</span>
+                    @else
+                        <a href="{{ $url }}" style="{{ $base }}border-left:0;" onmouseover="this.style.background='#f4f8ff';this.style.color='#2451a8'" onmouseout="this.style.background='#fff';this.style.color='#5B6B7E'" aria-label="Halaman {{ $page }}">{{ $page }}</a>
+                    @endif
+                @endforeach
+            @endif
+        @endforeach
+
+        {{-- Berikutnya --}}
+        @if ($paginator->hasMorePages())
+            <a href="{{ $paginator->nextPageUrl() }}" rel="next" style="{{ $base }}border-left:0;border-top-right-radius:9px;border-bottom-right-radius:9px;" onmouseover="this.style.background='#f4f8ff';this.style.color='#2451a8'" onmouseout="this.style.background='#fff';this.style.color='#5B6B7E'" aria-label="Berikutnya">
+                <svg width="16" height="16" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+            </a>
+        @else
+            <span style="{{ $muted }}border-left:0;border-top-right-radius:9px;border-bottom-right-radius:9px;" aria-disabled="true">
+                <svg width="16" height="16" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+            </span>
+        @endif
+    </div>
+</nav>
+@endif

@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class InstrumentIndicator extends Model
+{
+    protected $fillable = ['instrument_criteria_id', 'kode', 'nama', 'bobot', 'skor_maks', 'tipe_data', 'metode_skor', 'rentang_tahun', 'offset_tahun', 'satuan', 'formula', 'lkps_ambang', 'rubrik', 'rubrik_deskriptor', 'kategori', 'urutan'];
+
+    protected function casts(): array
+    {
+        return [
+            'bobot' => 'decimal:2',
+            'skor_maks' => 'decimal:2',
+            'rubrik' => 'array',
+            'rubrik_deskriptor' => 'array',
+            'lkps_ambang' => 'array',
+        ];
+    }
+
+    public function isOtomatis(): bool
+    {
+        return str_starts_with($this->metode_skor ?? 'rubrik', 'auto_');
+    }
+
+    public function metodeLabel(): string
+    {
+        return match ($this->metode_skor) {
+            'auto_sasaran' => 'Otomatis · Sasaran Mutu',
+            'auto_tracer'  => 'Otomatis · Tracer Study',
+            'auto_lkps'    => 'Otomatis · LKPS',
+            default        => 'Rubrik Penilaian',
+        };
+    }
+
+    public function criteria()
+    {
+        return $this->belongsTo(InstrumentCriteria::class, 'instrument_criteria_id');
+    }
+
+    public function achievements()
+    {
+        return $this->hasMany(IndicatorAchievement::class);
+    }
+
+    public function sasaranMutus()
+    {
+        return $this->hasMany(SasaranMutu::class);
+    }
+
+    public function mappings()
+    {
+        return $this->hasMany(AkreditasiMapping::class);
+    }
+
+    /**
+     * Sumber mutu (Standar/Sasaran) yang tertaut ke indikator ini.
+     */
+    public function mappedSources()
+    {
+        return $this->mappings()->with('mappable')->get()->pluck('mappable')->filter();
+    }
+}

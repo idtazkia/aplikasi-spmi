@@ -1,0 +1,264 @@
+@import 'tailwindcss';
+@plugin "flowbite/plugin";
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../../vendor/livewire/livewire/src/**/*.php';
+
+/* Fonts */
+@import '@fontsource/lexend-deca/300.css';
+@import '@fontsource/lexend-deca/400.css';
+@import '@fontsource/lexend-deca/500.css';
+@import '@fontsource/lexend-deca/600.css';
+@import '@fontsource/lexend-deca/700.css';
+@import '@fontsource/lexend-deca/800.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+
+@theme {
+    --font-sans: 'Lexend Deca', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-serif: 'Instrument Serif', Georgia, serif;
+
+    /* Tazkia Blue */
+    --color-primary-50:  #EAF0F7;
+    --color-primary-100: #d6e1f5;
+    --color-primary-200: #adc3eb;
+    --color-primary-300: #7099d8;
+    --color-primary-400: #3e72c4;
+    --color-primary-500: #1A4F8A;
+    --color-primary-600: #133D6D;
+    --color-primary-700: #0B2A4D;
+    --color-primary-800: #122c63;
+    --color-primary-900: #0d2050;
+
+    /* Tazkia Orange */
+    --color-accent-50:  #FEF1E6;
+    --color-accent-100: #ffedd5;
+    --color-accent-200: #fcd9a3;
+    --color-accent-300: #fbb965;
+    --color-accent-400: #f99230;
+    --color-accent-500: #F47920;
+    --color-accent-600: #DD650F;
+    --color-accent-700: #ba4d0c;
+    --color-accent-800: #9a3f11;
+    --color-accent-900: #7e3411;
+
+    /* Design tokens from reference */
+    --color-ink:     #0E1F33;
+    --color-muted:   #5B6B7E;
+    --color-muted-2: #8594A6;
+    --color-line:    #E4E2DB;
+    --color-line-2:  #EEECE4;
+    --color-bg:      #FAFAF7;
+    --color-wash:    #F2EFE7;
+    --color-card:    #FFFFFF;
+}
+
+/* Base */
+body {
+    background-color: #FAFAF7;
+    color: #0E1F33;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Monospace utility */
+.font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* [x-cloak] */
+[x-cloak] { display: none !important; }
+
+/* ============================================================
+   SPMI Design System — aligned with reference design
+   ============================================================ */
+
+/* --- Table --- */
+.spmi-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+}
+.spmi-table thead th {
+    text-align: left;
+    padding: 12px 18px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: #5B6B7E;
+    background: #FCFBF7;
+    border-bottom: 1px solid #EEECE4;
+    white-space: nowrap;
+}
+.spmi-table thead th.text-right { text-align: right; }
+.spmi-table thead th.text-center { text-align: center; }
+.spmi-table tbody td {
+    padding: 13px 18px;
+    border-bottom: 1px solid #EEECE4;
+    vertical-align: middle;
+    color: #0E1F33;
+}
+.spmi-table tbody tr:last-child td { border-bottom: none; }
+.spmi-table tbody tr:hover { background: #FCFBF7; }
+.spmi-table tbody td.text-right { text-align: right; }
+.spmi-table tbody td.text-center { text-align: center; }
+.spmi-table tbody td.mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+}
+
+/* --- Panel / Card --- */
+.panel {
+    background: #fff;
+    border: 1px solid #E4E2DB;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 14px;
+    border-bottom: 1px solid #EEECE4;
+    gap: 16px;
+}
+.panel-head h3, .panel-head .panel-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.01em;
+    color: #0E1F33;
+}
+.panel-head .panel-sub {
+    font-size: 12px;
+    color: #5B6B7E;
+    margin-top: 2px;
+}
+.panel-body { padding: 18px 20px; }
+.panel-link {
+    font-size: 12.5px;
+    color: #1A4F8A;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.panel-link:hover { color: #133D6D; }
+
+/* --- KPI Card --- */
+.kpi-card {
+    background: #fff;
+    border: 1px solid #E4E2DB;
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+}
+.kpi-card .kpi-label { font-size: 12px; color: #5B6B7E; font-weight: 500; }
+.kpi-card .kpi-value {
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1;
+    margin: 8px 0 6px;
+    color: #0E1F33;
+    font-family: 'Lexend Deca', sans-serif;
+}
+.kpi-card .kpi-value .kpi-suffix { font-size: 14px; color: #5B6B7E; font-weight: 400; }
+.kpi-card .kpi-bar {
+    height: 4px;
+    border-radius: 2px;
+    background: #EEECE4;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+.kpi-card .kpi-bar span {
+    display: block;
+    height: 100%;
+    background: #1A4F8A;
+    border-radius: 2px;
+}
+.kpi-card.accent .kpi-bar span { background: #F47920; }
+.kpi-card .kpi-icon {
+    position: absolute;
+    top: 18px; right: 18px;
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    background: #EAF0F7;
+    color: #1A4F8A;
+}
+.kpi-card.accent .kpi-icon { background: #FEF1E6; color: #DD650F; }
+.kpi-card .kpi-sub { font-size: 12px; color: #5B6B7E; }
+.kpi-card .kpi-up { color: #2B8759; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
+
+/* --- Stat card (corner accent + mono number) — gaya referensi --- */
+.stat {
+    background: #fff;
+    border: 1px solid #E4E2DB;
+    border-radius: 12px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+}
+.stat > .stat-bar {
+    position: absolute; top: 0; left: 0;
+    width: 32px; height: 2px;
+    background: #1A4F8A;
+}
+.stat .stat-l { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #5B6B7E; }
+.stat .stat-v { font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; margin-top: 6px; color: #0E1F33; }
+.stat .stat-s { font-size: 11px; color: #8594A6; margin-top: 6px; }
+
+/* --- Status badges --- */
+.badge-status {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+.badge-active   { background: #E6F3EC; color: #2B8759; }
+.badge-draft    { background: #F2EFE7; color: #5B6B7E; }
+.badge-inactive { background: #F2EFE7; color: #8594A6; }
+.badge-blue     { background: #EAF0F7; color: #1A4F8A; }
+.badge-orange   { background: #FEF1E6; color: #DD650F; }
+.badge-red      { background: #FCE7E4; color: #C0392B; }
+
+/* --- Page header --- */
+.page-heading {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: #0E1F33;
+}
+.page-subtext { font-size: 13.5px; color: #5B6B7E; margin-top: 3px; }
+
+/* --- Breadcrumb separator --- */
+.crumb-sep { opacity: 0.4; margin: 0 4px; }
+
+/* --- Input focus style --- */
+.spmi-input {
+    border: 1px solid #E4E2DB;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13.5px;
+    color: #0E1F33;
+    background: #fff;
+    font-family: inherit;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    width: 100%;
+}
+.spmi-input:focus {
+    outline: none;
+    border-color: #1A4F8A;
+    box-shadow: 0 0 0 3px rgba(26,79,138,0.12);
+}
+.spmi-input::placeholder { color: #8594A6; }
