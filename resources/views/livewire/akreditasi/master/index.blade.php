@@ -124,9 +124,15 @@
                         {{-- Actions --}}
                         <div class="flex items-center gap-1 flex-shrink-0">
                             @if($a->skDocument)
-                            <a href="{{ route('dokumen.download', $a->skDocument) }}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold" style="background:#eff4ff;color:#2451a8;border:1px solid #d7e3fa" title="Unduh SK">
+                            <a href="{{ route('akreditasi.dokumen.download', $a->skDocument) }}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold" style="background:#eff4ff;color:#2451a8;border:1px solid #d7e3fa" title="Unduh SK">
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                 SK
+                            </a>
+                            @endif
+                            @if($a->sertifikatDocument)
+                            <a href="{{ route('akreditasi.dokumen.download', $a->sertifikatDocument) }}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold" style="background:#ecfdf5;color:#047857;border:1px solid #bbf7d0" title="Unduh Sertifikat">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                Sertifikat
                             </a>
                             @endif
                             @if(auth()->user()->canManageAkreditasiProdi($a->program_studi_id))
@@ -263,7 +269,7 @@
                         <div wire:loading wire:target="f_sk_file" class="mt-0.5 text-[11px] text-blue-600">Mengunggah…</div>
                         @error('f_sk_file')<span class="text-xs text-red-600">{{ $message }}</span>@enderror
                         @if($editingSkDocId && ($d = \App\Models\Document::find($editingSkDocId)))
-                        <p class="mt-1 text-[11px] text-green-600">✓ SK saat ini: <a href="{{ $d->fileUrl() }}" target="_blank" rel="noopener" class="underline">{{ \Illuminate\Support\Str::limit($d->nama, 30) }}</a></p>
+                        <p class="mt-1 text-[11px] text-green-600">✓ SK saat ini: <a href="{{ route('akreditasi.dokumen.download', $d) }}" target="_blank" rel="noopener" class="underline">{{ \Illuminate\Support\Str::limit($d->nama, 30) }}</a></p>
                         @endif
                     </div>
                     <div>
@@ -274,7 +280,7 @@
                         <div wire:loading wire:target="f_sertifikat_file" class="mt-0.5 text-[11px] text-blue-600">Mengunggah…</div>
                         @error('f_sertifikat_file')<span class="text-xs text-red-600">{{ $message }}</span>@enderror
                         @if($editingSertifikatDocId && ($d = \App\Models\Document::find($editingSertifikatDocId)))
-                        <p class="mt-1 text-[11px] text-green-600">✓ Sertifikat saat ini: <a href="{{ $d->fileUrl() }}" target="_blank" rel="noopener" class="underline">{{ \Illuminate\Support\Str::limit($d->nama, 30) }}</a></p>
+                        <p class="mt-1 text-[11px] text-green-600">✓ Sertifikat saat ini: <a href="{{ route('akreditasi.dokumen.download', $d) }}" target="_blank" rel="noopener" class="underline">{{ \Illuminate\Support\Str::limit($d->nama, 30) }}</a></p>
                         @endif
                     </div>
                 </div>

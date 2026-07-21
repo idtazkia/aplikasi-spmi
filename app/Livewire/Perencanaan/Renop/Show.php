@@ -6,28 +6,18 @@ use Livewire\Component;
 use Livewire\Attributes\Layout;
 use App\Models\Renop;
 use App\Models\SasaranMutu;
-use App\Models\StandarMutu;
-use App\Models\User;
+use App\Models\StandarIndikator;
 
 #[Layout('layouts.app')]
 class Show extends Component
 {
     public Renop $renop;
 
-    public bool $showModal       = false;
-    public bool $showDeleteModal = false;
-    public ?int $editingId       = null;
-    public ?int $deletingId      = null;
-    public string $deletingName  = '';
-
-    public string $judul               = '';
-    public string $deskripsi           = '';
-    public ?int   $standar_mutu_id     = null;
-    public string $target_nilai        = '';
-    public string $satuan              = '';
-    public string $kriteria_pengukuran = '';
-    public string $tanggal_target      = '';
-    public ?int   $pic_user_id         = null;
+    // Modal Program Kerja
+    public bool $showPkModal   = false;
+    public ?int $pkButirId     = null;
+    public string $pkButirName = '';
+    public array $pk_items     = [];   // [{nama, jadwal:[{tanggal,keterangan}]}]
 
     public function mount(Renop $renop): void
     {
@@ -46,107 +36,160 @@ class Show extends Component
         return auth()->user()->canManageRenopUnit($this->renop->unit_kerja_id);
     }
 
-    public function openCreate(): void
+    /**
+     * Sinkronkan butir Renop dari Indikator Standar Mutu yang menjadi tanggung jawab
+     * (PIC Pelaksanaan) unit ini. Butir baru dibuat untuk indikator yang belum ada;
+     * target & strategi diwarisi dari indikator (read-only).
+     */
+    public function sinkronkanButir(): void
     {
         abort_unless($this->bisaKelola(), 403);
-        $this->resetValidation();
-        $this->reset([
-            'editingId', 'judul', 'deskripsi', 'standar_mutu_id',
-            'target_nilai', 'satuan', 'kriteria_pengukuran', 'tanggal_target', 'pic_user_id',
-        ]);
-        $this->showModal = true;
+        $dibuat = $this->renop->generateButirDariIndikator();
+
+        session()->flash('success', $dibuat > 0
+            ? "$dibuat butir baru disinkronkan dari indikator Standar Mutu."
+            : 'Semua indikator tanggung jawab unit ini sudah menjadi butir. Tidak ada yang baru.');
     }
 
-    public function openEdit(int $id): void
+    /**
+     * Sinkronkan butir Renop dari Sasaran Strategis Renstra (Universitas + Fakultas induk)
+     * yang menunjuk unit ini sebagai PIC. Program kerja diisi manual sama seperti butir Standar.
+     */
+    public function sinkronkanButirRenstra(): void
     {
         abort_unless($this->bisaKelola(), 403);
-        $this->resetValidation();
-        $sm = SasaranMutu::findOrFail($id);
-        $this->editingId             = $id;
-        $this->judul                 = $sm->judul;
-        $this->deskripsi             = $sm->deskripsi ?? '';
-        $this->standar_mutu_id       = $sm->standar_mutu_id;
-        $this->target_nilai          = (string) ($sm->target_nilai ?? '');
-        $this->satuan                = $sm->satuan ?? '';
-        $this->kriteria_pengukuran   = $sm->kriteria_pengukuran ?? '';
-        $this->tanggal_target        = $sm->tanggal_target?->format('Y-m-d') ?? '';
-        $this->pic_user_id           = $sm->pic_user_id;
-        $this->showModal             = true;
+        $dibuat = $this->renop->generateButirDariSasaranStrategis();
+
+        session()->flash('success', $dibuat > 0
+            ? "$dibuat butir baru disinkronkan dari Sasaran Strategis Renstra."
+            : 'Semua sasaran strategis tanggung jawab unit ini sudah menjadi butir. Tidak ada yang baru.');
     }
 
-    public function save(): void
+    // ── Program Kerja ──────────────────────────────────────────────────
+
+    private function normalPk($items): array
+    {
+        $out = [];
+        foreach ((array) $items as $it) {
+            if (! is_array($it)) continue;
+            $jadwal = [];
+            foreach ((array) ($it['jadwal'] ?? []) as $j) {
+                if (is_array($j)) {
+                    $jadwal[] = ['tanggal' => (string) ($j['tanggal'] ?? ''), 'keterangan' => (string) ($j['keterangan'] ?? '')];
+                } elseif ($j) {
+                    $jadwal[] = ['tanggal' => (string) $j, 'keterangan' => ''];
+                }
+            }
+            $out[] = [
+                'nama'    => (string) ($it['nama'] ?? ''),
+                'selesai' => (bool) ($it['selesai'] ?? false),
+                'jadwal'  => $jadwal ?: [['tanggal' => '', 'keterangan' => '']],
+            ];
+        }
+        return $out;
+    }
+
+    public function openProgramKerja(int $butirId): void
+    {
+        abort_unless($this->bisaKelola(), 403);
+        $sm = SasaranMutu::findOrFail($butirId);
+        abort_unless((int) $sm->renop_id === (int) $this->renop->id, 403);
+        $this->resetValidation();
+        $this->pkButirId   = $butirId;
+        $this->pkButirName = $sm->judul;
+        $pk = $this->normalPk($sm->program_kerja ?? []);
+        $this->pk_items = $pk ?: [['nama' => '', 'selesai' => false, 'jadwal' => [['tanggal' => '', 'keterangan' => '']]]];
+        $this->showPkModal = true;
+    }
+
+    public function addKegiatan(): void { $this->pk_items[] = ['nama' => '', 'selesai' => false, 'jadwal' => [['tanggal' => '', 'keterangan' => '']]]; }
+    public function toggleKegiatanSelesai(int $i): void { $this->pk_items[$i]['selesai'] = ! ($this->pk_items[$i]['selesai'] ?? false); }
+    public function removeKegiatan(int $i): void { unset($this->pk_items[$i]); $this->pk_items = array_values($this->pk_items); }
+    public function addJadwal(int $i): void { $this->pk_items[$i]['jadwal'][] = ['tanggal' => '', 'keterangan' => '']; }
+    public function removeJadwal(int $i, int $j): void
+    {
+        unset($this->pk_items[$i]['jadwal'][$j]);
+        $this->pk_items[$i]['jadwal'] = array_values($this->pk_items[$i]['jadwal']);
+    }
+
+    public function saveProgramKerja(): void
     {
         abort_unless($this->bisaKelola(), 403);
         $this->validate([
-            'judul'           => 'required|string|max:255',
-            'target_nilai'    => 'required|numeric|min:0',
-            'tanggal_target'  => 'required|date',
-            'standar_mutu_id' => 'nullable|exists:standar_mutus,id',
-            'pic_user_id'     => 'nullable|exists:users,id',
-        ], [
-            'judul.required'         => 'Judul sasaran mutu wajib diisi.',
-            'target_nilai.required'  => 'Target nilai wajib diisi.',
-            'tanggal_target.required' => 'Tanggal target wajib diisi.',
+            'pk_items.*.nama'                => 'nullable|string|max:255',
+            'pk_items.*.jadwal.*.tanggal'    => 'nullable|date',
+            'pk_items.*.jadwal.*.keterangan' => 'nullable|string|max:255',
         ]);
 
-        $data = [
-            'renop_id'            => $this->renop->id,
-            'standar_mutu_id'     => $this->standar_mutu_id,
-            'judul'               => $this->judul,
-            'deskripsi'           => $this->deskripsi ?: null,
-            'target_nilai'        => $this->target_nilai,
-            'satuan'              => $this->satuan ?: null,
-            'kriteria_pengukuran' => $this->kriteria_pengukuran ?: null,
-            'tanggal_target'      => $this->tanggal_target,
-            'pic_user_id'         => $this->pic_user_id,
-        ];
-
-        if ($this->editingId) {
-            SasaranMutu::findOrFail($this->editingId)->update($data);
-            session()->flash('success', 'Sasaran mutu berhasil diperbarui.');
-        } else {
-            $data['created_by'] = auth()->id();
-            SasaranMutu::create($data);
-            session()->flash('success', 'Sasaran mutu berhasil ditambahkan.');
+        $clean = [];
+        foreach ($this->pk_items as $it) {
+            $nama = trim((string) ($it['nama'] ?? ''));
+            if ($nama === '') continue;
+            $jadwal = [];
+            foreach ((array) ($it['jadwal'] ?? []) as $j) {
+                $tgl = trim((string) ($j['tanggal'] ?? ''));
+                if ($tgl === '') continue;
+                $ket = trim((string) ($j['keterangan'] ?? ''));
+                $jadwal[] = ['tanggal' => $tgl, 'keterangan' => $ket !== '' ? $ket : null];
+            }
+            $clean[] = ['nama' => $nama, 'selesai' => (bool) ($it['selesai'] ?? false), 'jadwal' => $jadwal];
         }
 
-        $this->showModal = false;
-        $this->reset([
-            'editingId', 'judul', 'deskripsi', 'standar_mutu_id',
-            'target_nilai', 'satuan', 'kriteria_pengukuran', 'tanggal_target', 'pic_user_id',
-        ]);
-    }
+        $sm = SasaranMutu::findOrFail($this->pkButirId);
+        abort_unless((int) $sm->renop_id === (int) $this->renop->id, 403);
+        $sm->update(['program_kerja' => $clean ?: null]);
 
-    public function confirmDelete(int $id): void
-    {
-        abort_unless($this->bisaKelola(), 403);
-        $sm = SasaranMutu::findOrFail($id);
-        $this->deletingId   = $id;
-        $this->deletingName = $sm->judul;
-        $this->showDeleteModal = true;
-    }
-
-    public function delete(): void
-    {
-        abort_unless($this->bisaKelola(), 403);
-        if ($this->deletingId) {
-            SasaranMutu::findOrFail($this->deletingId)->delete();
-            session()->flash('success', 'Sasaran mutu berhasil dihapus.');
-        }
-        $this->showDeleteModal = false;
-        $this->deletingId = null;
+        session()->flash('success', 'Program kerja butir "' . $this->pkButirName . '" disimpan.');
+        $this->showPkModal = false;
+        $this->reset(['pkButirId', 'pkButirName', 'pk_items']);
     }
 
     public function render(): \Illuminate\View\View
     {
-        $sasaranMutus = $this->renop->sasaranMutus()
-            ->with(['standarMutu', 'pic'])
-            ->orderBy('judul')
-            ->get();
+        $unit = $this->renop->unit_kerja_id;
+        $assignedIndikatorIds = StandarIndikator::forPicUnit($unit)->pluck('id')->map(fn ($i) => (int) $i)->all();
 
-        $standarMutus = StandarMutu::orderBy('nama')->get();
-        $users        = User::where('is_active', true)->orderBy('nama_lengkap')->get();
+        $butir = $this->renop->sasaranMutus()
+            ->whereNotNull('standar_indikator_id')
+            ->with(['standarIndikator.standarMutu', 'standarIndikator.picUnits', 'realizations'])
+            ->get()
+            ->sortBy(fn ($b) => sprintf('%s-%03d', $b->standarIndikator?->standarMutu?->nama ?? 'zzz', $b->standarIndikator?->urutan ?? 0))
+            ->values();
 
-        return view('livewire.perencanaan.renop.show', compact('sasaranMutus', 'standarMutus', 'users'));
+        $grouped = $butir->groupBy(fn ($b) => $b->standarIndikator?->standarMutu?->nama ?? '— Tanpa Standar —');
+
+        $butirIndikatorIds = $butir->pluck('standar_indikator_id')->map(fn ($i) => (int) $i)->all();
+        $belumSinkron = count(array_diff($assignedIndikatorIds, $butirIndikatorIds));
+
+        // Butir dari Sasaran Strategis Renstra (Universitas + Fakultas induk).
+        $assignedSasaranIds = \App\Models\SasaranStrategis::whereIn(
+                'renstra_id', $this->renop->renstraRelevan()->pluck('id')
+            )
+            ->whereHas('picUnits', fn ($q) => $q->where('unit_kerjas.id', $unit))
+            ->pluck('id')->map(fn ($i) => (int) $i)->all();
+
+        $butirRenstra = $this->renop->sasaranMutus()
+            ->whereNotNull('sasaran_strategis_id')
+            ->with(['sasaranStrategis.renstra'])
+            ->get()
+            ->sortBy(fn ($b) => sprintf('%s-%03d', $b->sasaranStrategis?->renstra?->nama ?? 'zzz', $b->sasaranStrategis?->urutan ?? 0))
+            ->values();
+
+        $groupedRenstra = $butirRenstra->groupBy(fn ($b) => $b->sasaranStrategis?->renstra?->nama ?? '— Tanpa Renstra —');
+
+        $butirSasaranIds = $butirRenstra->pluck('sasaran_strategis_id')->map(fn ($i) => (int) $i)->all();
+        $belumSinkronRenstra = count(array_diff($assignedSasaranIds, $butirSasaranIds));
+
+        return view('livewire.perencanaan.renop.show', [
+            'grouped'              => $grouped,
+            'totalButir'           => $butir->count(),
+            'assignedCount'        => count($assignedIndikatorIds),
+            'belumSinkron'         => $belumSinkron,
+            'groupedRenstra'       => $groupedRenstra,
+            'totalButirRenstra'    => $butirRenstra->count(),
+            'assignedCountRenstra' => count($assignedSasaranIds),
+            'belumSinkronRenstra'  => $belumSinkronRenstra,
+            'bisaKelola'           => $this->bisaKelola(),
+        ]);
     }
 }

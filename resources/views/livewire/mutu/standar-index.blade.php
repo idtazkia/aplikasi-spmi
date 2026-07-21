@@ -1,8 +1,6 @@
 <div>
     @section('title', 'Standar Mutu')
     @section('breadcrumb')
-        <span class="text-slate-400">Mutu</span>
-        <span class="mx-2 text-slate-300">/</span>
         <span class="font-medium text-slate-600">Standar Mutu</span>
     @endsection
 
@@ -30,9 +28,9 @@
                 Penetapan · Standar Mutu
             </span>
             <h1 class="mt-1.5 text-[28px] font-semibold tracking-tight" style="color:#0E1F33;letter-spacing:-.02em;">
-                Standar <span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;color:#1A4F8A;">Mutu</span>
+                Standar Mutu
             </h1>
-            <p class="text-sm mt-1" style="color:#5B6B7E;">SN-Dikti (Permendiktisaintek 39/2025 · Luaran–Proses–Masukan) + Standar Tambahan PT + Standar Unit Kerja</p>
+            <p class="text-sm mt-1" style="color:#5B6B7E;">SN-Dikti (Permendiktisaintek 39/2025) + Standar Tambahan PT + Standar Unit Kerja · target ditetapkan per tahun pada tiap indikator</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
             <a href="{{ route('mutu.standar.export-pdf', $activeKategori) }}" target="_blank" rel="noopener"
@@ -123,7 +121,7 @@
                 </div>
                 @endif
                 @php $lastSub = $s->sub_kelompok; @endphp
-                <div class="px-5 py-3 hover:bg-slate-50 transition-colors flex items-center gap-4">
+                <div class="px-5 py-3 hover:bg-slate-50 transition-colors flex flex-wrap items-center gap-x-4 gap-y-2">
                     <div class="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-mono font-bold flex-shrink-0" style="background:{{ $col }}15;color:{{ $col }}">
                         {{ $s->urutan }}
                     </div>
@@ -141,7 +139,7 @@
                         @if($s->pernyataan_standar)
                         <p class="text-xs text-slate-500 line-clamp-2">{{ Str::limit($s->pernyataan_standar, 160) }}</p>
                         @endif
-                        <div class="flex items-center gap-3 mt-2 text-xs">
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs">
                             <span class="inline-flex items-center gap-1 text-slate-500">
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                 {{ $s->pernyataans_count }} Pernyataan
@@ -168,7 +166,7 @@
                             @endif
                         </div>
                     </div>
-                    <div class="flex items-center gap-1 flex-shrink-0">
+                    <div class="flex items-center gap-1 flex-shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                         <a href="{{ route('mutu.standar.show', $s) }}"
                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold" style="background:#eff4ff;color:#2451a8;border:1px solid #c7d7f5">
                             Detail
@@ -253,6 +251,7 @@
                     @error('newUnitKerjaId') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                     <p class="mt-1 text-[11px] text-slate-400">Pemilik &amp; penetap standar (yang mengelola dokumennya). Default: unit Anda.</p>
                 </div>
+
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1.5">PIC Penetapan <span class="text-[10px] font-normal text-slate-400">(boleh banyak)</span></label>

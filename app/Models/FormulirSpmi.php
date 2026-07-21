@@ -16,11 +16,12 @@ class FormulirSpmi extends Model
 
     protected $fillable = [
         'nama', 'kode', 'kategori', 'deskripsi', 'cara_pengisian',
-        'document_id', 'unit_kerja_id', 'aktif', 'versi', 'created_by',
+        'document_id', 'unit_kerja_id', 'aktif', 'versi', 'is_publik', 'created_by',
     ];
 
     protected $casts = [
-        'aktif' => 'boolean',
+        'aktif'     => 'boolean',
+        'is_publik' => 'boolean',
     ];
 
     public function getActivitylogOptions(): LogOptions

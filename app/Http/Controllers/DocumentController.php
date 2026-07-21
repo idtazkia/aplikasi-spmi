@@ -10,9 +10,14 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DocumentController extends Controller
 {
-    public function download(Document $document): StreamedResponse|Response
+    public function download(Document $document): StreamedResponse|Response|\Illuminate\Http\RedirectResponse
     {
         $this->authorizeAccess($document);
+
+        // Dokumen-tautan → arahkan ke URL tujuan (tak ada berkas untuk diunduh).
+        if ($document->isLink()) {
+            return redirect()->away($document->url);
+        }
 
         if (! Storage::disk('public')->exists($document->file_path)) {
             abort(404, 'File tidak ditemukan');
@@ -26,6 +31,10 @@ class DocumentController extends Controller
     public function preview(Document $document)
     {
         $this->authorizeAccess($document);
+
+        if ($document->isLink()) {
+            return redirect()->away($document->url);
+        }
 
         if (! Storage::disk('public')->exists($document->file_path)) {
             abort(404, 'File tidak ditemukan');
@@ -57,7 +66,13 @@ class DocumentController extends Controller
             return;
         }
 
-        if (! auth()->check()) {
+        $user = auth()->user();
+        if (! $user) {
+            abort(403);
+        }
+
+        // Visibilitas Pusat Arsip: pengelola institusi (semua) atau dokumen unitnya / dibagikan.
+        if (! $document->isVisibleTo($user)) {
             abort(403);
         }
     }

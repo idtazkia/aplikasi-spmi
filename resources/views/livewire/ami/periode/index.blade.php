@@ -248,6 +248,54 @@
                     <textarea wire:model="deskripsi" rows="3" placeholder="Tujuan dan cakupan siklus AMI ini..."
                         class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm resize-none"></textarea>
                 </div>
+
+                {{-- Dokumen: SK (1 file) + Korespondensi (banyak file), PDF --}}
+                <div class="pt-3 border-t border-slate-100 space-y-4">
+                    {{-- SK --}}
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1.5">Dokumen SK <span class="text-slate-400 font-normal">(PDF, 1 file)</span></label>
+                        @if($editDocs?->skDocument)
+                        <div class="flex items-center justify-between gap-2 mb-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200">
+                            <a href="{{ route('ami.periode.dokumen.download', [$editDocs->id, $editDocs->skDocument->id]) }}" target="_blank"
+                               class="inline-flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 truncate">
+                                <svg class="w-4 h-4 flex-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                <span class="truncate">{{ $editDocs->skDocument->nama_file ?: $editDocs->skDocument->nama }}</span>
+                            </a>
+                            <button type="button" wire:click="hapusSk" wire:confirm="Hapus dokumen SK ini?" class="text-xs text-red-500 hover:text-red-700 flex-none">Hapus</button>
+                        </div>
+                        @endif
+                        <input wire:model="sk_file" type="file" accept="application/pdf"
+                            class="w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
+                        <div wire:loading wire:target="sk_file" class="text-xs text-slate-400 mt-1">Mengunggah…</div>
+                        @error('sk_file') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                        @if($editDocs?->skDocument)<p class="text-[11px] text-slate-400 mt-1">Unggah file baru untuk mengganti SK yang ada.</p>@endif
+                    </div>
+
+                    {{-- Korespondensi --}}
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1.5">Dokumen Korespondensi <span class="text-slate-400 font-normal">(PDF, boleh banyak)</span></label>
+                        @if($editDocs && $editDocs->korespondensiDocs->isNotEmpty())
+                        <div class="space-y-1.5 mb-2">
+                            @foreach($editDocs->korespondensiDocs as $doc)
+                            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200" wire:key="kor-{{ $doc->id }}">
+                                <a href="{{ route('ami.periode.dokumen.download', [$editDocs->id, $doc->id]) }}" target="_blank"
+                                   class="inline-flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 truncate">
+                                    <svg class="w-4 h-4 flex-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                    <span class="truncate">{{ $doc->nama_file ?: $doc->nama }}</span>
+                                </a>
+                                <button type="button" wire:click="hapusKorespondensi({{ $doc->id }})" wire:confirm="Hapus dokumen korespondensi ini?" class="text-xs text-red-500 hover:text-red-700 flex-none">Hapus</button>
+                            </div>
+                            @endforeach
+                        </div>
+                        @endif
+                        <input wire:model="korespondensi_files" type="file" accept="application/pdf" multiple
+                            class="w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
+                        <div wire:loading wire:target="korespondensi_files" class="text-xs text-slate-400 mt-1">Mengunggah…</div>
+                        @error('korespondensi_files.*') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                        @if($korespondensi_files)<p class="text-[11px] text-emerald-600 mt-1">{{ count($korespondensi_files) }} file siap diunggah saat disimpan.</p>@endif
+                    </div>
+                </div>
+
                 <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">
                     <button type="button" @click="$wire.showModal = false" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
                     <button type="submit" class="px-5 py-2 text-sm font-medium text-white rounded-lg" style="background-color:#2451a8" wire:loading.attr="disabled" wire:target="save">

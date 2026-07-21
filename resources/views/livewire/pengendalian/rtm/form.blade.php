@@ -52,6 +52,22 @@
                             @error('tahun_akademik_id') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                         </div>
                         <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-1.5">Jenjang RTM</label>
+                            @if($isInstitutional)
+                            <select wire:model="unit_kerja_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                                <option value="">Universitas</option>
+                                @foreach($unitKerjas as $u)
+                                <option value="{{ $u->id }}">{{ $u->nama_unit }}</option>
+                                @endforeach
+                            </select>
+                            <p class="mt-1 text-xs text-slate-400">RTM Universitas meninjau capaian institusi; RTM unit meninjau capaian Fakultas/Prodi masing-masing.</p>
+                            @else
+                            <div class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-50 text-slate-500">
+                                {{ auth()->user()->unitKerja?->nama_unit ?? '-' }}
+                            </div>
+                            @endif
+                        </div>
+                        <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1.5">Tanggal <span class="text-red-500">*</span></label>
                             <input wire:model="tanggal" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
                         </div>

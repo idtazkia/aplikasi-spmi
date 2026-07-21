@@ -33,7 +33,7 @@
 @php
     $lead = $jadwal->auditors->firstWhere('pivot.role', 'lead') ?? $jadwal->leadAuditor;
     $anggota = $jadwal->auditors->where('pivot.role', 'member');
-    $logo = public_path('logo.png');
+    $logo = \App\Models\InstitusiProfil::logoSrc();
     $jabatanAuditi = $jadwal->auditiUnit?->jabatanPimpinan();
     $inst = $institusi ?? null;
     $namaInst = $inst?->nama_resmi ?: 'UNIVERSITAS ISLAM TAZKIA';
@@ -43,7 +43,7 @@
 
 <table class="kop">
     <tr>
-        <td class="logo">@if(file_exists($logo))<img src="{{ $logo }}" alt="Logo">@else<strong>TAZKIA</strong>@endif</td>
+        <td class="logo">@if($logo)<img src="{{ $logo }}" alt="Logo">@else<strong>TAZKIA</strong>@endif</td>
         <td class="inst">
             <div class="u">{{ strtoupper($namaInst) }}</div>
             <div class="l">Lembaga Penjaminan Mutu (LPM)</div>

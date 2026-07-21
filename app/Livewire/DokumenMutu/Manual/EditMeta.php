@@ -4,12 +4,16 @@ namespace App\Livewire\DokumenMutu\Manual;
 
 use App\Models\ManualSpmi;
 use App\Models\UnitKerja;
+use App\Services\DocumentService;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
 class EditMeta extends Component
 {
+    use WithFileUploads;
+
     public ManualSpmi $manual;
 
     public string $judul            = '';
@@ -20,6 +24,7 @@ class EditMeta extends Component
     public ?string $tanggal_terbit  = null;
     public ?string $tanggal_berlaku = null;
     public array  $pihak_terlibat   = [];
+    public $sk_file = null;
 
     public function mount(ManualSpmi $manual): void
     {
@@ -46,7 +51,7 @@ class EditMeta extends Component
         $this->pihak_terlibat = array_values($this->pihak_terlibat);
     }
 
-    public function save()
+    public function save(DocumentService $service)
     {
         $u = auth()->user();
         abort_unless($u->canManageDokumenUnit($this->manual->unit_kerja_id), 403);
@@ -60,7 +65,24 @@ class EditMeta extends Component
             'ruang_lingkup'   => 'required|string',
             'tanggal_terbit'  => 'required|date',
             'tanggal_berlaku' => 'required|date|after_or_equal:tanggal_terbit',
+            'sk_file'         => 'nullable|file|max:25600|mimes:pdf,doc,docx',
+        ], [
+            'sk_file.max'   => 'Ukuran file SK maksimal 25MB.',
+            'sk_file.mimes' => 'Format file SK harus PDF, Word (.doc/.docx).',
         ]);
+
+        // Upload SK kalau ada file baru
+        $documentId = $this->manual->document_id;
+        if ($this->sk_file) {
+            $doc = $service->upload($this->sk_file, [
+                'nama'          => 'SK ' . $this->judul,
+                'tipe'          => 'sk',
+                'no_dokumen'    => $this->no_dokumen,
+                'unit_kerja_id' => $this->unit_kerja_id,
+                'status'        => 'approved',
+            ], $this->manual);
+            $documentId = $doc->id;
+        }
 
         $this->manual->update([
             'judul'           => $this->judul,
@@ -71,6 +93,7 @@ class EditMeta extends Component
             'tanggal_terbit'  => $this->tanggal_terbit,
             'tanggal_berlaku' => $this->tanggal_berlaku,
             'pihak_terlibat'  => array_values(array_filter($this->pihak_terlibat, fn($p) => !empty(trim($p['role'] ?? '')))),
+            'document_id'     => $documentId,
         ]);
 
         session()->flash('success', 'Informasi manual berhasil diperbarui.');

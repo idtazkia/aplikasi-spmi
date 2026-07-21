@@ -4,14 +4,17 @@ namespace App\Livewire\DokumenMutu\Manual;
 
 use App\Models\ManualSpmi;
 use App\Models\UnitKerja;
+use App\Services\DocumentService;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
 class Index extends Component
 {
     use WithPagination;
+    use WithFileUploads;
 
     public string $search       = '';
     public string $filterUnit   = '';
@@ -24,6 +27,7 @@ class Index extends Component
     public string $newRuangLingkup = '';
     public ?string $newTanggalTerbit = null;
     public ?string $newTanggalBerlaku = null;
+    public $newSkFile = null;
 
     public bool $showDeleteModal = false;
     public ?int $deletingId      = null;
@@ -37,14 +41,14 @@ class Index extends Component
     {
         abort_unless(auth()->user()->can('dokumen.manage'), 403);
         $this->resetValidation();
-        $this->reset(['newJudul', 'newNoDokumen', 'newUnitKerjaId', 'newRuangLingkup', 'newTanggalTerbit', 'newTanggalBerlaku']);
+        $this->reset(['newJudul', 'newNoDokumen', 'newUnitKerjaId', 'newRuangLingkup', 'newTanggalTerbit', 'newTanggalBerlaku', 'newSkFile']);
         $this->newUnitKerjaId    = auth()->user()->unit_kerja_id;
         $this->newTanggalTerbit  = now()->format('Y-m-d');
         $this->newTanggalBerlaku = now()->format('Y-m-d');
         $this->showCreateModal = true;
     }
 
-    public function create(): void
+    public function create(DocumentService $service): void
     {
         $u = auth()->user();
         abort_unless($u->can('dokumen.manage'), 403);
@@ -58,6 +62,10 @@ class Index extends Component
             'newRuangLingkup'    => 'required|string|max:2000',
             'newTanggalTerbit'   => 'required|date',
             'newTanggalBerlaku'  => 'required|date|after_or_equal:newTanggalTerbit',
+            'newSkFile'          => 'nullable|file|max:25600|mimes:pdf,doc,docx',
+        ], [
+            'newSkFile.max'   => 'Ukuran file SK maksimal 25MB.',
+            'newSkFile.mimes' => 'Format file SK harus PDF, Word (.doc/.docx).',
         ]);
 
         $m = ManualSpmi::create([
@@ -71,6 +79,17 @@ class Index extends Component
             'versi'           => '1.0',
             'created_by'      => auth()->id(),
         ]);
+
+        if ($this->newSkFile) {
+            $doc = $service->upload($this->newSkFile, [
+                'nama'          => 'SK ' . $this->newJudul,
+                'tipe'          => 'sk',
+                'no_dokumen'    => $this->newNoDokumen,
+                'unit_kerja_id' => $this->newUnitKerjaId,
+                'status'        => 'approved',
+            ], $m);
+            $m->update(['document_id' => $doc->id]);
+        }
 
         session()->flash('success', "Manual \"{$this->newJudul}\" berhasil dibuat. Silakan edit tahapan PPEPP.");
         $this->showCreateModal = false;
@@ -98,9 +117,18 @@ class Index extends Component
         $this->deletingId = null;
     }
 
+    /** Toggle tampil ke publik (halaman /dokumen-publik). */
+    public function togglePublik(int $id): void
+    {
+        $m = ManualSpmi::findOrFail($id);
+        abort_unless(auth()->user()->canManageDokumenUnit($m->unit_kerja_id), 403);
+        $m->update(['is_publik' => ! $m->is_publik]);
+        session()->flash('success', $m->is_publik ? 'Manual ditampilkan ke publik.' : 'Manual disembunyikan dari publik.');
+    }
+
     public function render(): \Illuminate\View\View
     {
-        $manuals = ManualSpmi::with(['unitKerja', 'creator'])
+        $manuals = ManualSpmi::with(['unitKerja', 'creator', 'document'])
             ->when($this->search, fn($q) => $q->where(function ($qq) {
                 $qq->where('judul', 'like', "%{$this->search}%")
                    ->orWhere('no_dokumen', 'like', "%{$this->search}%");

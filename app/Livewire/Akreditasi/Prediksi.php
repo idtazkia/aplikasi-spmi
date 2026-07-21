@@ -108,14 +108,29 @@ class Prediksi extends Component
         [$instrument, $achievements, $err] = $this->siapkanData(true);
         if ($err) { session()->flash('error', $err); return; }
 
+        // Instrumen kualitatif LAMEMBA: cacah poin melampaui + gerbang syarat perlu.
+        if ($instrument->isLamBiner()) { $this->hitungPrediksiLam($instrument, $achievements); return; }
+
+        // Bobot dinormalkan pakai SHARE AKTUAL (bukan asumsi Σbobot=100), karena data matriks
+        // yang diseed bertahap (indikator ditambah belakangan, mis. C4.LKT/C4.SRD) membuat
+        // Σbobot kriteria & Σbobot indikator per kriteria acap tak persis 100. Tanpa normalisasi,
+        // total skor tercapai jauh di bawah skor_maksimal → ambang kelulusan tak pernah tercapai.
         $totalSkor = 0; $skorPerKriteria = [];
-        foreach ($instrument->criterias as $criteria) {
+        $critList     = $instrument->criterias->filter(fn ($c) => $c->indicators->where('is_arsip', false)->isNotEmpty());
+        $critBobotSum = (float) $critList->sum('bobot');
+
+        foreach ($critList as $criteria) {
+            $indicators   = $criteria->indicators->where('is_arsip', false);
+            $indBobotSum  = (float) $indicators->sum('bobot');
+            $critShare    = $critBobotSum > 0 ? ((float) $criteria->bobot / $critBobotSum) : (1 / max(1, $critList->count()));
+            $kriteriaMaks = $critShare * (float) $instrument->skor_maksimal;
+
             $kriteriaSkor = 0;
-            $kriteriaMaks = ($criteria->bobot / 100) * (float) $instrument->skor_maksimal;
-            foreach ($criteria->indicators as $ind) {
-                $skor = (float) ($achievements->get($ind->id)?->skor ?? 0);
-                $kriteriaSkor += ($skor / (float) $ind->skor_maks)
-                    * ($ind->bobot / 100) * ($criteria->bobot / 100) * (float) $instrument->skor_maksimal;
+            foreach ($indicators as $ind) {
+                $skor     = (float) ($achievements->get($ind->id)?->skor ?? 0);
+                $indShare = $indBobotSum > 0 ? ((float) $ind->bobot / $indBobotSum) : (1 / max(1, $indicators->count()));
+                $maks     = (float) $ind->skor_maks;
+                $kriteriaSkor += ($maks > 0 ? $skor / $maks : 0) * $indShare * $critShare * (float) $instrument->skor_maksimal;
             }
             $totalSkor += $kriteriaSkor;
             $skorPerKriteria[$criteria->kode] = [
@@ -155,6 +170,100 @@ class Prediksi extends Component
         session()->flash('success', "Prediksi berhasil dihitung. Total skor: {$totalSkor} — {$prediksiPeringkat}");
     }
 
+    /**
+     * Prediksi gaya LAM non-berbobot (cacah poin), generik utk 2 varian resmi:
+     *  - LAMEMBA: biner per poin (skor_maks=1) — skor≥1 berarti "melampaui SN-Dikti" itu sendiri.
+     *  - LAMSPAK: ternary per butir (skor_maks=2) — 0 Tidak Memenuhi/1 Memenuhi/2 Pelampauan SN-Dikti.
+     *    "Melampaui" = skor sama dgn skor_maks butir (dinamis, bukan hardcode ≥1) agar kedua varian
+     *    dihitung benar dari satu method.
+     * gate_no_zero (LAMSPAK): sumber resmi berulang menyebut "tidak ada nilai kurang dari 1" —
+     *    SEMUA butir aktif wajib skor≥1 agar status dasar Terakreditasi tercapai (bukan hanya syarat
+     *    perlu). LAMEMBA tidak punya gerbang ini (dokumen Unggul-nya tak mengatur status dasar).
+     */
+    private function hitungPrediksiLam($instrument, $achievements): void
+    {
+        $th   = $instrument->grade_thresholds ?? [];
+        $min5 = isset($th['unggul_5thn']) ? (int) $th['unggul_5thn'] : null;
+        $min2 = isset($th['unggul_2thn']) ? (int) $th['unggul_2thn'] : null;
+
+        $totalPoin = 0; $melampaui = 0; $tidakMemenuhi = 0; $skorPerKriteria = [];
+        $syaratPerluTotal = 0; $syaratPerluMelampaui = 0; $syaratPerluKurang = [];
+
+        foreach ($instrument->criterias as $criteria) {
+            $cTotal = 0; $cMelampaui = 0;
+            foreach ($criteria->indicators as $ind) {
+                if ($ind->is_arsip) continue;                 // abaikan indikator lama yang diarsip
+                $totalPoin++; $cTotal++;
+                $skor  = (float) ($achievements->get($ind->id)?->skor ?? 0);
+                $lulus = $skor >= (float) $ind->skor_maks;    // tier tertinggi butir ini ("melampaui")
+                if ($skor < 1) $tidakMemenuhi++;              // di bawah "Memenuhi" — relevan utk gate_no_zero
+                if ($lulus) { $melampaui++; $cMelampaui++; }
+                if ($ind->syarat_perlu) {
+                    $syaratPerluTotal++;
+                    if ($lulus) $syaratPerluMelampaui++;
+                    else $syaratPerluKurang[] = $ind->kode;
+                }
+            }
+            $skorPerKriteria[$criteria->kode] = [
+                'nama' => $criteria->nama,
+                'skor' => $cMelampaui, 'maks' => $cTotal,
+                'pct'  => $cTotal > 0 ? round($cMelampaui / $cTotal * 100, 1) : 0,
+            ];
+        }
+
+        $persentase    = $totalPoin > 0 ? round($melampaui / $totalPoin * 100, 2) : 0;
+        $syaratPerluOk = $syaratPerluTotal === 0 || $syaratPerluMelampaui === $syaratPerluTotal;
+        $gateOk        = ! $instrument->gate_no_zero || $tidakMemenuhi === 0;
+
+        // Penentuan status. Ambang Unggul (min5/min2) hanya dipakai bila TERSEDIA di grade_thresholds
+        // (bersumber dari dokumen resmi, mis. LAMEMBA). Bila tidak ada (mis. LAMSPAK — dokumen matriks
+        // yang tersedia tak memuat rumus ambang Unggul), status hanya menegaskan gerbang dasar dan
+        // melaporkan cacah pelampauan sbg info, TANPA mengklaim tingkat Unggul yang tak bersumber.
+        if (! $gateOk) {
+            $peringkat = 'Tidak Terakreditasi';
+        } elseif ($min5 !== null && $syaratPerluOk && ($melampaui >= $min5 || $persentase >= 90)) {
+            $peringkat = 'Terakreditasi Unggul (5 Tahun)';
+        } elseif ($min2 !== null && $syaratPerluOk && ($melampaui >= $min2 || $persentase >= 70)) {
+            $peringkat = 'Terakreditasi Unggul (2 Tahun)';
+        } else {
+            $peringkat = 'Terakreditasi';
+        }
+
+        // Analisis gap.
+        $gap = [];
+        if (! $gateOk) {
+            $gap['Gerbang Dasar'] = "{$tidakMemenuhi} butir masih 'Tidak Memenuhi' (skor 0) — dokumen resmi mensyaratkan tidak ada nilai kurang dari 1 pada seluruh butir.";
+        }
+        if ($min2 !== null && $melampaui < $min2) $gap['Unggul 2 Tahun'] = ($min2 - $melampaui) . ' poin lagi melampaui SN-Dikti';
+        if ($min5 !== null && $melampaui < $min5) $gap['Unggul 5 Tahun'] = ($min5 - $melampaui) . ' poin lagi melampaui SN-Dikti';
+        if (! $syaratPerluOk) {
+            $kurang = $syaratPerluTotal - $syaratPerluMelampaui;
+            $gap['Syarat Perlu'] = "{$kurang} dari {$syaratPerluTotal} indikator syarat perlu belum melampaui (" . implode(', ', $syaratPerluKurang) . ') — wajib untuk Unggul';
+        }
+        if ($min2 === null && $min5 === null && $gateOk) {
+            $gap['Catatan'] = "{$melampaui}/{$totalPoin} butir Pelampauan SN-Dikti ({$persentase}%). Ambang resmi status Unggul instrumen ini belum tersedia di dokumen matriks — verifikasi ke LPM/lembaga sebelum mengklaim status Unggul.";
+        } elseif ($gateOk) {
+            $gap['Catatan'] = 'Status Unggul juga mensyaratkan pemenuhan kualifikasi & luaran dosen — verifikasi manual.';
+        }
+
+        AccreditationScore::updateOrCreate(
+            [
+                'akreditasi_instrument_id' => $instrument->id,
+                'program_studi_id'         => $this->scope === 'institusi' ? null : $this->prodiId,
+                'unit_kerja_id'            => $this->scope === 'institusi' ? $this->unitKerjaId : null,
+                'tahun_akademik_id'        => $this->taId,
+            ],
+            [
+                'total_skor' => $melampaui, 'skor_maks' => $totalPoin,
+                'persentase' => $persentase, 'prediksi_peringkat' => $peringkat,
+                'skor_per_kriteria' => $skorPerKriteria, 'gap_analysis' => $gap,
+                'dihitung_pada' => now(),
+            ]
+        );
+
+        session()->flash('success', "Prediksi {$instrument->kode}: {$melampaui}/{$totalPoin} butir melampaui ({$persentase}%), syarat perlu {$syaratPerluMelampaui}/{$syaratPerluTotal} — {$peringkat}");
+    }
+
     public function render(): \Illuminate\View\View
     {
         $prodis    = ProgramStudi::with('instrument')->where('is_active', true)->when(($ids = auth()->user()->accessibleProdiIds()) !== null, fn ($q) => $q->whereIn('id', $ids ?? []))->orderBy('nama')->get();
@@ -182,16 +291,21 @@ class Prediksi extends Component
                 ->where('akreditasi_instrument_id', $instrument->id)
                 ->tap($scoped)->orderByDesc('dihitung_pada')->limit(5)->get();
 
-            $totalIndicators = $instrument->criterias->sum(fn ($c) => $c->indicators->count());
-            $filledCount     = $achievements->whereNotNull('skor')->count();
+            // Indikator aktif (arsip disembunyikan agar tak mengotori tampilan & hitungan).
+            $aktif = fn ($c) => $c->indicators->where('is_arsip', false);
+            $totalIndicators = $instrument->criterias->sum(fn ($c) => $aktif($c)->count());
+            $aktifIds        = $instrument->criterias->flatMap(fn ($c) => $aktif($c)->pluck('id'));
+            $filledCount     = $achievements->only($aktifIds->all())->whereNotNull('skor')->count();
 
             foreach ($instrument->criterias->sortBy('urutan') as $criteria) {
                 $rows = [];
-                foreach ($criteria->indicators as $ind) {
+                foreach ($aktif($criteria)->sortBy('urutan') as $ind) {
                     $a = $achievements->get($ind->id);
                     $rows[] = [
                         'kode'    => $ind->kode,
                         'nama'    => $ind->nama,
+                        'dimensi' => $ind->dimensi,
+                        'syarat_perlu' => (bool) $ind->syarat_perlu,
                         'skor'    => $a?->skor,
                         'maks'    => (float) $ind->skor_maks,
                         'metode'  => $ind->metodeLabel(),

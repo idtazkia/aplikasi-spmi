@@ -30,6 +30,7 @@
             <div class="flex-1 min-w-0">
                 <div class="flex flex-wrap items-center gap-2 mb-2">
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/15 text-blue-100 border border-white/20">{{ $rtm->statusLabel() }}</span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs bg-white/10 text-blue-100 border border-white/20">{{ $rtm->levelLabel() }}</span>
                     @if($rtm->tahunAkademik)
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs bg-white/10 text-blue-100 border border-white/20">{{ $rtm->tahunAkademik->nama }}</span>
                     @endif
@@ -55,7 +56,7 @@
                     @endif
                 </div>
             </div>
-            <div class="flex items-center gap-2 flex-shrink-0">
+            <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
                 <a href="{{ route('pengendalian.rtm.form.notulen', $rtm) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-semibold" style="background:#eff4ff;color:#2451a8;border:1px solid #c7d7f5" title="TAZ.RTM/FM.01 Notulen RTM">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     Notulen
@@ -64,12 +65,12 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2a4 4 0 014-4h4m0 0l-3-3m3 3l-3 3M3 12a9 9 0 1018 0 9 9 0 00-18 0z"/></svg>
                     Monitoring RTL
                 </a>
-                @can('pengendalian.manage')
+                @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
                 <a href="{{ route('pengendalian.rtm.edit', $rtm) }}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white" style="background:#f07820">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5"/></svg>
                     Edit RTM
                 </a>
-                @endcan
+                @endif
             </div>
         </div>
     </div>
@@ -107,15 +108,16 @@
     @php
     $tabs = [
         'overview'  => ['label' => 'Overview', 'count' => null],
+        'kinerja'   => ['label' => 'Tinjauan Kinerja', 'count' => null],
         'peserta'   => ['label' => 'Peserta', 'count' => $stats['peserta_total']],
         'notulen'   => ['label' => 'Notulen', 'count' => null],
         'keputusan' => ['label' => 'Keputusan & RTL', 'count' => $stats['keputusan_total']],
     ];
     @endphp
-    <div class="bg-slate-100 rounded-xl p-1 flex gap-1 mb-5 w-full sm:w-auto sm:inline-flex">
+    <div class="bg-slate-100 rounded-xl p-1 flex gap-1 mb-5 overflow-x-auto sm:w-auto sm:inline-flex">
         @foreach($tabs as $key => $t)
         <button wire:click="setTab('{{ $key }}')"
-            class="flex-1 sm:flex-none px-4 py-2 text-sm font-medium rounded-lg transition-all whitespace-nowrap"
+            class="flex-none px-4 py-2 text-sm font-medium rounded-lg transition-all whitespace-nowrap"
             style="{{ $activeTab === $key ? 'background:#2451a8;color:#fff;box-shadow:0 1px 3px rgba(36,81,168,0.3)' : 'color:#64748b;background:transparent' }}">
             {{ $t['label'] }}
             @if($t['count'] !== null)
@@ -191,56 +193,166 @@
     </div>
     @endif
 
+    {{-- Tab: Tinjauan Kinerja (IKU Renstra + status Renop) --}}
+    @if($activeTab === 'kinerja')
+    <div class="space-y-6">
+        <div class="p-3 rounded-lg text-xs flex items-start gap-2" style="background:#EEF4FB;color:#1A4F8A;border:1px solid #D6E4F5">
+            <svg class="w-4 h-4 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Ringkasan capaian strategis untuk tahun akademik <strong>{{ $rtm->tahunAkademik?->nama }}</strong> — bahan tinjauan manajemen selain temuan AMI. Dihitung otomatis, bukan disimpan permanen.</span>
+        </div>
+
+        {{-- IKU Renstra --}}
+        <div>
+            <h3 class="font-semibold text-slate-800 mb-3">Capaian IKU Renstra</h3>
+            @if($ikuRingkasan->isEmpty())
+            <div class="text-center py-8 rounded-xl border border-dashed border-slate-300 bg-white">
+                <p class="text-sm text-slate-400">Belum ada IKU terdaftar di Renstra manapun.</p>
+            </div>
+            @else
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-xs font-semibold text-slate-500 uppercase tracking-wide" style="background:#f8fafc">
+                            <th class="px-4 py-2.5">IKU</th>
+                            <th class="px-4 py-2.5">Renstra</th>
+                            <th class="px-4 py-2.5 text-right">Target</th>
+                            <th class="px-4 py-2.5 text-right">Realisasi</th>
+                            <th class="px-4 py-2.5 text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach($ikuRingkasan as $ik)
+                        <tr>
+                            <td class="px-4 py-2.5 font-medium text-slate-800">{{ $ik['nama'] }}</td>
+                            <td class="px-4 py-2.5 text-slate-500 text-xs">{{ $ik['renstra'] }}</td>
+                            <td class="px-4 py-2.5 text-right tabular-nums">{{ $ik['target'] !== null ? rtrim(rtrim(number_format((float)$ik['target'],2,'.',''),'0'),'.').' '.$ik['satuan'] : '—' }}</td>
+                            <td class="px-4 py-2.5 text-right tabular-nums">{{ $ik['realisasi'] !== null ? rtrim(rtrim(number_format((float)$ik['realisasi'],2,'.',''),'0'),'.').' '.$ik['satuan'] : '—' }}</td>
+                            <td class="px-4 py-2.5 text-center">
+                                @if($ik['pct'] === null)
+                                <span class="text-xs text-slate-400">belum ada data</span>
+                                @elseif($ik['tercapai'])
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:#ecfdf5;color:#047857;">Tercapai ({{ $ik['pct'] }}%)</span>
+                                @else
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:#fef2f2;color:#b91c1c;">Belum ({{ $ik['pct'] }}%)</span>
+                                @endif
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @endif
+        </div>
+
+        {{-- Status Renop --}}
+        <div>
+            <h3 class="font-semibold text-slate-800 mb-3">Status Renop &amp; Program Kerja</h3>
+            @if($renopRingkasan->isEmpty())
+            <div class="text-center py-8 rounded-xl border border-dashed border-slate-300 bg-white">
+                <p class="text-sm text-slate-400">Belum ada Renop untuk tahun akademik ini.</p>
+            </div>
+            @else
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-xs font-semibold text-slate-500 uppercase tracking-wide" style="background:#f8fafc">
+                            <th class="px-4 py-2.5">Unit</th>
+                            <th class="px-4 py-2.5">Renop</th>
+                            <th class="px-4 py-2.5 text-center">Butir Terisi</th>
+                            <th class="px-4 py-2.5 text-center">Kegiatan Selesai</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach($renopRingkasan as $rn)
+                        <tr>
+                            <td class="px-4 py-2.5 font-medium text-slate-800">{{ $rn['unit'] }}</td>
+                            <td class="px-4 py-2.5 text-slate-500 text-xs">{{ $rn['nama'] }}</td>
+                            <td class="px-4 py-2.5 text-center tabular-nums">{{ $rn['butir_terisi'] }}/{{ $rn['total_butir'] }}</td>
+                            <td class="px-4 py-2.5 text-center tabular-nums">
+                                @if($rn['keg_total'] > 0)
+                                    {{ $rn['keg_selesai'] }}/{{ $rn['keg_total'] }}
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @endif
+        </div>
+    </div>
+    @endif
+
     {{-- Tab: Peserta --}}
     @if($activeTab === 'peserta')
     <div>
-        <div class="flex items-center justify-between mb-3">
-            <p class="text-sm text-slate-500">Daftar hadir peserta RTM.</p>
-            @can('pengendalian.manage')
-            <button wire:click="openPesertaCreate" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-white text-sm font-medium" style="background-color:#f07820">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                Tambah Peserta
-            </button>
-            @endcan
+        <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
+            <p class="text-sm text-slate-500">Daftar hadir peserta RTM. Ceklis manajemen dari struktur, atau tambah peserta di luar struktur.</p>
+            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
+            <div class="flex items-center gap-2">
+                <button wire:click="openManajemenModal" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                    Ceklis dari Manajemen
+                </button>
+                <button wire:click="openPesertaCreate" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-white text-sm font-medium" style="background-color:#f07820">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Tambah Peserta
+                </button>
+            </div>
+            @endif
         </div>
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            @forelse($rtm->pesertas as $p)
-            @php
-                $kc = match($p->status_kehadiran) {
-                    'hadir'       => ['#16a34a', '#dcfce7'],
-                    'tidak_hadir' => ['#dc2626', '#fee2e2'],
-                    'izin'        => ['#f07820', '#fff4ec'],
-                    default       => ['#94a3b8', '#f1f5f9'],
-                };
-            @endphp
-            <div class="px-5 py-3 flex items-center gap-4 hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-b-0">
-                <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm" style="background:{{ $kc[0] }}">
-                    {{ strtoupper(substr($p->nama ?? '?', 0, 2)) }}
-                </div>
-                <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <p class="font-semibold text-sm text-slate-800">{{ $p->nama }}</p>
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style="background:{{ $kc[1] }};color:{{ $kc[0] }}">{{ $p->statusLabel() }}</span>
-                    </div>
-                    <div class="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
-                        @if($p->jabatan) <span>{{ $p->jabatan }}</span> @endif
-                        @if($p->unitKerja) <span>{{ $p->unitKerja->nama_unit }}</span> @endif
-                    </div>
-                </div>
-                <div class="flex items-center gap-1">
-                    @can('pengendalian.manage')
-                    <button wire:click="openPesertaEdit({{ $p->id }})" class="p-1.5 rounded text-slate-500 hover:text-blue-600 hover:bg-blue-50">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5"/></svg>
-                    </button>
-                    <button wire:click="confirmDeletePeserta({{ $p->id }})" class="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                    </button>
-                    @endcan
-                </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left" style="background:#dbeafe">
+                            <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600 w-12">No</th>
+                            <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600">Nama</th>
+                            <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600">Jabatan</th>
+                            <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600">Unit Kerja</th>
+                            <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600 w-32">Kehadiran</th>
+                            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))<th class="px-3 py-2.5 w-20"></th>@endif
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse($rtm->pesertas as $i => $p)
+                        @php
+                            $kc = match($p->status_kehadiran) {
+                                'hadir'       => ['#16a34a', '#dcfce7'],
+                                'tidak_hadir' => ['#dc2626', '#fee2e2'],
+                                'izin'        => ['#f07820', '#fff4ec'],
+                                default       => ['#94a3b8', '#f1f5f9'],
+                            };
+                        @endphp
+                        <tr class="hover:bg-slate-50/60" wire:key="peserta-{{ $p->id }}">
+                            <td class="px-3 py-2.5 align-top text-slate-500">{{ $i + 1 }}</td>
+                            <td class="px-3 py-2.5 align-top font-medium text-slate-800">{{ $p->nama }}</td>
+                            <td class="px-3 py-2.5 align-top text-slate-600">{{ $p->jabatan ?: '—' }}</td>
+                            <td class="px-3 py-2.5 align-top text-slate-600">{{ $p->unitKerja?->nama_unit ?? '—' }}</td>
+                            <td class="px-3 py-2.5 align-top">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style="background:{{ $kc[1] }};color:{{ $kc[0] }}">{{ $p->statusLabel() }}</span>
+                            </td>
+                            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
+                            <td class="px-3 py-2.5 align-top">
+                                <div class="flex items-center gap-1">
+                                    <button wire:click="openPesertaEdit({{ $p->id }})" class="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50" title="Edit">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5"/></svg>
+                                    </button>
+                                    <button wire:click="confirmDeletePeserta({{ $p->id }})" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50" title="Hapus">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                    </button>
+                                </div>
+                            </td>
+                            @endif
+                        </tr>
+                        @empty
+                        <tr><td colspan="6" class="px-3 py-8 text-center text-sm text-slate-400">Belum ada peserta.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
-            @empty
-            <div class="py-10 text-center text-sm text-slate-400">Belum ada peserta.</div>
-            @endforelse
         </div>
     </div>
     @endif
@@ -250,19 +362,78 @@
     <div class="bg-white rounded-xl border border-slate-200 overflow-hidden" style="border-left:4px solid #2451a8">
         <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between" style="background:#f8fafc">
             <h3 class="text-sm font-bold" style="color:#2451a8">Notulen Rapat</h3>
-            @can('pengendalian.manage')
+            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
             <button @click="$wire.saveNotulen(window._quillInstances?.notulen?.root.innerHTML ?? '')"
                 class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#2451a8" wire:loading.attr="disabled" wire:target="saveNotulen">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                 <span wire:loading.remove wire:target="saveNotulen">Simpan Notulen</span>
                 <span wire:loading wire:target="saveNotulen">Menyimpan...</span>
             </button>
-            @endcan
+            @endif
         </div>
         <div class="px-5 py-4">
             <div x-data="quillField('notulen', 'Catat jalannya rapat...', '400px')" class="quill-wrapper" wire:ignore>
                 <div x-ref="editor"></div>
             </div>
+        </div>
+    </div>
+
+    {{-- Tabel Keputusan & RTL — format sesuai formulir resmi TAZ.RTM/FM.01 --}}
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden mt-5" style="border-left:4px solid #2451a8">
+        <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2" style="background:#f8fafc">
+            <h3 class="text-sm font-bold" style="color:#2451a8">Keputusan &amp; Rencana Tindak Lanjut</h3>
+            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
+            <button wire:click="openKeputusanCreate" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold" style="background:#f07820">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Tambah Baris
+            </button>
+            @endif
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="text-left" style="background:#dbeafe">
+                        <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600 w-12">No</th>
+                        <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600">Subject</th>
+                        <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600">Decision</th>
+                        <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600 w-40">PIC</th>
+                        <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600 w-32">Deadline</th>
+                        <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600 w-32">Status</th>
+                        @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))<th class="px-3 py-2.5 w-20"></th>@endif
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse($rtm->keputusans->sortBy('nomor') as $i => $k)
+                    @php $kc = $k->statusColor(); $overdue = $k->isOverdue(); @endphp
+                    <tr class="hover:bg-slate-50/60" wire:key="not-kep-{{ $k->id }}">
+                        <td class="px-3 py-2.5 align-top text-slate-500">{{ $k->nomor ?: $i + 1 }}</td>
+                        <td class="px-3 py-2.5 align-top text-slate-800">{{ $k->topik }}</td>
+                        <td class="px-3 py-2.5 align-top text-slate-700">{{ $k->keputusan }}</td>
+                        <td class="px-3 py-2.5 align-top text-slate-600">{{ $k->picUser?->nama_lengkap ?? $k->picUnit?->nama_unit ?? '—' }}</td>
+                        <td class="px-3 py-2.5 align-top {{ $overdue ? 'text-red-600 font-medium' : 'text-slate-600' }}">
+                            {{ $k->target_selesai?->format('d M Y') ?? '—' }}
+                        </td>
+                        <td class="px-3 py-2.5 align-top">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style="background:{{ $kc[1] }};color:{{ $kc[2] }}">{{ $k->statusLabel() }}</span>
+                        </td>
+                        @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
+                        <td class="px-3 py-2.5 align-top">
+                            <div class="flex items-center gap-1">
+                                <button wire:click="openKeputusanEdit({{ $k->id }})" class="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50" title="Edit">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button wire:click="confirmDeleteKeputusan({{ $k->id }})" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50" title="Hapus">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </td>
+                        @endif
+                    </tr>
+                    @empty
+                    <tr><td colspan="7" class="px-3 py-8 text-center text-sm text-slate-400">Belum ada baris keputusan. Klik "Tambah Baris" untuk menambahkan.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
     </div>
     @endif
@@ -272,12 +443,12 @@
     <div>
         <div class="flex items-center justify-between mb-3">
             <p class="text-sm text-slate-500">Keputusan strategis + PIC + target + tindak lanjut.</p>
-            @can('pengendalian.manage')
+            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
             <button wire:click="openKeputusanCreate" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-white text-sm font-medium" style="background-color:#f07820">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 Tambah Keputusan
             </button>
-            @endcan
+            @endif
         </div>
         <div class="space-y-3">
             @forelse($rtm->keputusans as $k)
@@ -323,7 +494,7 @@
                             </div>
                         </div>
                         <div class="flex items-center gap-1 flex-shrink-0">
-                            @can('pengendalian.manage')
+                            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
                             @if($k->status_tindak_lanjut !== 'closed')
                             <button wire:click="markKeputusanClosed({{ $k->id }})" class="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold" style="background:#dcfce7;color:#15803d">
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
@@ -336,7 +507,7 @@
                             <button wire:click="confirmDeleteKeputusan({{ $k->id }})" class="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                             </button>
-                            @endcan
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -410,6 +581,58 @@
                     <button type="submit" class="px-5 py-2 text-sm font-medium text-white rounded-lg" style="background-color:#2451a8">Simpan</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    {{-- ── Ceklis Daftar Manajemen ── --}}
+    <div x-data x-show="$wire.showManajemenModal" x-transition.opacity
+         class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+        <div class="absolute inset-0 bg-black/50" @click="$wire.showManajemenModal = false"></div>
+        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col" @click.stop>
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+                <div>
+                    <h3 class="font-semibold text-slate-800">Ceklis Daftar Hadir Manajemen</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Centang pejabat yang hadir. Yang dicentang otomatis masuk sebagai peserta (Hadir).</p>
+                </div>
+                <button @click="$wire.showManajemenModal = false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="px-6 pt-4">
+                <div class="relative">
+                    <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input wire:model.live.debounce.300ms="searchPejabat" type="text" placeholder="Cari nama, jabatan, atau unit…"
+                        class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-200">
+                </div>
+            </div>
+            <div class="px-6 py-3 overflow-y-auto flex-1">
+                <div class="divide-y divide-slate-100 border border-slate-100 rounded-lg">
+                    @forelse($manajemen as $p)
+                    <label class="flex items-center gap-3 px-3 py-2.5 hover:bg-slate-50 cursor-pointer" wire:key="pj-{{ $p['id'] }}">
+                        <input type="checkbox" value="{{ $p['id'] }}" wire:model="selectedPejabat"
+                            class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-medium text-slate-800 truncate">{{ $p['nama'] }}</p>
+                            <p class="text-xs text-slate-500 truncate">{{ $p['jabatan'] }}@if($p['unit'] && $p['unit'] !== '—') · {{ $p['unit'] }}@endif</p>
+                        </div>
+                    </label>
+                    @empty
+                    <div class="px-3 py-8 text-center text-sm text-slate-400">
+                        @if(trim($searchPejabat) !== '')Tidak ada pejabat yang cocok dengan pencarian.@else Belum ada data pejabat/pimpinan pada struktur.@endif
+                    </div>
+                    @endforelse
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-3 px-6 py-4 border-t border-slate-200">
+                <span class="text-xs text-slate-500">{{ count($selectedPejabat) }} pejabat dicentang</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" @click="$wire.showManajemenModal = false" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
+                    <button wire:click="saveManajemen" wire:loading.attr="disabled" wire:target="saveManajemen" class="px-5 py-2 text-sm font-medium text-white rounded-lg disabled:opacity-60" style="background-color:#2451a8">
+                        <span wire:loading.remove wire:target="saveManajemen">Simpan Daftar Hadir</span>
+                        <span wire:loading wire:target="saveManajemen">Menyimpan…</span>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 

@@ -1,4 +1,11 @@
-<div>
+<div id="pelaksanaan-page">
+    {{-- Font Manrope khusus halaman ini (mengikuti referensi tampilan) --}}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        #pelaksanaan-page { font-family: 'Manrope', 'Lexend Deca', system-ui, sans-serif; letter-spacing: -0.01em; }
+    </style>
     @php
         $bisaJalankan = auth()->user()->canConductAmi($jadwal);
         $bisaFinalisasi = auth()->user()->canFinalizeAmi($jadwal);
@@ -31,7 +38,7 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             Kembali ke Jadwal
         </a>
-        <div class="inline-flex items-center gap-1.5">
+        <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-xs font-medium text-slate-400">Cetak Formulir:</span>
             <a href="{{ route('ami.form.surat-tugas', $jadwal) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0" title="Surat Tugas / Pemberitahuan Pelaksanaan Audit">Surat Tugas</a>
             <a href="{{ route('ami.form.rencana', $jadwal) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold" style="background:#eff4ff;color:#2451a8;border:1px solid #c7d7f5" title="FM-AMI/01 Rencana Audit">FM-01 Rencana</a>
@@ -80,12 +87,37 @@
             @endif
             <span class="flex items-center gap-1">
                 <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                {{ $scopeStandars->count() }} standar scope
+                {{ $scopeStandars->count() }} standar scope · {{ $stats['total'] }} butir checklist
             </span>
         </div>
     </div>
 
-    {{-- Stats --}}
+    {{-- Dokumen Periode AMI (SK + Korespondensi) — dapat dibuka auditor --}}
+    @php $skDoc = $jadwal->periode?->skDocument; $korDocs = $jadwal->periode?->korespondensiDocs ?? collect(); @endphp
+    @if($skDoc || $korDocs->isNotEmpty())
+    <div class="bg-white rounded-xl border border-slate-200 p-4 mb-5">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">Dokumen Periode AMI</p>
+        <div class="flex flex-wrap gap-2">
+            @if($skDoc)
+            <a href="{{ route('ami.periode.dokumen.download', [$jadwal->ami_periode_id, $skDoc->id]) }}" target="_blank"
+               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border border-blue-200 text-blue-700 bg-blue-50 hover:bg-blue-100">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                SK Periode
+            </a>
+            @endif
+            @foreach($korDocs as $doc)
+            <a href="{{ route('ami.periode.dokumen.download', [$jadwal->ami_periode_id, $doc->id]) }}" target="_blank"
+               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border border-slate-200 text-slate-600 hover:bg-slate-50">
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                <span class="truncate max-w-[180px]">{{ $doc->nama_file ?: $doc->nama }}</span>
+            </a>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
+    {{-- Stats (disembunyikan di tab checklist — sudah ada kartu Progres Penilaian di kolom kiri) --}}
+    @if($activeTab !== 'checklist')
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
         @foreach([
             ['Total Checklist', $stats['total'],          '#2451a8'],
@@ -102,21 +134,28 @@
         </div>
         @endforeach
     </div>
+    @endif
 
     {{-- Absensi & Dokumentasi (menyatu dengan pelaksanaan audit) --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
-        {{-- Absensi --}}
-        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between" style="background:#f8fafc">
-                <h3 class="text-sm font-bold text-slate-700">Absensi Pelaksanaan Audit <span class="text-slate-400 font-medium">({{ collect($pesertaList)->where('user_id','!=',null)->count() }})</span></h3>
-                @if($bisaJalankan)
+        {{-- Absensi (collapsible, tertutup default) --}}
+        <div x-data="{open:false}" class="bg-white rounded-xl border border-slate-200 overflow-hidden self-start">
+            <button type="button" @click="open=!open" class="w-full px-5 py-3 flex items-center justify-between" :style="open ? 'background:#f8fafc' : 'background:#fff'">
+                <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">Absensi Pelaksanaan Audit
+                    <span class="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold" style="background:#dbe7f5;color:#1A4F8A">{{ collect($pesertaList)->where('user_id','!=',null)->count() }}</span>
+                </h3>
+                <svg class="w-4 h-4 text-slate-400 transition-transform" :class="open?'rotate-180':''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div x-show="open" x-collapse style="display:none" class="border-t border-slate-100">
+            @if($bisaJalankan)
+            <div class="px-4 pt-3 flex justify-end">
                 <button wire:click="addPeserta" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-white" style="background:#2451a8">
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     Tambah
                 </button>
-                @endif
             </div>
-            <div class="p-4 space-y-2">
+            @endif
+            <div class="p-4 pt-2 space-y-2">
                 @forelse($pesertaList as $idx => $p)
                 <div class="flex items-center gap-2" wire:key="abs-{{ $idx }}">
                     @if($bisaJalankan)
@@ -146,23 +185,36 @@
                 @endforelse
 
                 @if($bisaJalankan)
-                <div class="pt-2 flex items-center justify-between">
-                    <p class="text-[11px] text-slate-400">Nama dipilih dari pengguna terdaftar.</p>
-                    <button wire:click="saveAbsensi" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-sm font-semibold" style="background:#16a34a">
+                <div class="pt-2 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <p class="text-[11px] text-slate-400">Nama dipilih dari pengguna terdaftar.</p>
+                        @if($absensiPesan)
+                            <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-green-600" wire:loading.remove wire:target="saveAbsensi">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                {{ $absensiPesan }}
+                            </span>
+                        @endif
+                    </div>
+                    <button wire:click="saveAbsensi" type="button" wire:loading.attr="disabled" wire:target="saveAbsensi" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-sm font-semibold disabled:opacity-60" style="background:#16a34a">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        Simpan Absensi
+                        <span wire:loading.remove wire:target="saveAbsensi">Simpan Absensi</span>
+                        <span wire:loading wire:target="saveAbsensi">Menyimpan...</span>
                     </button>
                 </div>
                 @endif
             </div>
+            </div>{{-- /x-collapse absensi --}}
         </div>
 
-        {{-- Dokumentasi Foto --}}
-        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between" style="background:#f8fafc">
-                <h3 class="text-sm font-bold text-slate-700">Dokumentasi Foto <span class="text-slate-400 font-medium">({{ $dokumentasiFotos->count() }})</span></h3>
-            </div>
-            <div class="p-4">
+        {{-- Dokumentasi Foto (collapsible, tertutup default) --}}
+        <div x-data="{open:false}" class="bg-white rounded-xl border border-slate-200 overflow-hidden self-start">
+            <button type="button" @click="open=!open" class="w-full px-5 py-3 flex items-center justify-between" :style="open ? 'background:#f8fafc' : 'background:#fff'">
+                <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">Dokumentasi Foto
+                    <span class="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold" style="background:#dbe7f5;color:#1A4F8A">{{ $dokumentasiFotos->count() }}</span>
+                </h3>
+                <svg class="w-4 h-4 text-slate-400 transition-transform" :class="open?'rotate-180':''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div x-show="open" x-collapse style="display:none" class="p-4 border-t border-slate-100">
                 @if($bisaJalankan)
                 <label class="flex flex-col items-center justify-center gap-1.5 mb-3 px-4 py-5 rounded-xl border-2 border-dashed border-slate-300 cursor-pointer hover:bg-slate-50 hover:border-blue-300 transition">
                     <svg class="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
@@ -288,9 +340,48 @@
     {{-- Tab: Checklist --}}
     @if($activeTab === 'checklist')
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
-        {{-- Sidebar: standar scope --}}
-        <div class="lg:col-span-1">
-            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden sticky top-4">
+        {{-- Sidebar: progres + standar scope --}}
+        <div class="lg:col-span-1 space-y-4">
+            {{-- ── Progres Penilaian (gauge + rincian status) ── --}}
+            @php
+                $totAll = $stats['total'];
+                $dinilaiAll = $totAll - $stats['belum'];
+                $pctAll = $totAll > 0 ? (int) round($dinilaiAll / $totAll * 100) : 0;
+                $ringAll = $pctAll >= 80 ? '#16a34a' : ($pctAll >= 40 ? '#2451a8' : '#f07820');
+            @endphp
+            <div class="bg-white rounded-xl border border-slate-200 p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-bold tracking-widest uppercase text-slate-500">Progres Penilaian</h3>
+                    <span class="text-xs font-bold" style="color:{{ $ringAll }}">{{ $pctAll }}%</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="relative flex-shrink-0" style="width:66px;height:66px">
+                        <svg viewBox="0 0 36 36" style="width:66px;height:66px;transform:rotate(-90deg)">
+                            <circle cx="18" cy="18" r="15.915" fill="none" stroke="#eef2f7" stroke-width="3.6"/>
+                            <circle cx="18" cy="18" r="15.915" fill="none" stroke="{{ $ringAll }}" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="{{ $pctAll }} 100"/>
+                        </svg>
+                        <span class="absolute inset-0 flex items-center justify-center text-sm font-bold" style="color:{{ $ringAll }}">{{ $pctAll }}%</span>
+                    </div>
+                    <p class="text-sm font-semibold text-slate-700 leading-snug">{{ $dinilaiAll }} dari {{ $totAll }}<br><span class="text-xs font-normal text-slate-400">butir dinilai</span></p>
+                </div>
+                <div class="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-xs">
+                    @foreach(['memenuhi'=>['Memenuhi','#16a34a'],'melampaui'=>['Melampaui','#0d9488'],'belum_memenuhi'=>['Belum Memenuhi','#f07820'],'menyimpang'=>['Menyimpang','#dc2626'],'belum'=>['Belum Dinilai','#94a3b8']] as $k => $o)
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-2 text-slate-600"><span class="w-2 h-2 rounded-full" style="background:{{ $o[1] }}"></span>{{ $o[0] }}</span>
+                        <strong class="text-slate-700 tabular-nums">{{ $stats[$k] ?? 0 }}</strong>
+                    </div>
+                    @endforeach
+                </div>
+                @if($stats['belum'] > 0)
+                <button wire:click="$set('filterPenilaian','belum')" class="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-white text-xs font-semibold" style="background:#f07820">
+                    Lanjut ke butir belum dinilai
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                </button>
+                @endif
+            </div>
+
+            {{-- ── Scope Standar ── --}}
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
                 <div class="px-4 py-3 border-b border-slate-100" style="background:#f8fafc">
                     <h3 class="text-xs font-bold tracking-widest uppercase text-slate-500">Scope Standar</h3>
                 </div>
@@ -302,11 +393,15 @@
                         $dinilai = $count?->dinilai ?? 0;
                         $pct = $total > 0 ? round($dinilai / $total * 100) : 0;
                         $isActive = $activeStandarId === $s->id;
+                        $nTemuan = $temuanByStandar[$s->id] ?? 0;
                     @endphp
                     <button wire:click="setStandar({{ $s->id }})"
                         class="w-full text-left px-4 py-3 transition-colors {{ $isActive ? '' : 'hover:bg-slate-50' }}"
-                        style="{{ $isActive ? 'background:#edf2fb;border-left:3px solid #2451a8' : '' }}">
-                        <p class="text-xs font-mono text-slate-500">{{ $s->kode }}</p>
+                        style="{{ $isActive ? 'background:#edf2fb;border-left:3px solid #2451a8' : 'border-left:3px solid transparent' }}">
+                        <div class="flex items-start justify-between gap-2">
+                            <p class="text-xs font-mono text-slate-500">{{ $s->kode }}</p>
+                            @if($nTemuan > 0)<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold flex-shrink-0" style="background:#fff7ed;color:#c2410c">{{ $nTemuan }} temuan</span>@endif
+                        </div>
                         <p class="text-sm font-semibold leading-tight mt-0.5" style="color:{{ $isActive ? '#2451a8' : '#0E1F33' }}">{{ Str::limit($s->nama, 50) }}</p>
                         @if($total > 0)
                         <div class="mt-2 flex items-center gap-2">
@@ -329,16 +424,20 @@
         {{-- Main checklist --}}
         <div class="lg:col-span-3">
             @if($activeStandar)
-            {{-- ── Panel review MONEV (evaluasi diri unit auditi) — bahan desk evaluation auditor ── --}}
-            <div class="bg-white rounded-xl border overflow-hidden mb-4" style="border-color:#dbe7f5">
-                <div class="px-5 py-3 flex items-center justify-between gap-3" style="background:#f0f6ff;border-bottom:1px solid #dbe7f5">
-                    <div class="flex items-center gap-2">
+            {{-- ── Ringkasan MONEV (evaluasi diri unit auditi) — dapat dilipat; rincian per-butir ada di bawah ── --}}
+            <div x-data="{open:false}" class="bg-white rounded-xl border overflow-hidden mb-4" style="border-color:#dbe7f5">
+                <button type="button" @click="open=!open" class="w-full px-5 py-3 flex items-center justify-between gap-3" style="background:#f0f6ff;border-bottom:1px solid #dbe7f5">
+                    <div class="flex items-center gap-2 text-left">
                         <svg class="w-4 h-4" style="color:#1A4F8A" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                        <h3 class="text-sm font-bold" style="color:#1A4F8A">Hasil MONEV / Evaluasi Diri Unit</h3>
-                        <span class="text-xs text-slate-500">— capaian yang dilaporkan auditi (bahan review auditor)</span>
+                        <h3 class="text-sm font-bold" style="color:#1A4F8A">Ringkasan MONEV / Evaluasi Diri Unit</h3>
+                        <span class="text-xs text-slate-500 hidden sm:inline">— klaim auditi (juga tampil per butir di bawah)</span>
                     </div>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold" style="background:#dbe7f5;color:#1A4F8A">{{ $monevCapaian->count() }} indikator</span>
-                </div>
+                    <span class="flex items-center gap-2">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold" style="background:#dbe7f5;color:#1A4F8A">{{ $monevCapaian->count() }} indikator</span>
+                        <svg class="w-4 h-4 text-slate-400 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </span>
+                </button>
+                <div x-show="open" x-collapse>
                 @if($monevCapaian->isEmpty())
                 <div class="px-5 py-4 text-sm text-slate-500 italic">
                     Unit belum melaporkan MONEV (capaian) untuk standar ini. Auditor menelaah langsung melalui wawancara &amp; bukti lapangan.
@@ -390,6 +489,7 @@
                     @endforeach
                 </div>
                 @endif
+                </div>{{-- /x-collapse --}}
             </div>
 
             <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -422,109 +522,194 @@
                         </div>
                     </div>
                 </div>
-                <div class="divide-y divide-slate-100">
+                {{-- Progres per standar (bar) + filter berhitung + cari --}}
+                @if($checklistTotal > 0)
+                @php $pctD = (int) round($checklistDinilai / max(1, $checklistTotal) * 100); @endphp
+                <div class="px-5 pt-3">
+                    <div class="flex items-center gap-2">
+                        <div class="flex-1 h-1.5 rounded-full bg-slate-100">
+                            <div class="h-1.5 rounded-full transition-all" style="width:{{ $pctD }}%;background:{{ $pctD >= 100 ? '#16a34a' : '#2451a8' }}"></div>
+                        </div>
+                        <span class="text-[11px] font-semibold text-slate-500 whitespace-nowrap">{{ $checklistDinilai }}/{{ $checklistTotal }} dinilai ({{ $pctD }}%)</span>
+                    </div>
+                </div>
+                <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+                    <div class="flex items-center gap-1.5 text-xs">
+                        @foreach(['semua' => ['Semua', $checklistTotal], 'belum' => ['Belum dinilai', $filterBelumCount], 'temuan' => ['Temuan', $filterTemuanCount]] as $val => $o)
+                        <button wire:click="$set('filterPenilaian','{{ $val }}')" type="button"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-semibold transition-colors"
+                            style="{{ $filterPenilaian === $val ? 'background:#0E1F33;color:#fff' : 'background:#f1f5f9;color:#475569' }}">
+                            {{ $o[0] }}
+                            <span class="inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full text-[10px]" style="{{ $filterPenilaian === $val ? 'background:rgba(255,255,255,0.22)' : 'background:#e2e8f0;color:#64748b' }}">{{ $o[1] }}</span>
+                        </button>
+                        @endforeach
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="relative">
+                            <svg class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+                            <input wire:model.live.debounce.300ms="cariButir" type="text" placeholder="Cari indikator / kode…" class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-52 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                        </div>
+                        <div class="flex items-center gap-2 text-[11px] font-bold" style="color:#2451a8">
+                            <button type="button" @click="$dispatch('buka-semua')" class="hover:underline">Buka semua</button>
+                            <span class="text-slate-300">·</span>
+                            <button type="button" @click="$dispatch('tutup-semua')" class="hover:underline">Tutup semua</button>
+                        </div>
+                    </div>
+                </div>
+                @endif
+                <div class="px-5 py-4 space-y-3">
                     @forelse($activeChecklists as $c)
-                    @php $col = $c->statusColor(); @endphp
-                    <div class="px-5 py-4">
-                        <div class="flex items-start justify-between gap-3 mb-2">
-                            <div class="flex items-start gap-3 flex-1 min-w-0">
-                                <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:{{ $col[0] }}">{{ $loop->iteration }}</span>
-                                <div class="flex-1 min-w-0">
-                                    <p class="text-sm font-semibold text-slate-800">{{ $c->pertanyaan }}</p>
-                                    @if($c->kriteria_pemenuhan)
-                                    <p class="text-xs text-slate-500 mt-1"><strong>Kriteria:</strong> {{ $c->kriteria_pemenuhan }}</p>
-                                    @endif
-                                    @if($c->standarIndikator)
-                                    <p class="text-xs text-slate-400 mt-1 font-mono">{{ $c->standarIndikator->kode }} · {{ $c->standarIndikator->nama }}</p>
-                                    @endif
-                                    @php $mv = $c->standar_indikator_id ? ($monevByIndikator[$c->standar_indikator_id] ?? null) : null; @endphp
+                    @php
+                        $col = $c->statusColor();
+                        $mv = $c->standar_indikator_id ? ($monevByIndikator[$c->standar_indikator_id] ?? null) : null;
+                        $mvc = $mv ? $mv->statusColor() : null;
+                        $tmn = $temuanByChecklist[$c->id] ?? null;
+                        $sudahDinilai = $c->status_pemenuhan !== 'belum_dinilai';
+                    @endphp
+                    <div x-data="{open:false, tab:'analisis'}" @buka-semua.window="open=true" @tutup-semua.window="open=false"
+                         class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm" style="border-left:4px solid {{ $col[0] }}">
+                        {{-- ── Header ringkas (klik untuk buka/tutup) ── --}}
+                        <div @click="open=!open" class="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50/70">
+                            <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0 mt-0.5" style="background:{{ $col[0] }}">{{ $loop->iteration }}</span>
+                            <div class="flex-1 min-w-0 space-y-1">
+                                <p class="text-sm font-semibold text-slate-800 leading-snug">{{ $c->pertanyaan }}</p>
+                                <p class="text-[11px] text-slate-400">
+                                    @if($c->standarIndikator)<span class="font-mono text-slate-500">{{ $c->standarIndikator->kode }}</span> · @endif
+                                    @if($c->kriteria_pemenuhan)Kriteria: {{ \Illuminate\Support\Str::limit($c->kriteria_pemenuhan, 90) }}@else{{ $c->standarIndikator?->nama }}@endif
+                                </p>
+                                <div class="flex items-center gap-2 flex-wrap text-xs pt-0.5">
                                     @if($mv)
-                                    @php $mvc = $mv->statusColor(); @endphp
-                                    <span class="inline-flex items-center gap-1.5 mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium" style="background:{{ $mvc[1] }};color:{{ $mvc[2] }}" title="Capaian MONEV (evaluasi diri auditi) untuk indikator ini">
-                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                                        @if($mv->jenis_capaian === 'dokumen')
-                                        MONEV (dokumen): {{ $mv->statusLabel() }}
-                                        @elseif($mv->jenis_capaian === 'huruf')
-                                        MONEV (huruf): capaian {{ $mv->capaianTampil() }} / target {{ $mv->targetTampil() }} · {{ $mv->statusLabel() }}
-                                        @else
-                                        MONEV: capaian {{ rtrim(rtrim(number_format($mv->capaian, 2, ',', '.'), '0'), ',') }} / target {{ rtrim(rtrim(number_format($mv->target, 2, ',', '.'), '0'), ',') }} {{ $mv->satuan }} · {{ $mv->statusLabel() }}
-                                        @endif
+                                    <span class="text-slate-500">Klaim auditi:</span>
+                                    @if($mv->jenis_capaian === 'dokumen')
+                                    <strong style="color:{{ $mvc[0] }}">Dokumen</strong>
+                                    @elseif($mv->jenis_capaian === 'huruf')
+                                    <strong style="color:{{ $mvc[0] }}">{{ $mv->capaianTampil() }}</strong><span class="text-slate-400">/ target {{ $mv->targetTampil() }}</span>
+                                    @else
+                                    <strong style="color:{{ $mvc[0] }}">{{ rtrim(rtrim(number_format($mv->capaian, 2, ',', '.'), '0'), ',') }} {{ $mv->satuan }}</strong>
+                                    <span class="text-slate-400">/ target {{ rtrim(rtrim(number_format($mv->target, 2, ',', '.'), '0'), ',') }} {{ $mv->satuan }}@if($mv->persen_capaian !== null) ({{ rtrim(rtrim(number_format($mv->persen_capaian, 1, ',', '.'), '0'), ',') }}%)@endif</span>
+                                    @endif
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:{{ $mvc[1] }};color:{{ $mvc[2] }}">{{ $mv->statusLabel() }}</span>
+                                    @else
+                                    <span class="inline-flex items-center gap-1 font-semibold" style="color:#c2410c">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                                        Monev belum diisi
                                     </span>
+                                    @if($c->standarIndikator)<span class="text-slate-400">· target <strong class="text-slate-600">{{ $c->standarIndikator->targetLabel() }}</strong></span>@endif
                                     @endif
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2 flex-shrink-0">
-                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold" style="background:{{ $col[1] }};color:{{ $col[2] }}">{{ $c->statusLabel() }}</span>
+                            <div class="flex flex-col items-end gap-1.5 flex-shrink-0">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap" style="background:{{ $col[1] }};color:{{ $col[2] }}">{{ $c->statusLabel() }}</span>
+                                @if($tmn)<span class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap" style="color:#b85607;border:1px solid #f3cba4">PTK {{ $tmn->kode_temuan }}</span>@endif
+                                <svg class="w-4 h-4 text-slate-400 transition-transform" :class="open && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </div>
                         </div>
-                        @if($c->jawaban_auditi || $c->temuan_auditor)
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3 ml-10">
-                            @if($c->jawaban_auditi)
-                            <div class="bg-slate-50 rounded-lg p-3">
-                                <p class="text-[10px] font-bold tracking-widest uppercase text-slate-400 mb-1">Jawaban Auditi</p>
-                                <p class="text-sm text-slate-700">{{ $c->jawaban_auditi }}</p>
-                            </div>
-                            @endif
-                            @if($c->temuan_auditor)
-                            <div class="bg-orange-50 rounded-lg p-3 border border-orange-100">
-                                <p class="text-[10px] font-bold tracking-widest uppercase mb-1" style="color:#c2410c">Temuan Auditor</p>
-                                <p class="text-sm" style="color:#9a3412">{{ $c->temuan_auditor }}</p>
-                            </div>
-                            @endif
-                        </div>
-                        @endif
-                        <div class="flex items-center justify-between mt-3 ml-10">
-                            <div class="flex items-center gap-3 text-xs text-slate-500">
-                                @if($c->buktiDokumen)
-                                <a href="{{ route('dokumen.download', $c->buktiDokumen) }}" class="inline-flex items-center gap-1 hover:underline" style="color:#2451a8">
-                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                    Bukti
-                                </a>
-                                @endif
-                                @if($c->penilai)
-                                <span>Dinilai oleh: <strong class="text-slate-700">{{ $c->penilai->nama_lengkap }}</strong> · {{ $c->dinilai_at?->diffForHumans() }}</span>
-                                @endif
-                            </div>
-                            <div class="flex items-center gap-1">
-                                @php($tmn = $temuanByChecklist[$c->id] ?? null)
-                                @if(in_array($c->status_pemenuhan, ['menyimpang', 'belum_memenuhi'], true))
-                                    @if($tmn)
-                                    <a href="{{ route('ami.temuan.edit', $tmn) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca" title="Temuan terkait checklist ini (buka di tab baru)">
-                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                        {{ $tmn->kode_temuan }}
-                                    </a>
-                                    @elseif($bisaJalankan)
-                                    <button wire:click="jadikanTemuan({{ $c->id }})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold text-white" style="background:#dc2626" title="Buat temuan dari ketidaksesuaian ini">
-                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                        Jadikan Temuan
-                                    </button>
+
+                        {{-- ── Detail (collapse) ── --}}
+                        <div x-show="open" x-collapse style="display:none">
+                            <div class="border-t border-slate-100 px-4 py-4 space-y-3" style="background:#fafbfe">
+                                <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">
+                                    {{-- Kiri: klaim/acuan --}}
+                                    @if($mv)
+                                    <div class="rounded-lg p-3 space-y-2" style="background:#f1f5fd;border:1px solid #dce6f8">
+                                        <p class="text-[10px] font-extrabold tracking-widest uppercase" style="color:#33549c">Klaim Auditi — MONEV{{ $mv->periode?->jenis ? ' ('.\Illuminate\Support\Str::title(str_replace('_',' ',$mv->periode->jenis)).')' : '' }}</p>
+                                        <div class="flex items-center gap-3 flex-wrap text-[13px]">
+                                            <span><span class="text-slate-500">Target:</span> <b>{{ $mv->targetTampil() }}</b></span>
+                                            <span><span class="text-slate-500">Capaian:</span> <b style="color:{{ $mvc[0] }}">{{ $mv->capaianTampil() }}</b></span>
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:{{ $mvc[1] }};color:{{ $mvc[2] }}">{{ $mv->statusLabel() }}</span>
+                                        </div>
+                                        @if($sudahDinilai && $c->status_pemenuhan !== $mv->status_capaian)
+                                        <p class="text-[11.5px] font-semibold" style="color:#b3261e">≠ Penilaian auditor berbeda dari klaim auditi</p>
+                                        @endif
+                                        @if($mv->buktiDokumen)
+                                        <a href="{{ $mv->buktiDokumen->fileUrl() }}" target="_blank" rel="noopener" class="inline-block text-xs font-bold" style="color:#1d4ed8">Bukti Capaian ↗</a>
+                                        @else
+                                        <p class="text-xs italic text-slate-400">tanpa bukti terlampir</p>
+                                        @endif
+                                    </div>
+                                    {{-- Kanan: detail monev bertab --}}
+                                    <div class="rounded-lg p-3 space-y-2 bg-white" style="border:1px solid #e3e7f0">
+                                        <div class="flex gap-1.5 flex-wrap">
+                                            @foreach(['analisis'=>'Analisis','kendala'=>'Kendala','rencana'=>'Rencana Perbaikan'] as $tk => $tl)
+                                            <button type="button" @click="tab='{{ $tk }}'" class="px-2.5 py-1 rounded-full text-[11.5px] font-bold" :style="tab==='{{ $tk }}' ? 'background:#0e1f33;color:#fff' : 'background:#f1f5f9;color:#5b6b84'">{{ $tl }}</button>
+                                            @endforeach
+                                        </div>
+                                        <p class="text-[13px] leading-relaxed text-slate-600" x-show="tab==='analisis'">{{ $mv->analisis ?: '— tidak diisi —' }}</p>
+                                        <p class="text-[13px] leading-relaxed text-slate-600" x-show="tab==='kendala'" style="display:none">{{ $mv->kendala ?: '— tidak diisi —' }}</p>
+                                        <p class="text-[13px] leading-relaxed text-slate-600" x-show="tab==='rencana'" style="display:none">{{ $mv->rencana_perbaikan ?: '— tidak diisi —' }}</p>
+                                    </div>
+                                    @else
+                                    <div class="rounded-lg p-3 space-y-1.5" style="background:#fffbeb;border:1px solid #fde68a;grid-column:1/-1">
+                                        <p class="text-[10px] font-extrabold tracking-widest uppercase" style="color:#b45309">Acuan Standar (Penetapan) · Monev belum diisi</p>
+                                        @if($c->standarIndikator)<p class="text-[13px]"><span class="text-slate-500">Target:</span> <b>{{ $c->standarIndikator->targetLabel() }}</b></p>@endif
+                                        @if($c->kriteria_pemenuhan)<p class="text-[12.5px] text-slate-600"><span class="font-semibold">Kriteria:</span> {{ $c->kriteria_pemenuhan }}</p>@endif
+                                        <p class="text-xs italic text-slate-400">Nilai berdasarkan bukti lapangan saat audit.</p>
+                                    </div>
                                     @endif
-                                @endif
-                                @if($bisaJalankan)
-                                <button wire:click="openAssess({{ $c->id }})" class="inline-flex items-center gap-1 px-3 py-1 rounded text-xs font-semibold" style="background:{{ $c->status_pemenuhan === 'belum_dinilai' ? '#f07820' : '#eff4ff' }};color:{{ $c->status_pemenuhan === 'belum_dinilai' ? '#fff' : '#2451a8' }}">
-                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                                    {{ $c->status_pemenuhan === 'belum_dinilai' ? 'Nilai' : 'Edit Penilaian' }}
-                                </button>
-                                <button wire:click="openChecklistEdit({{ $c->id }})" class="p-1.5 rounded text-slate-500 hover:text-blue-600 hover:bg-blue-50" title="Edit Pertanyaan">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                </button>
-                                @endif
-                                @if($bisaJalankan)
-                                <button wire:click="deleteChecklist({{ $c->id }})" wire:confirm="Hapus butir checklist ini? Penilaian yang terkait juga akan hilang." class="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50" title="Hapus butir checklist">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                </button>
-                                @endif
+                                </div>
+
+                                {{-- Penilaian Auditor --}}
+                                <div class="rounded-lg p-3 space-y-2.5 bg-white" style="border:1px solid #e3e7f0">
+                                    <div class="flex items-center gap-2">
+                                        <p class="text-[10px] font-extrabold tracking-widest uppercase text-slate-400 flex-1">Penilaian Auditor</p>
+                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold" style="background:{{ $col[1] }};color:{{ $col[2] }}">{{ $c->statusLabel() }}</span>
+                                    </div>
+                                    @if($c->jawaban_auditi || $c->temuan_auditor)
+                                    <div class="grid gap-3" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+                                        <div class="space-y-1">
+                                            <p class="text-[11.5px] font-bold text-slate-500">Jawaban Auditi</p>
+                                            <p class="text-[13px] leading-relaxed rounded-lg px-3 py-2" style="background:#f8fafd;border:1px solid #eef1f7;color:#3a4a66">{{ $c->jawaban_auditi ?: '—' }}</p>
+                                        </div>
+                                        <div class="space-y-1">
+                                            <p class="text-[11.5px] font-bold text-slate-500">Temuan / Catatan Auditor</p>
+                                            <p class="text-[13px] leading-relaxed rounded-lg px-3 py-2" style="background:#f8fafd;border:1px solid #eef1f7;color:#3a4a66">{{ $c->temuan_auditor ?: '—' }}</p>
+                                        </div>
+                                    </div>
+                                    @else
+                                    <p class="text-[13px] text-slate-400 italic">Belum ada penilaian auditor untuk butir ini.</p>
+                                    @endif
+                                    <div class="flex items-center gap-2 flex-wrap border-t border-slate-100 pt-2.5">
+                                        <span class="text-xs text-slate-400 flex-1 min-w-0">
+                                            @if($c->penilai)Dinilai oleh <strong class="text-slate-600">{{ $c->penilai->nama_lengkap }}</strong> · {{ $c->dinilai_at?->diffForHumans() }}@else Belum dinilai @endif
+                                            @if($c->buktiDokumen) · <a href="{{ route('dokumen.download', $c->buktiDokumen) }}" class="font-semibold hover:underline" style="color:#2451a8">Bukti ↗</a>@endif
+                                        </span>
+                                        @if(in_array($c->status_pemenuhan, ['menyimpang', 'belum_memenuhi'], true))
+                                            @if($tmn)
+                                            <a href="{{ route('ami.temuan.edit', $tmn) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca">Lihat PTK {{ $tmn->kode_temuan }}</a>
+                                            @elseif($bisaJalankan)
+                                            <button wire:click="jadikanTemuan({{ $c->id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#dc2626">Jadikan Temuan</button>
+                                            @endif
+                                        @endif
+                                        @if($bisaJalankan)
+                                        <button wire:click="openChecklistEdit({{ $c->id }})" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50" title="Edit Pertanyaan">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                        </button>
+                                        <button wire:click="deleteChecklist({{ $c->id }})" wire:confirm="Hapus butir checklist ini? Penilaian yang terkait juga akan hilang." class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50" title="Hapus butir checklist">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        </button>
+                                        <button wire:click="openAssess({{ $c->id }})" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-xs font-bold" style="background:{{ $sudahDinilai ? '#1d4ed8' : '#f07820' }}">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                                            {{ $sudahDinilai ? 'Edit Penilaian' : 'Nilai Butir' }}
+                                        </button>
+                                        @endif
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
                     @empty
-                    <div class="p-8 text-center">
+                    <div class="p-8 text-center rounded-xl border border-dashed border-slate-300">
+                        @if($checklistTotal > 0)
+                        <p class="text-sm text-slate-400 mb-3">Tidak ada butir untuk filter "<strong>{{ ['belum'=>'Belum dinilai','temuan'=>'Temuan'][$filterPenilaian] ?? 'ini' }}</strong>".</p>
+                        <button wire:click="$set('filterPenilaian','semua')" class="text-sm font-semibold text-blue-600 hover:underline">Tampilkan semua butir</button>
+                        @else
                         <p class="text-sm text-slate-400 mb-3">Belum ada pertanyaan checklist untuk standar ini.</p>
                         @if($bisaJalankan && $activeStandar->indikators->count() > 0)
                         <button wire:click="generateChecklistFromIndikator" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium" style="background:#2451a8">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                             Generate dari {{ $activeStandar->indikators->count() }} Indikator
                         </button>
+                        @endif
                         @endif
                     </div>
                     @endforelse
@@ -573,57 +758,107 @@
         </div>
     </div>
 
-    {{-- ── Assess Modal ── --}}
+    {{-- ── Assess Modal (2 kolom, mengikuti referensi) ── --}}
+    @php $mvd = $assessData['monev'] ?? null; $mvw = $mvd['warna'] ?? ['#5b6b84','#eef1f7','#5b6b84']; @endphp
     <div x-data x-show="$wire.showAssessModal" x-transition.opacity
-         class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
-        <div class="absolute inset-0 bg-black/50" @click="$wire.showAssessModal = false"></div>
-        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[92vh] overflow-y-auto" @click.stop>
-            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 sticky top-0 bg-white z-10">
-                <h3 class="font-semibold text-slate-800">Penilaian Checklist</h3>
-                <button @click="$wire.showAssessModal = false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
+         class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none;background:rgba(13,23,46,0.5)">
+        <div class="absolute inset-0" @click="$wire.showAssessModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto flex flex-col" @click.stop>
+            {{-- header --}}
+            <div class="flex items-start gap-3 px-6 pt-5">
+                <div class="flex-1 min-w-0 space-y-0.5">
+                    <p class="text-[11px] font-extrabold tracking-widest uppercase text-slate-400">Penilaian Auditor</p>
+                    <h3 class="text-base font-extrabold text-slate-800 leading-snug">{{ $assessData['pertanyaan'] ?? 'Butir Checklist' }}</h3>
+                    <p class="text-[11.5px] text-slate-400">
+                        @if(!empty($assessData['ind_kode']))<span class="font-mono">{{ $assessData['ind_kode'] }}</span> · @endif
+                        @if(!empty($assessData['kriteria']))Kriteria: {{ $assessData['kriteria'] }}@endif
+                    </p>
+                </div>
+                <button @click="$wire.showAssessModal = false" class="flex-shrink-0 w-8 h-8 rounded-lg text-slate-500 font-bold hover:bg-slate-100" style="background:#f0f2f7">✕</button>
             </div>
-            <form wire:submit="saveAssess" class="px-6 py-5 space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Status Pemenuhan <span class="text-red-500">*</span></label>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        @foreach([
-                            'memenuhi' => ['#16a34a', 'Memenuhi'],
-                            'melampaui' => ['#0d9488', 'Melampaui'],
-                            'belum_memenuhi' => ['#f07820', 'Belum Memenuhi'],
-                            'menyimpang' => ['#dc2626', 'Menyimpang'],
-                        ] as $val => $opt)
-                        <label class="cursor-pointer">
-                            <input type="radio" wire:model.live="assessStatus" value="{{ $val }}" class="sr-only peer">
-                            <div class="px-3 py-2 rounded-lg border-2 text-center text-xs font-semibold transition-all"
-                                style="border-color:{{ $assessStatus === $val ? $opt[0] : '#e2e8f0' }};background:{{ $assessStatus === $val ? $opt[0] : '#fff' }};color:{{ $assessStatus === $val ? '#fff' : '#64748b' }}">
-                                {{ $opt[1] }}
+
+            <form wire:submit="saveAssess" class="px-6 pt-4 pb-5">
+                <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));align-items:start">
+                    {{-- KIRI: klaim auditi + detail monev / acuan --}}
+                    <div class="space-y-3">
+                        @if($mvd)
+                        <div class="rounded-lg p-3 space-y-2 text-[13px]" style="background:#f1f5fd;border:1px solid #dce6f8">
+                            <p class="text-[10.5px] font-extrabold tracking-widest uppercase" style="color:#33549c">Klaim Auditi</p>
+                            <div class="flex items-center gap-3 flex-wrap">
+                                <span><span class="text-slate-500">Target:</span> <b>{{ $mvd['target'] }}</b></span>
+                                <span><span class="text-slate-500">Capaian:</span> <b style="color:{{ $mvw[0] }}">{{ $mvd['capaian'] }}</b></span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:{{ $mvw[1] }};color:{{ $mvw[2] }}">{{ $mvd['status'] }}</span>
                             </div>
-                        </label>
-                        @endforeach
+                            @if(!empty($mvd['bukti']))
+                            <a href="{{ $mvd['bukti'] }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-xs font-bold rounded-lg px-3 py-1.5" style="color:#1d4ed8;background:#fff;border:1px solid #c9d7f5">📎 Lihat Bukti Capaian ↗</a>
+                            @else
+                            <p class="text-xs italic text-slate-400">Tanpa bukti terlampir dari auditi</p>
+                            @endif
+                        </div>
+                        <div class="rounded-lg p-3 space-y-2.5" style="background:#fafbfe;border:1px solid #e3e7f0">
+                            <p class="text-[10.5px] font-extrabold tracking-widest uppercase text-slate-400">Detail MONEV (Evaluasi Diri)</p>
+                            <div class="space-y-0.5"><p class="text-[11.5px] font-bold" style="color:#33549c">Analisis</p><p class="text-[12.5px] leading-relaxed text-slate-600">{{ $mvd['analisis'] ?: '— tidak diisi —' }}</p></div>
+                            <div class="space-y-0.5"><p class="text-[11.5px] font-bold" style="color:#b85607">Kendala</p><p class="text-[12.5px] leading-relaxed text-slate-600">{{ $mvd['kendala'] ?: '— tidak diisi —' }}</p></div>
+                            <div class="space-y-0.5"><p class="text-[11.5px] font-bold" style="color:#137a3a">Rencana Perbaikan</p><p class="text-[12.5px] leading-relaxed text-slate-600">{{ $mvd['rencana'] ?: '— tidak diisi —' }}</p></div>
+                        </div>
+                        @else
+                        <div class="rounded-lg p-3 space-y-1.5" style="background:#fffbeb;border:1px solid #fde68a">
+                            <p class="text-[10.5px] font-extrabold tracking-widest uppercase" style="color:#b45309">Acuan Standar (Penetapan) · Monev belum diisi</p>
+                            <p class="text-[12.5px] text-slate-600">Belum ada data MONEV untuk indikator ini pada periode berjalan. Nilai butir berdasarkan bukti lapangan saat audit.</p>
+                        </div>
+                        @endif
+                        @if(!empty($assessReferensi))
+                        <div class="rounded-lg p-3" style="background:#f5f3ff;border:1px solid #ddd6fe;">
+                            <p class="text-[10.5px] font-extrabold tracking-widest uppercase mb-1.5" style="color:#6d28d9;">Referensi / Rujukan Penilaian</p>
+                            <ul class="space-y-1">
+                                @foreach($assessReferensi as $ref)
+                                <li class="flex items-start gap-1.5 text-xs text-slate-600">
+                                    <svg class="w-3.5 h-3.5 mt-0.5 shrink-0" style="color:#7c3aed" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2"/></svg>
+                                    <span>{{ $ref }}</span>
+                                </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                        @endif
+                    </div>
+
+                    {{-- KANAN: form penilaian --}}
+                    <div class="space-y-3.5">
+                        <div>
+                            <label class="block text-[12.5px] font-extrabold text-slate-700 mb-1.5">Status Pemenuhan <span class="text-red-500">*</span></label>
+                            <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
+                                @foreach(['memenuhi'=>['#16a34a','Memenuhi'],'melampaui'=>['#0d9488','Melampaui'],'belum_memenuhi'=>['#f07820','Belum Memenuhi'],'menyimpang'=>['#dc2626','Menyimpang']] as $val => $opt)
+                                <label class="cursor-pointer">
+                                    <input type="radio" wire:model.live="assessStatus" value="{{ $val }}" class="sr-only">
+                                    <div class="px-3 py-2.5 rounded-lg border text-center text-[13px] font-bold transition-all"
+                                        style="border-color:{{ $assessStatus === $val ? $opt[0] : '#d8dde8' }};background:{{ $assessStatus === $val ? $opt[0] : '#fff' }};color:{{ $assessStatus === $val ? '#fff' : '#5b6b84' }}">{{ $opt[1] }}</div>
+                                </label>
+                                @endforeach
+                            </div>
+                            @if($mvd)<p class="mt-1 text-[11.5px] text-slate-400">Terisi otomatis dari status MONEV auditi — konfirmasi atau ubah bila hasil verifikasi berbeda.</p>@endif
+                        </div>
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1">Jawaban Auditi</label>
+                            <textarea wire:model="assessJawaban" rows="3" placeholder="Jawaban auditi saat audit…" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm resize-y"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1">Temuan / Catatan Auditor</label>
+                            <textarea wire:model="assessTemuan" rows="3" placeholder="Hasil verifikasi, catatan, atau temuan…" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm resize-y"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-700 mb-1">Bukti Penilaian (opsional)</label>
+                            <input wire:model="assessBukti" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+                                class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 @error('assessBukti') border-red-400 @enderror">
+                            @error('assessBukti') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                            <div wire:loading wire:target="assessBukti" class="mt-1 text-xs text-blue-600">Mengunggah...</div>
+                        </div>
                     </div>
                 </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Jawaban Auditi</label>
-                    <textarea wire:model="assessJawaban" rows="3" placeholder="Penjelasan dari auditi atas pertanyaan ini..."
-                        class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm resize-none"></textarea>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Temuan / Catatan Auditor</label>
-                    <textarea wire:model="assessTemuan" rows="3" placeholder="Hasil verifikasi auditor, catatan, atau temuan..."
-                        class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm resize-none"></textarea>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Bukti Pendukung (opsional)</label>
-                    <input wire:model="assessBukti" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
-                        class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 @error('assessBukti') border-red-400 @enderror">
-                    @error('assessBukti') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
-                    <div wire:loading wire:target="assessBukti" class="mt-1 text-xs text-blue-600">Mengunggah...</div>
-                </div>
-                <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">
-                    <button type="button" @click="$wire.showAssessModal = false" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
-                    <button type="submit" class="px-5 py-2 text-sm font-medium text-white rounded-lg" style="background-color:#2451a8" wire:loading.attr="disabled" wire:target="saveAssess,assessBukti">
+
+                <div class="flex items-center gap-2.5 flex-wrap border-t border-slate-100 pt-3.5 mt-4">
+                    <span class="text-xs text-slate-400 flex-1 min-w-0">@if(!empty($assessData['penilai']))Dinilai oleh {{ $assessData['penilai'] }} · {{ $assessData['dinilai_at'] }}@endif</span>
+                    <button type="button" @click="$wire.showAssessModal = false" class="px-4 py-2 text-sm font-bold rounded-lg" style="background:#f4f6fb;color:#2a4064;border:1px solid #d8dde8">Batal</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-bold text-white rounded-lg" style="background:#1d4ed8" wire:loading.attr="disabled" wire:target="saveAssess,assessBukti">
                         <span wire:loading.remove wire:target="saveAssess">Simpan Penilaian</span>
                         <span wire:loading wire:target="saveAssess">Menyimpan...</span>
                     </button>

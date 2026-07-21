@@ -15,9 +15,9 @@ class Document extends Model
 
     protected $fillable = [
         'nama', 'nama_file', 'tipe', 'kategori_type', 'kategori_id', 'unit_kerja_id',
-        'no_dokumen', 'deskripsi', 'file_path', 'file_size', 'mime_type', 'hash',
+        'no_dokumen', 'deskripsi', 'file_path', 'url', 'file_size', 'mime_type', 'hash',
         'versi', 'status', 'tanggal_terbit', 'tanggal_berlaku', 'tanggal_kadaluarsa',
-        'created_by', 'approved_by', 'approved_at', 'is_public',
+        'created_by', 'approved_by', 'approved_at', 'is_public', 'shared_all',
     ];
 
     protected $casts = [
@@ -26,6 +26,7 @@ class Document extends Model
         'tanggal_kadaluarsa' => 'date',
         'approved_at' => 'datetime',
         'is_public' => 'boolean',
+        'shared_all' => 'boolean',
         'file_size' => 'integer',
     ];
 
@@ -44,6 +45,42 @@ class Document extends Model
     public function unitKerja()
     {
         return $this->belongsTo(UnitKerja::class);
+    }
+
+    /** Unit-unit tujuan berbagi dokumen ini (selain shared_all / unit pemilik). */
+    public function sharedUnits()
+    {
+        return $this->belongsToMany(UnitKerja::class, 'document_unit_shares');
+    }
+
+    /**
+     * Batasi query ke dokumen yang BOLEH DILIHAT $user di Pusat Arsip:
+     * pengelola institusi (admin/LPM/pimpinan universitas) → semua;
+     * lainnya → milik unitnya (rekursif ke bawah) ATAU shared_all ATAU dibagikan ke unit tsb.
+     */
+    public function scopeVisibleTo($query, ?\App\Models\User $user)
+    {
+        if (! $user) return $query->whereRaw('1 = 0');
+
+        $unitIds = $user->reportableUnitIds(); // null = semua (institusi)
+        if ($unitIds === null) return $query;
+
+        return $query->where(function ($w) use ($unitIds) {
+            $w->whereIn('unit_kerja_id', $unitIds)
+                ->orWhere('shared_all', true)
+                ->orWhereHas('sharedUnits', fn ($s) => $s->whereIn('unit_kerjas.id', $unitIds));
+        });
+    }
+
+    /** Apakah $user boleh melihat dokumen INI (dipakai otorisasi unduh/pratinjau). */
+    public function isVisibleTo(?\App\Models\User $user): bool
+    {
+        if (! $user) return false;
+        $unitIds = $user->reportableUnitIds();
+        if ($unitIds === null) return true; // institusi
+        if ($this->shared_all) return true;
+        if (in_array($this->unit_kerja_id, $unitIds, true)) return true;
+        return $this->sharedUnits()->whereIn('unit_kerjas.id', $unitIds)->exists();
     }
 
     public function creator()
@@ -90,7 +127,19 @@ class Document extends Model
 
     public function fileExtension(): string
     {
-        return pathinfo($this->file_path, PATHINFO_EXTENSION);
+        return pathinfo((string) $this->file_path, PATHINFO_EXTENSION);
+    }
+
+    /** Dokumen ini berupa TAUTAN (URL) alih-alih berkas fisik. */
+    public function isLink(): bool
+    {
+        return empty($this->file_path) && ! empty($this->url);
+    }
+
+    /** Alamat tujuan saat "dibuka": URL untuk dokumen-tautan, atau URL berkas. */
+    public function hrefTujuan(): ?string
+    {
+        return $this->isLink() ? $this->url : $this->fileUrl();
     }
 
     /** Nama berkas untuk ditampilkan: nama asli bila ada, jika tidak fallback ke judul + ekstensi. */

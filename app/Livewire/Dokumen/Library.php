@@ -19,6 +19,7 @@ class Library extends Component
     public string $filterTipe   = '';
     public string $filterUnit   = '';
     public string $filterStatus = '';
+    public string $sort         = 'baru'; // baru | nama | besar
 
     // Upload modal
     public bool $showUploadModal = false;
@@ -34,6 +35,14 @@ class Library extends Component
     public ?string $tanggal_kadaluarsa = null;
     public bool   $is_public          = false;
     public $file = null;
+
+    // Sumber dokumen: 'file' (unggah berkas) atau 'link' (tautan/URL)
+    public string $sumber = 'file';
+    public string $url    = '';
+
+    // Berbagi dokumen ke unit lain
+    public bool  $share_all       = false;   // bagikan ke SEMUA unit
+    public array $share_unit_ids  = [];      // id unit tujuan berbagi
 
     // New version modal
     public bool $showVersionModal = false;
@@ -85,14 +94,48 @@ class Library extends Component
         $this->resetPage();
     }
 
+    public function updatingSort(): void
+    {
+        $this->resetPage();
+    }
+
+    /** Klik kartu statistik = filter status (toggle). */
+    public function toggleStatus(string $status): void
+    {
+        $this->filterStatus = $this->filterStatus === $status ? '' : $status;
+        $this->resetPage();
+    }
+
+    /** Chip tipe = filter tipe (toggle). */
+    public function toggleTipe(string $tipe): void
+    {
+        $this->filterTipe = $this->filterTipe === $tipe ? '' : $tipe;
+        $this->resetPage();
+    }
+
+    public function resetFilters(): void
+    {
+        $this->reset(['search', 'filterTipe', 'filterUnit', 'filterStatus']);
+        $this->resetPage();
+    }
+
+    /** Boleh mengelola (edit/versi/hapus) dokumen ini: pengelola unit ATAU pengunggahnya sendiri. */
+    private function bisaKelola(Document $doc): bool
+    {
+        return auth()->user()->canManageDokumenUnit($doc->unit_kerja_id)
+            || (int) $doc->created_by === (int) auth()->id();
+    }
+
     public function openUpload(): void
     {
-        abort_unless(auth()->user()->can('dokumen.manage'), 403);
+        abort_unless(auth()->check(), 403); // semua role terautentikasi boleh mengunggah
         $this->resetValidation();
         $this->reset([
             'editingId', 'nama', 'no_dokumen', 'deskripsi', 'unit_kerja_id',
             'tanggal_terbit', 'tanggal_berlaku', 'tanggal_kadaluarsa', 'is_public', 'file',
+            'share_all', 'share_unit_ids', 'url',
         ]);
+        $this->sumber = 'file';
         $this->tipe = 'umum';
         $this->unit_kerja_id = auth()->user()->unit_kerja_id;
         $this->showUploadModal = true;
@@ -102,8 +145,10 @@ class Library extends Component
     {
         $this->resetValidation();
         $d = Document::findOrFail($id);
-        abort_unless(auth()->user()->canManageDokumenUnit($d->unit_kerja_id), 403);
+        abort_unless($this->bisaKelola($d), 403);
         $this->editingId          = $id;
+        $this->sumber             = $d->isLink() ? 'link' : 'file';
+        $this->url                = $d->url ?? '';
         $this->nama               = $d->nama;
         $this->tipe               = $d->tipe;
         $this->no_dokumen         = $d->no_dokumen ?? '';
@@ -113,6 +158,8 @@ class Library extends Component
         $this->tanggal_berlaku    = $d->tanggal_berlaku?->format('Y-m-d');
         $this->tanggal_kadaluarsa = $d->tanggal_kadaluarsa?->format('Y-m-d');
         $this->is_public          = $d->is_public;
+        $this->share_all          = (bool) $d->shared_all;
+        $this->share_unit_ids     = $d->sharedUnits()->pluck('unit_kerjas.id')->map(fn ($i) => (int) $i)->all();
         $this->file               = null;
         $this->showUploadModal    = true;
     }
@@ -120,12 +167,11 @@ class Library extends Component
     public function save(DocumentService $service): void
     {
         $u = auth()->user();
+        abort_unless($u !== null, 403);
         if ($this->editingId) {
-            abort_unless($u->canManageDokumenUnit(Document::findOrFail($this->editingId)->unit_kerja_id), 403);
-        } else {
-            abort_unless($u->can('dokumen.manage'), 403);
+            abort_unless($this->bisaKelola(Document::findOrFail($this->editingId)), 403);
         }
-        // Pengelola non-institusi selalu atas nama unitnya sendiri.
+        // Non-pengelola institusi (termasuk pengunggah biasa) selalu atas nama unitnya sendiri.
         if (!$u->isInstitutionalManager()) {
             $this->unit_kerja_id = $u->unit_kerja_id;
         }
@@ -140,12 +186,21 @@ class Library extends Component
             'tanggal_berlaku'    => 'nullable|date',
             'tanggal_kadaluarsa' => 'nullable|date|after_or_equal:tanggal_berlaku',
             'is_public'          => 'boolean',
+            'share_all'          => 'boolean',
+            'share_unit_ids'     => 'array',
+            'share_unit_ids.*'   => 'integer|exists:unit_kerjas,id',
         ];
 
-        // File wajib hanya saat upload baru, opsional saat edit metadata
-        $rules['file'] = $this->editingId
-            ? 'nullable|file|max:25600|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,png,jpg,jpeg'
-            : 'required|file|max:25600|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,png,jpg,jpeg';
+        $rules['sumber'] = 'required|in:file,link';
+        // Sumber FILE: berkas wajib saat unggah baru, opsional saat edit metadata.
+        // Sumber LINK: URL wajib.
+        if ($this->sumber === 'link') {
+            $rules['url'] = 'required|url|max:2048';
+        } else {
+            $rules['file'] = ($this->editingId || $this->url)  // saat edit dok-file, berkas opsional
+                ? 'nullable|file|max:25600|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,png,jpg,jpeg'
+                : 'required|file|max:25600|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,png,jpg,jpeg';
+        }
 
         $this->validate($rules, [
             'nama.required' => 'Nama dokumen wajib diisi.',
@@ -153,6 +208,8 @@ class Library extends Component
             'file.required' => 'File dokumen wajib diunggah.',
             'file.max'      => 'Ukuran file maksimal 25 MB.',
             'file.mimes'    => 'Format file tidak didukung. Gunakan PDF, Word, Excel, PowerPoint, atau gambar.',
+            'url.required'  => 'Tautan (URL) wajib diisi.',
+            'url.url'       => 'Format tautan tidak valid (harus diawali http:// atau https://).',
             'tanggal_kadaluarsa.after_or_equal' => 'Tanggal kadaluarsa harus sama atau setelah tanggal berlaku.',
         ]);
 
@@ -166,23 +223,35 @@ class Library extends Component
             'tanggal_berlaku'    => $this->tanggal_berlaku ?: null,
             'tanggal_kadaluarsa' => $this->tanggal_kadaluarsa ?: null,
             'is_public'          => $this->is_public,
+            'shared_all'         => $this->share_all,
         ];
 
         if ($this->editingId) {
             $doc = Document::findOrFail($this->editingId);
-            $doc->update($meta);
-            // Jika ada file baru saat edit, treat sebagai upload versi
-            if ($this->file) {
-                $service->uploadNewVersion($doc, $this->file, $doc->versi, 'Update metadata + file baru');
+            if ($this->sumber === 'link') {
+                // Jadikan/tetapkan sebagai dokumen-tautan (bersihkan jejak berkas bila ada).
+                $doc->update($meta + ['url' => $this->url, 'file_path' => null, 'mime_type' => null, 'hash' => null]);
+            } else {
+                $doc->update($meta + ['url' => null]);
+                if ($this->file) {
+                    $service->uploadNewVersion($doc, $this->file, $doc->versi, 'Update metadata + file baru');
+                }
             }
             session()->flash('success', "Dokumen \"{$this->nama}\" berhasil diperbarui.");
         } else {
-            $service->upload($this->file, $meta);
-            session()->flash('success', "Dokumen \"{$this->nama}\" berhasil diunggah.");
+            $doc = $this->sumber === 'link'
+                ? $service->createLink($this->url, $meta)
+                : $service->upload($this->file, $meta);
+            session()->flash('success', $this->sumber === 'link'
+                ? "Tautan \"{$this->nama}\" berhasil ditambahkan."
+                : "Dokumen \"{$this->nama}\" berhasil diunggah.");
         }
 
+        // Sinkron unit berbagi (kosong bila shared_all supaya tak dobel).
+        $doc->sharedUnits()->sync($this->share_all ? [] : array_map('intval', $this->share_unit_ids));
+
         $this->showUploadModal = false;
-        $this->reset(['editingId', 'nama', 'no_dokumen', 'deskripsi', 'file']);
+        $this->reset(['editingId', 'nama', 'no_dokumen', 'deskripsi', 'file', 'url', 'share_all', 'share_unit_ids']);
     }
 
     public function openVersion(int $id): void
@@ -191,7 +260,7 @@ class Library extends Component
         $this->reset(['newVersi', 'changelog', 'newFile']);
         $this->versioningId = $id;
         $doc = Document::findOrFail($id);
-        abort_unless(auth()->user()->canManageDokumenUnit($doc->unit_kerja_id), 403);
+        abort_unless($this->bisaKelola($doc), 403);
         $this->newVersi = $this->bumpVersion($doc->versi);
         $this->showVersionModal = true;
     }
@@ -209,7 +278,7 @@ class Library extends Component
         ]);
 
         $doc = Document::findOrFail($this->versioningId);
-        abort_unless(auth()->user()->canManageDokumenUnit($doc->unit_kerja_id), 403);
+        abort_unless($this->bisaKelola($doc), 403);
         $service->uploadNewVersion($doc, $this->newFile, $this->newVersi, $this->changelog ?: null);
 
         session()->flash('success', "Versi baru ({$this->newVersi}) berhasil diunggah.");
@@ -234,7 +303,7 @@ class Library extends Component
     public function submitForReview(int $id, DocumentService $service): void
     {
         $doc = Document::findOrFail($id);
-        abort_unless(auth()->user()->canManageDokumenUnit($doc->unit_kerja_id), 403);
+        abort_unless($this->bisaKelola($doc), 403);
         $service->submit($doc);
         session()->flash('success', "Dokumen \"{$doc->nama}\" diajukan untuk direview.");
     }
@@ -242,7 +311,7 @@ class Library extends Component
     public function confirmDelete(int $id): void
     {
         $d = Document::findOrFail($id);
-        abort_unless(auth()->user()->canManageDokumenUnit($d->unit_kerja_id), 403);
+        abort_unless($this->bisaKelola($d), 403);
         $this->deletingId   = $id;
         $this->deletingName = $d->nama;
         $this->showDeleteModal = true;
@@ -252,7 +321,7 @@ class Library extends Component
     {
         if ($this->deletingId) {
             $d = Document::findOrFail($this->deletingId);
-            abort_unless(auth()->user()->canManageDokumenUnit($d->unit_kerja_id), 403);
+            abort_unless($this->bisaKelola($d), 403);
             $d->delete();
             session()->flash('success', "Dokumen \"{$this->deletingName}\" berhasil dihapus.");
         }
@@ -270,17 +339,30 @@ class Library extends Component
 
     public function render(): \Illuminate\View\View
     {
+        // Filter dasar (visibilitas unit + search+unit+status) — daftar, chip tipe, statistik.
+        $viewer = auth()->user();
+        $applyBase = fn($q) => $q
+            ->visibleTo($viewer)
+            ->when($this->search, fn($qq) => $qq->where(function ($w) {
+                $w->where('nama', 'like', "%{$this->search}%")
+                  ->orWhere('no_dokumen', 'like', "%{$this->search}%")
+                  ->orWhereHas('unitKerja', fn($u) => $u->where('nama_unit', 'like', "%{$this->search}%"));
+            }))
+            ->when($this->filterUnit, fn($qq) => $qq->where('unit_kerja_id', $this->filterUnit))
+            ->when($this->filterStatus, fn($qq) => $qq->where('status', $this->filterStatus));
+
         $documents = Document::with(['unitKerja', 'creator', 'approver'])
             ->withCount('versions')
-            ->when($this->search, fn($q) => $q->where(function ($qq) {
-                $qq->where('nama', 'like', "%{$this->search}%")
-                   ->orWhere('no_dokumen', 'like', "%{$this->search}%");
-            }))
+            ->tap($applyBase)
             ->when($this->filterTipe, fn($q) => $q->where('tipe', $this->filterTipe))
-            ->when($this->filterUnit, fn($q) => $q->where('unit_kerja_id', $this->filterUnit))
-            ->when($this->filterStatus, fn($q) => $q->where('status', $this->filterStatus))
-            ->orderByDesc('created_at')
+            ->when($this->sort === 'nama', fn($q) => $q->orderBy('nama'))
+            ->when($this->sort === 'besar', fn($q) => $q->orderByDesc('file_size'))
+            ->when(! in_array($this->sort, ['nama', 'besar'], true), fn($q) => $q->orderByDesc('created_at'))
             ->paginate(15);
+
+        // Hitungan per tipe (untuk chip filter) mengikuti filter dasar, tanpa filter tipe.
+        $tipeCounts = Document::query()->tap($applyBase)
+            ->selectRaw('tipe, COUNT(*) c')->groupBy('tipe')->pluck('c', 'tipe')->all();
 
         $unitKerjas = UnitKerja::where('is_active', true)->orderBy('nama_unit')->get();
 
@@ -292,10 +374,10 @@ class Library extends Component
             : $unitKerjas->whereIn('id', array_map('intval', $scopeUnits))->values();
 
         $stats = [
-            'total'    => Document::count(),
-            'approved' => Document::where('status', 'approved')->count(),
-            'review'   => Document::where('status', 'review')->count(),
-            'draft'    => Document::where('status', 'draft')->count(),
+            'total'    => Document::visibleTo($viewer)->count(),
+            'approved' => Document::visibleTo($viewer)->where('status', 'approved')->count(),
+            'review'   => Document::visibleTo($viewer)->where('status', 'review')->count(),
+            'draft'    => Document::visibleTo($viewer)->where('status', 'draft')->count(),
         ];
 
         $historyVersions = collect();
@@ -306,7 +388,7 @@ class Library extends Component
         }
 
         return view('livewire.dokumen.library', compact(
-            'documents', 'unitKerjas', 'formUnitKerjas', 'stats', 'historyVersions', 'historyDoc'
+            'documents', 'unitKerjas', 'formUnitKerjas', 'stats', 'tipeCounts', 'historyVersions', 'historyDoc'
         ));
     }
 }

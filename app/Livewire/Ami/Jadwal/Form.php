@@ -31,6 +31,9 @@ class Form extends Component
 
     public string $activeKategori = 'sn_dikti';
 
+    /** Peringatan independensi lead auditor vs unit auditi (ditampilkan inline di form). */
+    public ?string $leadBentrok = null;
+
     public function mount(?AmiJadwal $jadwal = null, ?int $periode = null): void
     {
         if ($jadwal) {
@@ -74,12 +77,46 @@ class Form extends Component
     {
         if (!$value) {
             $this->scope_standar_ids = [];
+            $this->leadBentrok = null;
             return;
         }
         // Standar yang punya ≥1 indikator dengan PIC EFEKTIF Pelaksanaan = unit auditi
         // (override indikator atau warisan PIC Pelaksanaan standar).
-        $this->scope_standar_ids = StandarMutu::whereHas('indikators', fn($i) => $i->forPicUnit((int) $value))
+        $this->scope_standar_ids = StandarMutu::query()
+            ->whereHas('indikators', fn($i) => $i->forPicUnit((int) $value))
             ->orderBy('kategori')->orderBy('urutan')->pluck('id')->map(fn($v) => (int) $v)->toArray();
+
+        // Ganti auditi → jika lead (mis. Ketua tim) bentrok dg unit auditi, kosongkan otomatis.
+        $this->periksaLeadBentrok(kosongkanBilaBentrok: true);
+    }
+
+    /** Ganti lead auditor manual → beri alert bila bentrok independensi (tetap terisi). */
+    public function updatedLeadAuditorId(): void
+    {
+        $this->periksaLeadBentrok(kosongkanBilaBentrok: false);
+    }
+
+    /**
+     * Cek independensi lead auditor terhadap unit auditi.
+     * $kosongkanBilaBentrok: true → lead dikosongkan (mis. saat ganti auditi); false → hanya alert.
+     */
+    private function periksaLeadBentrok(bool $kosongkanBilaBentrok): void
+    {
+        $this->leadBentrok = null;
+        if (! $this->lead_auditor_id || ! $this->auditi_unit_id) return;
+
+        $auditor = Auditor::with('user')->find($this->lead_auditor_id);
+        $bentrok = $auditor?->user
+            && in_array((int) $this->auditi_unit_id, $auditor->user->auditConflictUnitIds(), true);
+        if (! $bentrok) return;
+
+        $nama = $auditor->user?->nama_lengkap ?? 'Auditor';
+        if ($kosongkanBilaBentrok) {
+            $this->lead_auditor_id = null;
+            $this->leadBentrok = "Lead auditor sebelumnya ({$nama}) berasal dari unit auditi ini (atau unit induk/atasannya), sehingga dikosongkan otomatis demi independensi. Silakan pilih lead auditor lain.";
+        } else {
+            $this->leadBentrok = "Melanggar independensi: {$nama} berasal dari unit auditi (atau unit induk/atasannya) dan tidak boleh menjadi lead auditor. Pilih auditor lain.";
+        }
     }
 
     /** Ganti periode → reset auditor & set default Ketua dari tim periode. */
@@ -88,6 +125,8 @@ class Form extends Component
         $this->tim_auditor_ids = [];
         $periode = $this->ami_periode_id ? AmiPeriode::find($this->ami_periode_id) : null;
         $this->lead_auditor_id = $periode?->ketuaTim()->value('auditors.id');
+        // Ketua baru bisa saja bentrok dg auditi yang sudah dipilih → kosongkan otomatis.
+        $this->periksaLeadBentrok(kosongkanBilaBentrok: true);
     }
 
     /** id auditor yang boleh ditugaskan: anggota tim periode; fallback semua auditor aktif bila tim belum dibentuk. */

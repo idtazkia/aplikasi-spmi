@@ -105,10 +105,10 @@
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden" style="border-left:4px solid {{ $col[0] }}">
             {{-- Header --}}
             <div class="px-5 py-4 border-b border-slate-100" style="background:#fafafa">
-                <div class="flex items-start justify-between gap-3">
+                <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-3">
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2 flex-wrap mb-2">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold" style="background:#fff;color:#0E1F33;border:1px solid #e2e8f0">{{ $t->kode_temuan }}</span>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold" style="background:#fff;color:#0E1F33;border:1px solid #e2e8f0">{{ $t->nomorPtk() }}</span>
                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold" style="background:{{ $col[1] }};color:{{ $col[2] }}">{{ $t->kategoriLabel() }}</span>
                             @if($t->ami_checklist_id)
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe" title="Temuan berasal dari penilaian checklist audit">
@@ -135,6 +135,7 @@
                         <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
                             @if($t->jadwal)
                             <span>{{ $t->jadwal->auditiUnit?->nama_unit ?? '-' }}</span>
+                            <span><strong class="text-slate-600">Penanggung Jawab:</strong> {{ $t->penanggungJawab() }}</span>
                             <span>{{ $t->jadwal->periode?->nama ?? '-' }}</span>
                             <span>{{ $t->jadwal->tanggal_pelaksanaan?->format('d M Y') }}</span>
                             @endif
@@ -143,7 +144,7 @@
                             @endif
                         </div>
                     </div>
-                    <div class="flex items-center gap-1 flex-shrink-0">
+                    <div class="flex items-center gap-1 flex-shrink-0 flex-wrap w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                         <a href="{{ route('ami.temuan.show', $t) }}" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50" title="Lihat detail temuan">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                         </a>
@@ -212,7 +213,7 @@
                         };
                     @endphp
                     <div class="bg-white rounded-lg border border-slate-200 p-3" style="border-left:3px solid {{ $overdue ? '#dc2626' : $rc[0] }}">
-                        <div class="flex items-start justify-between gap-3 mb-2">
+                        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-3 mb-2">
                             <div class="flex-1 min-w-0">
                                 <p class="text-sm text-slate-700 leading-relaxed">{{ $rtl->rencana_tindak_lanjut }}</p>
                                 <div class="flex flex-wrap items-center gap-3 mt-2 text-xs text-slate-500">
@@ -235,7 +236,7 @@
                                     @endif
                                 </div>
                             </div>
-                            <div class="flex items-center gap-1 flex-shrink-0">
+                            <div class="flex items-center gap-1 flex-shrink-0 flex-wrap">
                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style="background:{{ $rc[1] }};color:{{ $rc[2] }}">{{ $rtl->statusLabel() }}</span>
                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium" style="background:{{ $vColor[0] }}15;color:{{ $vColor[0] }}">{{ $vColor[1] }}</span>
                             </div>

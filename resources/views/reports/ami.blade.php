@@ -35,8 +35,8 @@
             @forelse($temuans as $i => $t)
                 <tr>
                     <td>{{ $i + 1 }}</td>
-                    <td>{{ $t->kode_temuan }}</td>
-                    <td>{{ $t->jadwal?->auditiUnit?->nama ?? '-' }}</td>
+                    <td>{{ $t->nomorPtk() }}</td>
+                    <td>{{ $t->jadwal?->auditiUnit?->nama_unit ?? '-' }}<br><span style="font-size:8px;color:#64748b">PJ: {{ $t->penanggungJawab() }}</span></td>
                     <td>{{ $t->jadwal?->leadAuditor?->nama_lengkap ?? '-' }}</td>
                     <td>{{ $t->standarMutu?->nama ?? '-' }}</td>
                     <td>

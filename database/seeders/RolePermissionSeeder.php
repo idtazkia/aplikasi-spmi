@@ -52,7 +52,7 @@ class RolePermissionSeeder extends Seeder
             'akreditasi.view', 'akreditasi.manage',
             'monev.view', 'monev.manage',
             'ami.tindak_lanjut',
-            'pengendalian.view',
+            'pengendalian.view', 'pengendalian.manage',
             'survei.view', 'survei.manage',
             'tracer.view', 'tracer.manage',
             'laporan.view', 'laporan.export',
@@ -103,6 +103,11 @@ class RolePermissionSeeder extends Seeder
             // ===== Staf (administratif) — default TANPA akses; wewenang hanya dari DISPOSISI atasan. =====
             'staf' => [
                 'dashboard.view',
+            ],
+
+            // ===== Asesor Internal — HANYA menu Akreditasi (lihat + kelola data LKPS/LED/proses). =====
+            'asesor_internal' => [
+                'dashboard.view', 'akreditasi.view', 'akreditasi.manage',
             ],
         ];
 

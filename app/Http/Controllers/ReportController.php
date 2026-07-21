@@ -85,7 +85,7 @@ class ReportController extends Controller
     public function amiPdf(AmiPeriode $periode)
     {
         $temuans = AmiTemuan::whereHas('jadwal', fn($q) => $q->where('ami_periode_id', $periode->id))
-            ->with(['jadwal.auditiUnit', 'jadwal.leadAuditor', 'standarMutu', 'carRtls'])
+            ->with(['jadwal.auditiUnit', 'jadwal.periode.tahunAkademik', 'jadwal.leadAuditor', 'standarMutu', 'carRtls'])
             ->get();
 
         $rekap = [
@@ -101,6 +101,122 @@ class ReportController extends Controller
             ->setPaper('a4', 'landscape');
 
         return $pdf->download("Laporan-AMI-{$periode->kode}.pdf");
+    }
+
+    /** Laporan AMI JILID (format resmi LPM): sampul, halaman judul, pendahuluan, per-auditi, kesimpulan. */
+    public function amiLaporanJilid(AmiPeriode $periode)
+    {
+        // Jilid dirender DUA lintasan (rekam nomor halaman → cetak dgn Daftar Isi) + DomPDF boros memori
+        // → naikkan batas memori & waktu khusus operasi ini (limit global 128M kerap tak cukup).
+        @ini_set('memory_limit', '1024M');
+        @set_time_limit(300);
+
+        $periode->load('tahunAkademik');
+        $ketua   = $periode->ketuaTim()->with('user')->first();
+        $anggota = $periode->timAuditors()->wherePivot('peran', '!=', 'ketua')->with('user')->get();
+
+        // Auditi mengikuti urutan jadwal.
+        $jadwals = AmiJadwal::where('ami_periode_id', $periode->id)->whereNotNull('auditi_unit_id')
+            ->with('auditiUnit.parent')->orderBy('id')->get();
+        $auditiUnitIds = $jadwals->pluck('auditi_unit_id')->unique()->values();
+        $auditiUnits = $auditiUnitIds
+            ->map(fn ($id) => $jadwals->firstWhere('auditi_unit_id', $id)?->auditiUnit)
+            ->filter()->values();
+
+        $temuans = AmiTemuan::whereHas('jadwal', fn ($q) => $q->where('ami_periode_id', $periode->id))
+            ->with([
+                'jadwal.periode.tahunAkademik', 'jadwal.auditiUnit', 'jadwal.auditors.user',
+                'standarMutu', 'checklist', 'carRtls.pic',
+            ])->orderBy('id')->get();
+        $temuanByUnit = $temuans->groupBy(fn ($t) => $t->jadwal?->auditi_unit_id);
+
+        $narasi = \App\Models\AmiLaporanAuditi::where('ami_periode_id', $periode->id)
+            ->get()->keyBy('auditi_unit_id');
+
+        $rekap = [
+            'observasi' => $temuans->whereIn('kategori', ['observasi', 'aoc', 'ofi'])->count(),
+            'minor'     => $temuans->where('kategori', 'kts_minor')->count(),
+            'mayor'     => $temuans->where('kategori', 'kts_major')->count(),
+            'total'     => $temuans->count(),
+        ];
+
+        $institusi = \App\Models\InstitusiProfil::first();
+        $kepalaLpm = $this->kepalaLpm();
+
+        // Logo institusi sebagai base64 (WAJIB: dgn isPhpEnabled utk Daftar Isi, DomPDF menolak
+        // memuat gambar dari path file). Helper terpusat, dipakai juga oleh form PTK & surat tugas.
+        $logoSrc = \App\Models\InstitusiProfil::logoSrc();
+
+        $viewData = compact('periode', 'ketua', 'anggota', 'auditiUnits', 'temuanByUnit', 'narasi', 'rekap', 'institusi', 'kepalaLpm', 'logoSrc');
+        $build = fn (array $extra) => Pdf::loadView('reports.ami-laporan-jilid', $viewData + $extra)
+            ->setPaper('a4', 'portrait')
+            ->setOptions(['isPhpEnabled' => true]);
+
+        // Lintasan 1: rekam nomor halaman tiap seksi (via <script type="text/php"> di view).
+        $GLOBALS['ami_toc'] = [];
+        $build(['tocPages' => null, 'frontMatter' => 0])->output();
+        $toc = $GLOBALS['ami_toc'] ?? [];
+        $frontMatter = max(0, (int) ($toc['pendahuluan'] ?? 1) - 1);
+
+        // Lintasan 2: cetak dengan Daftar Isi berhalaman + nomor halaman (offset front-matter).
+        return $build(['tocPages' => $toc, 'frontMatter' => $frontMatter])
+            ->stream("Laporan-AMI-{$periode->id}.pdf");
+    }
+
+    /**
+     * Unduh dokumen SK / Sertifikat akreditasi prodi. Digated route akreditasi.view;
+     * TIDAK memakai scoping visibilitas Pusat Arsip (dokumen akreditasi lintas-unit).
+     */
+    public function akreditasiDokumen(\App\Models\Document $document)
+    {
+        $dipakai = \App\Models\AkreditasiProdiAktif::where('sk_document_id', $document->id)
+            ->orWhere('sertifikat_document_id', $document->id)->exists();
+        abort_unless($dipakai, 404);
+        abort_unless(\Illuminate\Support\Facades\Storage::disk('public')->exists($document->file_path), 404, 'File tidak ditemukan');
+
+        $ext = pathinfo($document->file_path, PATHINFO_EXTENSION) ?: 'pdf';
+        $nama = $document->nama_file ?: ($document->nama . '.' . $ext);
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->download($document->file_path, $nama);
+    }
+
+    /**
+     * Unduh dokumen SK Kebijakan/Manual/Formulir SPMI. Digated route permission:dokumen.view
+     * (sama seperti halaman Kebijakan/Manual/Formulir sendiri) — TIDAK memakai scoping
+     * visibilitas per-unit Pusat Arsip, karena dokumen mutu institusi ini memang boleh
+     * diunduh siapa pun yang bisa melihat halamannya, terlepas dari unit_kerja_id-nya.
+     */
+    public function dokumenMutuDownload(\App\Models\Document $document)
+    {
+        $dipakai = \App\Models\KebijakanSpmi::where('document_id', $document->id)->exists()
+            || \App\Models\ManualSpmi::where('document_id', $document->id)->exists()
+            || \App\Models\FormulirSpmi::where('document_id', $document->id)->exists();
+        abort_unless($dipakai, 404);
+        abort_unless(\Illuminate\Support\Facades\Storage::disk('public')->exists($document->file_path), 404, 'File tidak ditemukan');
+
+        $ext = pathinfo($document->file_path, PATHINFO_EXTENSION) ?: 'pdf';
+        $nama = $document->nama_file ?: ($document->nama . '.' . $ext);
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->download($document->file_path, $nama);
+    }
+
+    /**
+     * Unduh dokumen SK atau Korespondensi milik periode AMI (dapat diakses auditor).
+     * Divalidasi: dokumen HARUS SK periode ini, atau korespondensi periode ini.
+     */
+    public function amiPeriodeDokumen(AmiPeriode $periode, \App\Models\Document $document)
+    {
+        $milikPeriode = ((int) $periode->sk_document_id === $document->id)
+            || ($document->tipe === 'korespondensi_ami_periode'
+                && $document->kategori_type === AmiPeriode::class
+                && (int) $document->kategori_id === $periode->id);
+        abort_unless($milikPeriode, 404);
+        abort_unless(\Illuminate\Support\Facades\Storage::disk('public')->exists($document->file_path), 404, 'File tidak ditemukan');
+
+        $ext = pathinfo($document->file_path, PATHINFO_EXTENSION) ?: 'pdf';
+        $nama = ($document->nama_file ?: ($document->nama . '.' . $ext));
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->download($document->file_path, $nama);
     }
 
     /** SK Tim Auditor per periode (Ketua/Sekretaris/Anggota). */
@@ -266,7 +382,7 @@ class ReportController extends Controller
     public function amiExcel(AmiPeriode $periode)
     {
         $temuans = AmiTemuan::whereHas('jadwal', fn($q) => $q->where('ami_periode_id', $periode->id))
-            ->with(['jadwal.auditiUnit', 'jadwal.leadAuditor', 'standarMutu', 'carRtls'])
+            ->with(['jadwal.auditiUnit', 'jadwal.periode.tahunAkademik', 'jadwal.leadAuditor', 'standarMutu', 'carRtls'])
             ->get();
 
         return $this->streamXlsx("Laporan-AMI-{$periode->kode}.xlsx", function (Writer $w) use ($periode, $temuans) {

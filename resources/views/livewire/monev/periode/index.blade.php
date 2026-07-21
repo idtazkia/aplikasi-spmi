@@ -50,6 +50,10 @@
                 <option value="semester">Semester</option>
                 <option value="tahunan">Tahunan</option>
             </select>
+            <select wire:model.live="filterJenis" class="px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-600">
+                <option value="">Semua Jenis</option>
+                @foreach(\App\Models\MonevPeriode::JENIS as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
+            </select>
             <select wire:model.live="filterStatus" class="px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-600">
                 <option value="">Semua Status</option>
                 <option value="rencana">Rencana</option>
@@ -74,6 +78,8 @@
                         <div class="flex items-center gap-2 flex-wrap mb-1">
                             <p class="font-semibold text-sm text-slate-800">{{ $p->nama }}</p>
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style="background:{{ $col[1] }};color:{{ $col[2] }}">{{ $p->statusLabel() }}</span>
+                            @php $jc = $p->jenisColor(); @endphp
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold" style="background:{{ $jc[0] }};color:{{ $jc[1] }}">{{ $p->jenisLabel() }}</span>
                             <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600">{{ $p->frekuensiLabel() }} #{{ $p->periode_ke }}</span>
                             @if($approaching)
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700">Deadline ≤ 7 hari</span>
@@ -147,6 +153,14 @@
                             <option value="">-- Pilih --</option>
                             @foreach($tahunAkademiks as $ta) <option value="{{ $ta->id }}">{{ $ta->nama }}</option> @endforeach
                         </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1.5">Jenis Evaluasi</label>
+                        <select wire:model="jenis" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('jenis') border-red-400 @enderror">
+                            @foreach(\App\Models\MonevPeriode::JENIS as $val => $label)<option value="{{ $val }}">{{ $label }}</option>@endforeach
+                        </select>
+                        <p class="mt-1 text-[11px] text-slate-400">Pemantauan · Evaluasi Diri · Asesmen (Permen 39/2025). Audit dilakukan di modul AMI.</p>
+                        @error('jenis')<p class="mt-1 text-xs text-red-500">{{ $message }}</p>@enderror
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1.5">Frekuensi</label>

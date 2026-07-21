@@ -13,7 +13,7 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable, HasRoles, LogsActivity;
 
-    protected $fillable = ['nama_lengkap', 'email', 'nip', 'password', 'unit_kerja_id', 'is_active'];
+    protected $fillable = ['nama_lengkap', 'email', 'nip', 'password', 'unit_kerja_id', 'is_active', 'google_id', 'avatar'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -231,6 +231,13 @@ class User extends Authenticatable
             ->whereIn('status', \App\Models\Disposisi::AKTIF)->exists();
     }
 
+    /** Punya disposisi AKTIF apa pun (jenis apa saja)? Untuk membuka akses baca Dokumen & AMI unit. */
+    public function hasAnyDisposisiAktif(): bool
+    {
+        return $this->disposisiMasuk()
+            ->whereIn('status', \App\Models\Disposisi::AKTIF)->exists();
+    }
+
     /** Punya disposisi AKTIF berjenis tertentu untuk unit tertentu (untuk scoping unit)? */
     public function hasDisposisiAktif(string $jenis, ?int $unitId): bool
     {
@@ -253,6 +260,7 @@ class User extends Authenticatable
             'pimpinan_unit'        => 'Pimpinan Unit',
             'dosen'                => 'Dosen',
             'staf'                 => 'Staf',
+            'asesor_internal'      => 'Asesor Internal',
         ][$key] ?? \Illuminate\Support\Str::headline((string) $key);
     }
 
@@ -267,7 +275,7 @@ class User extends Authenticatable
     /** Boleh memberi disposisi? (pimpinan berjenjang / pengelola). */
     public function canDisposisi(): bool
     {
-        return $this->hasAnyRole(['admin', 'lpm', 'pimpinan_universitas', 'pimpinan_fakultas', 'pimpinan_prodi', 'pimpinan_unit']);
+        return $this->hasAnyRole(['admin', 'lpm', 'pimpinan_universitas', 'wakil_rektor', 'pimpinan_fakultas', 'pimpinan_prodi', 'pimpinan_unit']);
     }
 
     /** Kandidat penerima disposisi: pengguna pada unit lingkup pemberi (mis. staf/dosen), kecuali diri & pengelola institusi. */
@@ -349,6 +357,20 @@ class User extends Authenticatable
     public function canManageRenopUnit(?int $unitId): bool
     {
         if (!$this->can('renop.manage')) return false;
+        if ($this->isInstitutionalManager()) return true;
+        if ($unitId === null) return false;
+        $units = $this->accessibleUnitIds();
+        return $units === null || in_array((int) $unitId, array_map('intval', $units), true);
+    }
+
+    /**
+     * Boleh kelola RTM (Rapat Tinjauan Manajemen) unit ini? RTM berjenjang: Universitas,
+     * Fakultas, dan Prodi masing-masing punya RTM sendiri (praktik lazim SPMI Indonesia).
+     * unitId=null = RTM tingkat Universitas (unit payung) — institusi selalu boleh; unit lain tidak.
+     */
+    public function canManageRtmUnit(?int $unitId): bool
+    {
+        if (!$this->can('pengendalian.manage')) return false;
         if ($this->isInstitutionalManager()) return true;
         if ($unitId === null) return false;
         $units = $this->accessibleUnitIds();

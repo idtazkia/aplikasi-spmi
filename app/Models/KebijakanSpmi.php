@@ -17,7 +17,7 @@ class KebijakanSpmi extends Model
     protected $fillable = [
         'unit_kerja_id', 'judul', 'no_dokumen', 'tanggal_terbit', 'tanggal_berlaku',
         'isi', 'rujukan_hukum', 'istilah_definisi', 'document_id',
-        'status', 'versi', 'created_by', 'approved_by', 'approved_at',
+        'status', 'versi', 'is_publik', 'created_by', 'approved_by', 'approved_at',
     ];
 
     protected $casts = [
@@ -26,6 +26,7 @@ class KebijakanSpmi extends Model
         'approved_at'      => 'datetime',
         'rujukan_hukum'    => 'array',
         'istilah_definisi' => 'array',
+        'is_publik'        => 'boolean',
     ];
 
     public function getActivitylogOptions(): LogOptions

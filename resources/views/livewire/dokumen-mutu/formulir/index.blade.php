@@ -115,9 +115,9 @@
             </div>
 
             {{-- Footer actions --}}
-            <div class="px-4 py-3 border-t border-slate-100 flex items-center gap-2" style="background:#fafafa">
+            <div class="px-4 py-3 border-t border-slate-100 flex flex-wrap items-center gap-2" style="background:#fafafa">
                 @if($f->document)
-                <a href="{{ route('dokumen.download', $f->document) }}"
+                <a href="{{ route('dokumen-mutu.dokumen.download', $f->document) }}"
                    class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#2451a8">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                     Unduh
@@ -128,6 +128,13 @@
                 </a>
                 @endif
                 @if(auth()->user()->canManageDokumenUnit($f->unit_kerja_id))
+                <button wire:click="togglePublik({{ $f->id }})"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+                    style="{{ $f->is_publik ? 'background:#dcfce7;color:#166534;border:1px solid #bbf7d0' : 'background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0' }}"
+                    title="{{ $f->is_publik ? 'Tampil di halaman publik — klik untuk menyembunyikan' : 'Belum publik — klik untuk menampilkan di halaman publik' }}">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z M3.6 9h16.8 M3.6 15h16.8 M12 3a15 15 0 010 18 M12 3a15 15 0 000 18"/></svg>
+                    {{ $f->is_publik ? 'Publik' : 'Privat' }}
+                </button>
                 <a href="{{ route('dokumen-mutu.formulir.edit', $f) }}"
                     class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50" title="Edit">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>

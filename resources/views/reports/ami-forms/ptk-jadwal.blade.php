@@ -31,12 +31,12 @@
     </style>
 </head>
 <body>
-    @php $logo = public_path('logo.png'); @endphp
+    @php $logo = \App\Models\InstitusiProfil::logoSrc(); @endphp
     @forelse($temuans as $temuan)
     <div class="ptk-page">
         <table class="kop">
             <tr>
-                <td class="logo">@if(file_exists($logo))<img src="{{ $logo }}" alt="Tazkia">@else<strong>TAZKIA</strong>@endif</td>
+                <td class="logo">@if($logo)<img src="{{ $logo }}" alt="Logo">@else<strong>TAZKIA</strong>@endif</td>
                 <td class="inst">
                     <div class="nm">UNIVERSITAS ISLAM TAZKIA</div>
                     <div class="ttl">Temuan Audit &amp; Permintaan Tindakan Koreksi (PTK)</div>

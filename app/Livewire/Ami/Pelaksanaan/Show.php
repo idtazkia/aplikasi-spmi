@@ -23,6 +23,7 @@ class Show extends Component
 
     // Absensi pelaksanaan audit (disatukan di halaman checklist)
     public array $pesertaList = [];
+    public string $absensiPesan = ''; // umpan balik inline di dekat tombol Simpan Absensi
 
     // Upload foto dokumentasi (bisa lebih dari satu)
     public array $fotoUploads = [];
@@ -42,11 +43,15 @@ class Show extends Component
     public string $assessTemuan     = '';
     public string $assessStatus     = 'belum_dinilai';
     public $assessBukti = null;
+    public array $assessReferensi   = []; // saran referensi (dari indikator + pernyataan) untuk auditor
+    public array $assessData        = []; // meta + data MONEV untuk modal penilaian
+    public string $filterPenilaian = 'semua'; // semua | belum | temuan — filter daftar butir checklist
+    public string $cariButir = '';            // cari indikator/kode pada butir checklist
 
     public function mount(AmiJadwal $jadwal): void
     {
         abort_unless(auth()->user()->canViewAmiPelaksanaan($jadwal), 403);
-        $this->jadwal = $jadwal->load(['periode', 'auditiUnit', 'leadAuditor.user', 'auditors.user']);
+        $this->jadwal = $jadwal->load(['periode.skDocument', 'periode.korespondensiDocs', 'auditiUnit', 'leadAuditor.user', 'auditors.user']);
         // Default ke standar pertama di scope
         $scopeIds = $jadwal->scope_standar_ids ?? [];
         $this->activeStandarId = $scopeIds[0] ?? null;
@@ -128,6 +133,7 @@ class Show extends Component
             ]
         );
 
+        $this->absensiPesan = 'Absensi tersimpan (' . count($peserta) . ' peserta) · ' . now()->format('H:i');
         session()->flash('success', 'Absensi pelaksanaan audit disimpan (' . count($peserta) . ' peserta).');
     }
 
@@ -323,13 +329,71 @@ class Show extends Component
     {
         abort_unless(auth()->user()->canConductAmi($this->jadwal), 403);
         $this->resetValidation();
-        $c = AmiChecklist::findOrFail($id);
+        $c = AmiChecklist::with('standarIndikator.pernyataan')->findOrFail($id);
         $this->assessId       = $id;
         $this->assessJawaban  = $c->jawaban_auditi ?? '';
         $this->assessTemuan   = $c->temuan_auditor ?? '';
         $this->assessStatus   = $c->status_pemenuhan;
         $this->assessBukti    = null;
-        $this->showAssessModal = true;
+        $this->assessReferensi = $this->kumpulkanReferensi($c);
+
+        // Data untuk header modal + panel "Klaim Auditi / Detail MONEV".
+        $mv = $c->standar_indikator_id
+            ? \App\Models\MonevPelaksanaan::with('buktiDokumen')
+                ->where('unit_kerja_id', $this->jadwal->auditi_unit_id)
+                ->where('standar_indikator_id', $c->standar_indikator_id)
+                ->orderByDesc('tanggal_monev')->first()
+            : null;
+
+        $this->assessData = [
+            'pertanyaan'  => $c->pertanyaan,
+            'ind_kode'    => $c->standarIndikator?->kode,
+            'kriteria'    => $c->kriteria_pemenuhan,
+            'penilai'     => $c->penilai?->nama_lengkap,
+            'dinilai_at'  => $c->dinilai_at?->diffForHumans(),
+            'monev'       => $mv ? [
+                'target'   => $mv->targetTampil(),
+                'capaian'  => $mv->capaianTampil(),
+                'status'   => $mv->statusLabel(),
+                'warna'    => $mv->statusColor(),
+                'analisis' => $mv->analisis,
+                'kendala'  => $mv->kendala,
+                'rencana'  => $mv->rencana_perbaikan,
+                'bukti'    => $mv->buktiDokumen?->fileUrl(),
+            ] : null,
+        ];
+
+        // Prefill status dari MONEV (klaim auditi) bila butir ini belum dinilai — auditor konfirmasi/override.
+        if ($this->assessStatus === 'belum_dinilai' && $mv
+            && in_array($mv->status_capaian, ['memenuhi', 'melampaui', 'belum_memenuhi', 'menyimpang'], true)) {
+            $this->assessStatus = $mv->status_capaian;
+        }
+
+        $this->showAssessModal = true; // edit penilaian lewat MODAL (mengikuti referensi)
+    }
+
+    /** Tutup modal penilaian. */
+    public function batalAssess(): void
+    {
+        $this->assessId = null;
+        $this->showAssessModal = false;
+        $this->resetValidation();
+    }
+
+    /** Gabungan referensi indikator + landasan pernyataan induk, untuk saran auditor. */
+    private function kumpulkanReferensi(AmiChecklist $c): array
+    {
+        $out = [];
+        $ind = $c->standarIndikator;
+        foreach (($ind?->referensi ?? []) as $r) {
+            $teks = trim(($r['jenis'] ?? '') . ' ' . ($r['rincian'] ?? ''));
+            if ($teks !== '') $out[] = $teks;
+        }
+        foreach (($ind?->pernyataan?->landasan ?? []) as $l) {
+            $teks = trim(($l['jenis'] ?? '') . ' ' . ($l['rincian'] ?? ''));
+            if ($teks !== '') $out[] = $teks;
+        }
+        return array_values(array_unique($out));
     }
 
     public function saveAssess(\App\Services\DocumentService $service): void
@@ -398,6 +462,7 @@ class Show extends Component
         }
 
         session()->flash('success', $pesan);
+        $this->assessId = null;        // tutup panel penilaian inline
         $this->showAssessModal = false;
     }
 
@@ -464,13 +529,37 @@ class Show extends Component
 
         $activeChecklists = collect();
         $activeStandar = null;
+        $checklistTotal = 0;
+        $checklistDinilai = 0;
         if ($this->activeStandarId) {
             $activeStandar = StandarMutu::with('indikators')->find($this->activeStandarId);
-            $activeChecklists = AmiChecklist::with(['standarIndikator', 'penilai', 'buktiDokumen'])
+            $semua = AmiChecklist::with(['standarIndikator', 'penilai', 'buktiDokumen'])
                 ->where('ami_jadwal_id', $this->jadwal->id)
                 ->where('standar_mutu_id', $this->activeStandarId)
                 ->orderBy('urutan')->get();
+
+            $checklistTotal   = $semua->count();
+            $checklistDinilai = $semua->where('status_pemenuhan', '!=', 'belum_dinilai')->count();
+            $filterBelumCount  = $semua->where('status_pemenuhan', 'belum_dinilai')->count();
+            $filterTemuanCount = $semua->whereIn('status_pemenuhan', ['menyimpang', 'belum_memenuhi'])->count();
+
+            // Filter tampilan: semua | belum dinilai | jadi temuan (menyimpang/belum_memenuhi).
+            $activeChecklists = match ($this->filterPenilaian) {
+                'belum'  => $semua->where('status_pemenuhan', 'belum_dinilai')->values(),
+                'temuan' => $semua->whereIn('status_pemenuhan', ['menyimpang', 'belum_memenuhi'])->values(),
+                default  => $semua,
+            };
+            // Pencarian teks pada pertanyaan / kode & nama indikator.
+            if (trim($this->cariButir) !== '') {
+                $q = mb_strtolower(trim($this->cariButir));
+                $activeChecklists = $activeChecklists->filter(function ($c) use ($q) {
+                    $hay = mb_strtolower(($c->pertanyaan ?? '') . ' ' . ($c->standarIndikator?->kode ?? '') . ' ' . ($c->standarIndikator?->nama ?? ''));
+                    return str_contains($hay, $q);
+                })->values();
+            }
         }
+        $filterBelumCount  = $filterBelumCount ?? 0;
+        $filterTemuanCount = $filterTemuanCount ?? 0;
 
         // Hasil MONEV (evaluasi diri) unit auditi untuk standar aktif — bahan desk evaluation auditor.
         $monevCapaian = collect();
@@ -484,6 +573,11 @@ class Show extends Component
             // Capaian MONEV terbaru per indikator → ditautkan ke butir checklist yang ber-standar_indikator_id sama.
             $monevByIndikator = $monevCapaian->whereNotNull('standar_indikator_id')->keyBy('standar_indikator_id');
         }
+        // Capaian MONEV yang TIDAK terpetakan ke butir checklist mana pun (tetap ditampilkan agar tak hilang).
+        $indikatorDiChecklist = $activeChecklists->pluck('standar_indikator_id')->filter()->unique();
+        $monevTakTerpetakan = $monevCapaian->filter(
+            fn ($m) => ! $m->standar_indikator_id || ! $indikatorDiChecklist->contains($m->standar_indikator_id)
+        )->values();
 
         $visitLogs = AmiVisitLog::with('pencatat')
             ->where('ami_jadwal_id', $this->jadwal->id)
@@ -491,14 +585,20 @@ class Show extends Component
             ->get()
             ->groupBy('jenis');
 
-        // Stats keseluruhan
+        // Stats keseluruhan — HANYA butir yang standarnya ada di SCOPE jadwal, agar hero &
+        // kartu Progres Penilaian selalu sinkron dengan daftar yang ditampilkan. Butir "yatim"
+        // (standar sudah dikeluarkan dari scope) tidak dihitung.
+        $statusCounts = AmiChecklist::where('ami_jadwal_id', $this->jadwal->id)
+            ->whereIn('standar_mutu_id', $scopeIds)
+            ->selectRaw('status_pemenuhan, COUNT(*) as total')
+            ->groupBy('status_pemenuhan')->pluck('total', 'status_pemenuhan');
         $stats = [
-            'total'          => AmiChecklist::where('ami_jadwal_id', $this->jadwal->id)->count(),
-            'memenuhi'       => AmiChecklist::where('ami_jadwal_id', $this->jadwal->id)->where('status_pemenuhan', 'memenuhi')->count(),
-            'melampaui'      => AmiChecklist::where('ami_jadwal_id', $this->jadwal->id)->where('status_pemenuhan', 'melampaui')->count(),
-            'belum_memenuhi' => AmiChecklist::where('ami_jadwal_id', $this->jadwal->id)->where('status_pemenuhan', 'belum_memenuhi')->count(),
-            'menyimpang'     => AmiChecklist::where('ami_jadwal_id', $this->jadwal->id)->where('status_pemenuhan', 'menyimpang')->count(),
-            'belum'          => AmiChecklist::where('ami_jadwal_id', $this->jadwal->id)->where('status_pemenuhan', 'belum_dinilai')->count(),
+            'total'          => (int) $statusCounts->sum(),
+            'memenuhi'       => (int) ($statusCounts['memenuhi'] ?? 0),
+            'melampaui'      => (int) ($statusCounts['melampaui'] ?? 0),
+            'belum_memenuhi' => (int) ($statusCounts['belum_memenuhi'] ?? 0),
+            'menyimpang'     => (int) ($statusCounts['menyimpang'] ?? 0),
+            'belum'          => (int) ($statusCounts['belum_dinilai'] ?? 0),
         ];
 
         // Temuan yang sudah dibuat dari checklist (untuk menandai tombol "Jadikan Temuan" vs "Lihat Temuan").
@@ -506,11 +606,16 @@ class Show extends Component
             ->whereNotNull('ami_checklist_id')
             ->get()->keyBy('ami_checklist_id');
 
+        // Jumlah temuan per standar (untuk badge di daftar Scope Standar).
+        $temuanByStandar = AmiTemuan::where('ami_jadwal_id', $this->jadwal->id)
+            ->selectRaw('standar_mutu_id, COUNT(*) as total')
+            ->groupBy('standar_mutu_id')->pluck('total', 'standar_mutu_id');
+
         $daftarUser = \App\Models\User::orderBy('nama_lengkap')->get(['id', 'nama_lengkap']);
         $dokumentasiFotos = $this->jadwal->dokumentasiFotos()->get();
 
         return view('livewire.ami.pelaksanaan.show', compact(
-            'scopeStandars', 'checklistsByStandarCount', 'activeChecklists', 'activeStandar', 'visitLogs', 'stats', 'temuanByChecklist', 'monevCapaian', 'monevByIndikator', 'daftarUser', 'dokumentasiFotos'
+            'scopeStandars', 'checklistsByStandarCount', 'activeChecklists', 'activeStandar', 'visitLogs', 'stats', 'temuanByChecklist', 'temuanByStandar', 'monevCapaian', 'monevByIndikator', 'monevTakTerpetakan', 'checklistTotal', 'checklistDinilai', 'filterBelumCount', 'filterTemuanCount', 'daftarUser', 'dokumentasiFotos'
         ));
     }
 }

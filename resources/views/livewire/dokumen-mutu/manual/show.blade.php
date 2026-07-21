@@ -69,6 +69,13 @@
                 </div>
             </div>
             <div class="flex items-center gap-2 flex-shrink-0">
+                @if($manual->document)
+                <a href="{{ route('dokumen-mutu.dokumen.download', $manual->document) }}"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border border-white/30 hover:bg-white/10 transition-colors text-white">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    SK PDF
+                </a>
+                @endif
                 @php $bisaKelola = auth()->user()->canManageDokumenUnit($manual->unit_kerja_id); @endphp                @if($bisaKelola && $manual->status === 'draft')
                 <button wire:click="submitForReview" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border border-white/30 hover:bg-white/10 text-white">Ajukan Review</button>
                 @endif

@@ -34,6 +34,7 @@ class Profil extends Component
     public ?string $tanggal_sk_pendirian = null;
     public ?string $catatan = '';
     public $logo_file = null;
+    public bool $standar_mutu_publik = false; // tampilkan katalog standar mutu ke /dokumen-publik
 
     public function mount(): void
     {
@@ -44,6 +45,7 @@ class Profil extends Component
         }
         $this->tahun_berdiri = $this->profil->tahun_berdiri ? (string) $this->profil->tahun_berdiri : '';
         $this->tanggal_sk_pendirian = $this->profil->tanggal_sk_pendirian?->format('Y-m-d');
+        $this->standar_mutu_publik = (bool) $this->profil->standar_mutu_publik;
     }
 
     public function save(DocumentService $service): void
@@ -88,6 +90,7 @@ class Profil extends Component
             'tanggal_sk_pendirian' => $this->tanggal_sk_pendirian ?: null,
             'logo_document_id'     => $logoId,
             'catatan'              => $this->catatan ?: null,
+            'standar_mutu_publik'  => $this->standar_mutu_publik,
         ]);
 
         $this->profil->refresh()->load('logoDocument');

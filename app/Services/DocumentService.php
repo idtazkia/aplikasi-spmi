@@ -11,6 +11,29 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class DocumentService
 {
+    /**
+     * Buat dokumen berupa TAUTAN (URL) di Pusat Arsip — tanpa berkas fisik.
+     * $meta minimal berisi 'nama'; 'tipe','unit_kerja_id','deskripsi','status' opsional.
+     */
+    public function createLink(string $url, array $meta, ?Model $kategori = null): Document
+    {
+        return Document::create(array_merge([
+            'versi'     => '1.0',
+            'status'    => 'approved',
+            'is_public' => false,
+            'tipe'      => 'umum',
+        ], $meta, [
+            'url'           => $url,
+            'file_path'     => null,
+            'file_size'     => 0,      // dokumen-tautan tak punya berkas
+            'mime_type'     => null,
+            'hash'          => null,
+            'kategori_type' => $kategori ? get_class($kategori) : null,
+            'kategori_id'   => $kategori?->id,
+            'created_by'    => auth()->id(),
+        ]));
+    }
+
     public function upload(UploadedFile|TemporaryUploadedFile $file, array $meta, ?Model $kategori = null): Document
     {
         return DB::transaction(function () use ($file, $meta, $kategori) {

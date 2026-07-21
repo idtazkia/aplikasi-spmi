@@ -31,6 +31,23 @@
     </div>
 
     <form wire:submit="save">
+        {{-- Ringkasan error: tampilkan semua pesan (validasi & independensi/tim) agar tak gagal senyap --}}
+        @if ($errors->any())
+            <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-5 py-4">
+                <div class="flex items-start gap-2.5">
+                    <svg class="w-5 h-5 text-red-500 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                    <div>
+                        <p class="text-sm font-semibold text-red-700">Jadwal belum bisa disimpan</p>
+                        <ul class="mt-1 space-y-0.5 text-sm text-red-600 list-disc list-inside">
+                            @foreach ($errors->all() as $message)
+                                <li>{{ $message }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {{-- LEFT: Basic info + Auditor --}}
             <div class="lg:col-span-1 space-y-5">
@@ -118,15 +135,23 @@
                         @endif
                         <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1.5">Lead Auditor</label>
-                            <select wire:model="lead_auditor_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                            <select wire:model.live="lead_auditor_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('lead_auditor_id') border-red-400 @enderror @if($leadBentrok) border-amber-400 @endif">
                                 <option value="">-- Pilih Lead --</option>
                                 @foreach($auditors as $a)
                                 <option value="{{ $a->id }}">{{ $a->user?->nama_lengkap }} ({{ $a->statusLabel() }})</option>
                                 @endforeach
                             </select>
+                            @error('lead_auditor_id') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                            @if($leadBentrok)
+                                <div class="mt-1.5 flex items-start gap-1.5 rounded-lg px-2.5 py-2 text-xs" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e">
+                                    <svg class="w-3.5 h-3.5 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                                    <span>{{ $leadBentrok }}</span>
+                                </div>
+                            @endif
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-slate-700 mb-2">Anggota Tim ({{ count($tim_auditor_ids) }} dipilih)</label>
+                            @error('tim_auditor_ids') <p class="mb-1.5 text-xs text-red-500">{{ $message }}</p> @enderror
                             <div class="border border-slate-200 rounded-lg max-h-64 overflow-y-auto">
                                 @forelse($auditors as $a)
                                 @if($a->id != $lead_auditor_id)

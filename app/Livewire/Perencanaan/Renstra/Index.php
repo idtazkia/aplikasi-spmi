@@ -17,6 +17,7 @@ class Index extends Component
     public string $search       = '';
     public string $filterStatus = '';
     public string $filterRip    = '';
+    public string $filterLevel  = '';   // '' | univ | fak
 
     public bool $showModal       = false;
     public bool $showDeleteModal = false;
@@ -24,7 +25,9 @@ class Index extends Component
     public ?int $deletingId      = null;
     public string $deletingName  = '';
 
+    public string $jenis         = 'universitas'; // universitas | fakultas
     public ?int   $rip_id        = null;
+    public ?int   $parent_renstra_id = null;      // Renstra Universitas induk (utk jenis fakultas)
     public ?int   $unit_kerja_id = null;
     public string $nama          = '';
     public string $tahun_awal    = '';
@@ -41,7 +44,8 @@ class Index extends Component
     {
         abort_unless(auth()->user()->can('renstra.manage'), 403);
         $this->resetValidation();
-        $this->reset(['editingId', 'rip_id', 'unit_kerja_id', 'nama', 'tahun_awal', 'tahun_akhir', 'deskripsi']);
+        $this->reset(['editingId', 'rip_id', 'parent_renstra_id', 'unit_kerja_id', 'nama', 'tahun_awal', 'tahun_akhir', 'deskripsi']);
+        $this->jenis  = 'universitas';
         $this->status = 'draft';
         $this->unit_kerja_id = auth()->user()->unit_kerja_id;
         $this->showModal = true;
@@ -53,7 +57,9 @@ class Index extends Component
         $r = Renstra::findOrFail($id);
         abort_unless(auth()->user()->canManageRenstraUnit($r->unit_kerja_id), 403);
         $this->editingId     = $id;
+        $this->jenis         = $r->isFakultas() ? 'fakultas' : 'universitas';
         $this->rip_id        = $r->rip_id;
+        $this->parent_renstra_id = $r->parent_renstra_id;
         $this->unit_kerja_id = $r->unit_kerja_id;
         $this->nama          = $r->nama;
         $this->tahun_awal    = (string) $r->tahun_awal;
@@ -76,30 +82,49 @@ class Index extends Component
             $this->unit_kerja_id = $u->unit_kerja_id;
         }
 
-        $this->validate([
-            'rip_id'        => 'required|exists:rips,id',
+        $rules = [
+            'jenis'         => 'required|in:universitas,fakultas',
             'unit_kerja_id' => 'required|exists:unit_kerjas,id',
             'nama'          => 'required|string|max:255',
             'tahun_awal'    => 'required|digits:4|integer|min:2000|max:2100',
             'tahun_akhir'   => 'required|digits:4|integer|min:2000|max:2100|gte:tahun_awal',
             'status'        => 'required|in:draft,aktif,selesai',
-        ], [
-            'rip_id.required'        => 'RIP wajib dipilih.',
-            'unit_kerja_id.required' => 'Unit kerja wajib dipilih.',
-            'nama.required'          => 'Nama renstra wajib diisi.',
-            'tahun_awal.required'    => 'Tahun awal wajib diisi.',
-            'tahun_akhir.required'   => 'Tahun akhir wajib diisi.',
-            'tahun_akhir.gte'        => 'Tahun akhir harus >= tahun awal.',
+        ];
+        // Renstra Universitas → wajib pilih RIP; Renstra Fakultas → wajib pilih Renstra Universitas induk.
+        if ($this->jenis === 'fakultas') {
+            $rules['parent_renstra_id'] = 'required|exists:renstras,id';
+        } else {
+            $rules['rip_id'] = 'required|exists:rips,id';
+        }
+
+        $this->validate($rules, [
+            'rip_id.required'            => 'RIP wajib dipilih.',
+            'parent_renstra_id.required' => 'Renstra Universitas induk wajib dipilih.',
+            'unit_kerja_id.required'     => 'Unit kerja wajib dipilih.',
+            'nama.required'              => 'Nama renstra wajib diisi.',
+            'tahun_awal.required'        => 'Tahun awal wajib diisi.',
+            'tahun_akhir.required'       => 'Tahun akhir wajib diisi.',
+            'tahun_akhir.gte'            => 'Tahun akhir harus >= tahun awal.',
         ]);
 
+        // Induk yang dipilih harus benar-benar Renstra Universitas (tak boleh Renstra Fakultas lain).
+        if ($this->jenis === 'fakultas') {
+            $parent = Renstra::find($this->parent_renstra_id);
+            if (! $parent || $parent->parent_renstra_id) {
+                $this->addError('parent_renstra_id', 'Induk harus Renstra Universitas (bukan Renstra Fakultas).');
+                return;
+            }
+        }
+
         $data = [
-            'rip_id'        => $this->rip_id,
-            'unit_kerja_id' => $this->unit_kerja_id,
-            'nama'          => $this->nama,
-            'tahun_awal'    => (int) $this->tahun_awal,
-            'tahun_akhir'   => (int) $this->tahun_akhir,
-            'deskripsi'     => $this->deskripsi ?: null,
-            'status'        => $this->status,
+            'rip_id'            => $this->jenis === 'universitas' ? $this->rip_id : null,
+            'parent_renstra_id' => $this->jenis === 'fakultas' ? $this->parent_renstra_id : null,
+            'unit_kerja_id'     => $this->unit_kerja_id,
+            'nama'              => $this->nama,
+            'tahun_awal'        => (int) $this->tahun_awal,
+            'tahun_akhir'       => (int) $this->tahun_akhir,
+            'deskripsi'         => $this->deskripsi ?: null,
+            'status'            => $this->status,
         ];
 
         if ($this->editingId) {
@@ -112,7 +137,8 @@ class Index extends Component
         }
 
         $this->showModal = false;
-        $this->reset(['editingId', 'rip_id', 'unit_kerja_id', 'nama', 'tahun_awal', 'tahun_akhir', 'deskripsi']);
+        $this->reset(['editingId', 'rip_id', 'parent_renstra_id', 'unit_kerja_id', 'nama', 'tahun_awal', 'tahun_akhir', 'deskripsi']);
+        $this->jenis  = 'universitas';
         $this->status = 'draft';
     }
 
@@ -145,28 +171,49 @@ class Index extends Component
     {
         $scopeUnits = auth()->user()->isInstitutionalManager() ? null : (auth()->user()->accessibleUnitIds() ?? []);
 
-        $renstras = Renstra::with(['rip', 'unitKerja'])
+        // Semua renstra (tanpa filter level) untuk hitung chip jenjang; sedikit baris → get() + kelompokkan.
+        $all = Renstra::with(['rip', 'unitKerja', 'parentRenstra:id,nama', 'sasaranStrategis.ikus:id,sasaran_strategis_id', 'sasaranStrategis.picUnits:id,nama_unit'])
             ->withCount(['sasaranStrategis', 'renops'])
             ->when($scopeUnits !== null, fn($q) => $q->whereIn('unit_kerja_id', $scopeUnits))
-            ->when($this->search, fn($q) => $q->where('nama', 'like', "%{$this->search}%"))
+            ->when($this->search, fn($q) => $q->where(fn($w) => $w->where('nama', 'like', "%{$this->search}%")
+                ->orWhereHas('unitKerja', fn($u) => $u->where('nama_unit', 'like', "%{$this->search}%"))))
             ->when($this->filterStatus, fn($q) => $q->where('status', $this->filterStatus))
             ->when($this->filterRip, fn($q) => $q->where('rip_id', $this->filterRip))
-            ->orderByDesc('tahun_awal')
-            ->paginate(15);
+            ->orderByDesc('tahun_awal')->orderBy('nama')
+            ->get();
+
+        $levelCounts = [
+            'all'  => $all->count(),
+            'univ' => $all->whereNull('parent_renstra_id')->count(),
+            'fak'  => $all->whereNotNull('parent_renstra_id')->count(),
+        ];
+        $shown = match ($this->filterLevel) {
+            'univ'  => $all->whereNull('parent_renstra_id'),
+            'fak'   => $all->whereNotNull('parent_renstra_id'),
+            default => $all,
+        };
+        $univRenstras = $shown->whereNull('parent_renstra_id')->values();
+        $fakRenstras  = $shown->whereNotNull('parent_renstra_id')->values();
 
         $rips          = Rip::orderByDesc('tahun_awal')->get();
+        // Renstra Universitas (induk teratas) = pilihan parent untuk Renstra Fakultas.
+        $parentRenstraOptions = Renstra::whereNull('parent_renstra_id')->orderByDesc('tahun_awal')->get(['id', 'nama']);
         $unitKerjas    = UnitKerja::where('is_active', true)->orderBy('nama_unit')->get();
         if (!auth()->user()->isInstitutionalManager()) {
             $ids = array_map('intval', auth()->user()->accessibleUnitIds() ?? []);
             $unitKerjas = $unitKerjas->whereIn('id', $ids)->values();
         }
-        $renstraAktif  = Renstra::with(['rip', 'unitKerja'])
+        // Hero = Renstra Universitas aktif (induk teratas) bila ada, jatuh ke renstra aktif mana pun.
+        $renstraAktif  = Renstra::with(['rip', 'unitKerja', 'sasaranStrategis.ikus:id,sasaran_strategis_id'])
             ->withCount(['sasaranStrategis', 'renops'])
             ->when($scopeUnits !== null, fn($q) => $q->whereIn('unit_kerja_id', $scopeUnits))
             ->where('status', 'aktif')
+            ->orderByRaw('parent_renstra_id is null desc')
             ->orderByDesc('tahun_awal')
             ->first();
 
-        return view('livewire.perencanaan.renstra.index', compact('renstras', 'rips', 'unitKerjas', 'renstraAktif'));
+        return view('livewire.perencanaan.renstra.index', compact(
+            'univRenstras', 'fakRenstras', 'levelCounts', 'rips', 'parentRenstraOptions', 'unitKerjas', 'renstraAktif'
+        ));
     }
 }

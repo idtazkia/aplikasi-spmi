@@ -18,8 +18,17 @@ class SasaranStrategis extends Model
         'judul',
         'deskripsi',
         'pic_unit_id',
+        'rip_arah_keys',
+        'parent_sasaran_ids',
+        'justifikasi',
         'urutan',
         'created_by',
+    ];
+
+    protected $casts = [
+        'rip_arah_keys'      => 'array',
+        'parent_sasaran_ids' => 'array',
+        'justifikasi'        => 'array',
     ];
 
     public function getActivitylogOptions(): LogOptions
@@ -34,9 +43,22 @@ class SasaranStrategis extends Model
         return $this->belongsTo(Renstra::class);
     }
 
+    /** PIC lama (tunggal) — dipertahankan utk kompatibilitas; sumber kebenaran = picUnits(). */
     public function picUnit()
     {
         return $this->belongsTo(UnitKerja::class, 'pic_unit_id');
+    }
+
+    /** PIC unit (boleh lebih dari satu). */
+    public function picUnits()
+    {
+        return $this->belongsToMany(UnitKerja::class, 'sasaran_strategis_pic_units')->withTimestamps();
+    }
+
+    /** Butir ini menaut ke Arah Strategis RIP (justifikasi warisan, read-only). */
+    public function isTautRip(): bool
+    {
+        return ! empty($this->rip_arah_keys);
     }
 
     public function creator()

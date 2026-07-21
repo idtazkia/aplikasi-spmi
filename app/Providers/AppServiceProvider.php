@@ -20,6 +20,24 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // ── Email reset password berbahasa Indonesia (branding SPMI Tazkia) ──
+        \Illuminate\Auth\Notifications\ResetPassword::toMailUsing(function ($notifiable, string $token) {
+            $expire = config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60);
+            $url = url(route('password.reset', [
+                'token' => $token,
+                'email' => $notifiable->getEmailForPasswordReset(),
+            ], false));
+
+            return (new \Illuminate\Notifications\Messages\MailMessage)
+                ->subject('Reset Password — SPMI Universitas Islam Tazkia')
+                ->greeting('Assalamu\'alaikum,')
+                ->line('Kami menerima permintaan reset password untuk akun SPMI yang terhubung dengan email ini.')
+                ->action('Reset Password', $url)
+                ->line("Tautan ini berlaku selama {$expire} menit.")
+                ->line('Jika Anda tidak meminta reset password, abaikan email ini — password Anda tetap aman.')
+                ->salutation("Salam,\nTim SPMI Universitas Islam Tazkia");
+        });
+
         // Disposisi membuka akses modul: staf yang menerima disposisi AKTIF berjenis tertentu
         // memperoleh izin terkait (lihat/kelola) sehingga rute & menu modul itu terbuka.
         // Pembatasan per-unit tetap ditegakkan di gate masing-masing (canManage…Unit / canHandleRtl).
@@ -34,10 +52,19 @@ class AppServiceProvider extends ServiceProvider
             'renop.view'            => 'sasaran_mutu',
         ];
 
-        Gate::before(function ($user, string $ability) use ($disposisiAbility) {
+        // Disposisi APA PUN (jenis apa saja) membuka akses BACA Dokumen & Tindak Lanjut AMI unit,
+        // agar staf penerima disposisi bisa melihat Dokumen unitnya & AMI unitnya (menu muncul).
+        $disposisiAksesUmum = ['dokumen.view', 'ami.tindak_lanjut'];
+
+        Gate::before(function ($user, string $ability) use ($disposisiAbility, $disposisiAksesUmum) {
             if (isset($disposisiAbility[$ability])
                 && method_exists($user, 'hasDisposisiAktifJenis')
                 && $user->hasDisposisiAktifJenis($disposisiAbility[$ability])) {
+                return true;
+            }
+            if (in_array($ability, $disposisiAksesUmum, true)
+                && method_exists($user, 'hasAnyDisposisiAktif')
+                && $user->hasAnyDisposisiAktif()) {
                 return true;
             }
             return null; // lanjut ke pemeriksaan izin normal

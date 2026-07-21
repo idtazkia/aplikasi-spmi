@@ -339,6 +339,27 @@ class Index extends Component
         $q = AmiTemuan::query()
             ->when($this->periode, fn($qq) => $qq->whereHas('jadwal', fn($w) => $w->where('ami_periode_id', $this->periode)));
 
+        // MODE AUDITOR: temuan unit sendiri (peran AUDITI/tindak lanjut) DISEMBUNYIKAN —
+        // muncul saat berada di Mode Unit. Independensi: ia memang tak pernah mengaudit unitnya sendiri.
+        if ($u->activeMode() === 'auditor') {
+            $auditorId = $u->auditor()->value('id');
+            $ownUnits  = $u->auditConflictUnitIds() ?: [0];
+
+            // Ketua tim / pengelola: mengawasi SEMUA temuan periode, KECUALI unitnya sendiri.
+            if ($u->isKetuaAuditor() || $u->canManageAmi()) {
+                return $q->whereHas('jadwal', fn($j) => $j->whereNotIn('auditi_unit_id', $ownUnits));
+            }
+
+            // Anggota auditor: hanya temuan jadwal yang ia audit (otomatis bukan unit sendiri)
+            // atau yang ia temukan.
+            return $q->where(function ($w) use ($auditorId, $u) {
+                $w->whereHas('jadwal', fn($j) => $j
+                        ->where('lead_auditor_id', $auditorId)
+                        ->orWhereHas('auditors', fn($a) => $a->where('auditors.id', $auditorId)))
+                  ->orWhere('temukan_oleh', $u->id);
+            });
+        }
+
         // Pengelola AMI (LPM/admin) atau Ketua tim audit (pimpinan audit) melihat semua temuan.
         if ($u->canManageAmi() || $u->isKetuaAuditor()) {
             return $q;
@@ -365,7 +386,7 @@ class Index extends Component
     public function render(): \Illuminate\View\View
     {
         $temuans = $this->temuanQuery()
-            ->with(['jadwal.auditiUnit', 'jadwal.periode', 'standarMutu', 'penemu', 'carRtls.pic', 'carRtls.verifikasiAuditor.user', 'carRtls.buktiPenyelesaian', 'carRtls.dokumenVerifikasi'])
+            ->with(['jadwal.auditiUnit', 'jadwal.periode.tahunAkademik', 'standarMutu', 'penemu', 'carRtls.pic', 'carRtls.verifikasiAuditor.user', 'carRtls.buktiPenyelesaian', 'carRtls.dokumenVerifikasi'])
             ->when($this->search, fn($q) => $q->where(function ($qq) {
                 $qq->where('kode_temuan', 'like', "%{$this->search}%")
                    ->orWhere('deskripsi_temuan', 'like', "%{$this->search}%");

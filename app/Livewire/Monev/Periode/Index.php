@@ -17,11 +17,13 @@ class Index extends Component
     public string $search        = '';
     public string $filterStatus  = '';
     public string $filterFrekuensi = '';
+    public string $filterJenis   = '';
 
     public bool $showModal = false;
     public ?int $editingId = null;
     public ?int $tahun_akademik_id = null;
     public string $frekuensi = 'triwulan';
+    public string $jenis = 'pemantauan';
     public int $periode_ke = 1;
     public string $nama = '';
     public ?string $tanggal_mulai = null;
@@ -38,12 +40,14 @@ class Index extends Component
     public function updatingSearch(): void { $this->resetPage(); }
     public function updatingFilterStatus(): void { $this->resetPage(); }
     public function updatingFilterFrekuensi(): void { $this->resetPage(); }
+    public function updatingFilterJenis(): void { $this->resetPage(); }
 
     public function openCreate(): void
     {
         abort_unless(auth()->user()->canManageMonevPeriode(), 403);
         $this->resetValidation();
         $this->reset(['editingId', 'nama', 'tanggal_mulai', 'tanggal_selesai', 'deadline_pengisian', 'scope_unit_ids', 'catatan']);
+        $this->jenis = 'pemantauan';
         $this->frekuensi = 'triwulan';
         $this->periode_ke = 1;
         $this->status = 'rencana';
@@ -61,6 +65,7 @@ class Index extends Component
         $this->editingId         = $id;
         $this->tahun_akademik_id = $p->tahun_akademik_id;
         $this->frekuensi         = $p->frekuensi;
+        $this->jenis             = $p->jenis ?? 'pemantauan';
         $this->periode_ke        = $p->periode_ke;
         $this->nama              = $p->nama;
         $this->tanggal_mulai     = $p->tanggal_mulai?->format('Y-m-d');
@@ -87,6 +92,7 @@ class Index extends Component
         $this->validate([
             'tahun_akademik_id' => 'required|exists:tahun_akademiks,id',
             'frekuensi'         => 'required|in:bulanan,triwulan,semester,tahunan',
+            'jenis'             => 'required|in:pemantauan,evaluasi_diri,asesmen',
             'periode_ke'        => 'required|integer|min:1|max:12',
             'nama'              => 'required|string|max:255',
             'tanggal_mulai'     => 'required|date',
@@ -98,6 +104,7 @@ class Index extends Component
         $data = [
             'tahun_akademik_id'  => $this->tahun_akademik_id,
             'frekuensi'          => $this->frekuensi,
+            'jenis'              => $this->jenis,
             'periode_ke'         => $this->periode_ke,
             'nama'               => $this->nama,
             'tanggal_mulai'      => $this->tanggal_mulai,
@@ -147,6 +154,7 @@ class Index extends Component
             ->when($this->search, fn($q) => $q->where('nama', 'like', "%{$this->search}%"))
             ->when($this->filterStatus, fn($q) => $q->where('status', $this->filterStatus))
             ->when($this->filterFrekuensi, fn($q) => $q->where('frekuensi', $this->filterFrekuensi))
+            ->when($this->filterJenis, fn($q) => $q->where('jenis', $this->filterJenis))
             ->orderByDesc('tanggal_mulai')
             ->paginate(15);
 

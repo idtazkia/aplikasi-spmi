@@ -62,7 +62,7 @@ class AmiLaporanService
 
     public function buildPdf(AmiPeriode $periode, array $statistik, ?string $ringkasan = null, ?string $rekomendasi = null): string
     {
-        $temuans = AmiTemuan::with('jadwal.auditiUnit', 'standarMutu', 'carRtls.pic')
+        $temuans = AmiTemuan::with('jadwal.auditiUnit', 'jadwal.periode.tahunAkademik', 'standarMutu', 'carRtls.pic')
             ->whereIn('ami_jadwal_id', $periode->jadwals->pluck('id'))
             ->orderBy('kategori')->get();
 
@@ -81,7 +81,7 @@ class AmiLaporanService
 
     public function buildExcel(AmiPeriode $periode, array $statistik): string
     {
-        $temuans = AmiTemuan::with('jadwal.auditiUnit', 'standarMutu', 'carRtls.pic')
+        $temuans = AmiTemuan::with('jadwal.auditiUnit', 'jadwal.periode.tahunAkademik', 'standarMutu', 'carRtls.pic')
             ->whereIn('ami_jadwal_id', $periode->jadwals->pluck('id'))
             ->orderBy('kategori')->get();
 

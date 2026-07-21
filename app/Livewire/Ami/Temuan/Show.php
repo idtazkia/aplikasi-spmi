@@ -44,7 +44,7 @@ class Show extends Component
     protected function muat(): void
     {
         $this->temuan->load([
-            'jadwal.auditiUnit', 'jadwal.periode',
+            'jadwal.auditiUnit', 'jadwal.periode.tahunAkademik',
             'standarMutu', 'penemu',
             'checklist.standarMutu', 'checklist.standarIndikator', 'checklist.penilai',
             'carRtls.pic', 'carRtls.verifikasiAuditor.user', 'carRtls.buktiPenyelesaian', 'carRtls.dokumens', 'carRtls.buktis',

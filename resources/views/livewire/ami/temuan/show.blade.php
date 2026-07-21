@@ -1,11 +1,11 @@
 <div>
-    @section('title', 'Detail Temuan ' . $temuan->kode_temuan)
+    @section('title', 'Detail Temuan ' . $temuan->nomorPtk())
     @section('breadcrumb')
         <a href="{{ route('ami.temuan.index') }}" class="text-slate-400 hover:text-slate-600">AMI</a>
         <span class="mx-2 text-slate-300">/</span>
         <a href="{{ route('ami.temuan.index') }}" class="text-slate-400 hover:text-slate-600">Temuan</a>
         <span class="mx-2 text-slate-300">/</span>
-        <span class="font-medium text-slate-600">{{ $temuan->kode_temuan }}</span>
+        <span class="font-medium text-slate-600">{{ $temuan->nomorPtk() }}</span>
     @endsection
 
     @php
@@ -40,7 +40,7 @@
         {{-- Header --}}
         <div class="px-6 py-5 border-b border-slate-100" style="background:#fafafa">
             <div class="flex items-center gap-2 flex-wrap mb-3">
-                <span class="inline-flex items-center px-2.5 py-1 rounded-md text-sm font-mono font-bold" style="background:#fff;color:#0E1F33;border:1px solid #e2e8f0">{{ $temuan->kode_temuan }}</span>
+                <span class="inline-flex items-center px-2.5 py-1 rounded-md text-sm font-mono font-bold" style="background:#fff;color:#0E1F33;border:1px solid #e2e8f0">{{ $temuan->nomorPtk() }}</span>
                 <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold" style="background:{{ $col[1] }};color:{{ $col[2] }}">{{ $temuan->kategoriLabel() }}</span>
                 <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium" style="background:{{ $s[1] }}15;color:{{ $s[1] }};border:1px solid {{ $s[1] }}30">RTL: {{ $s[0] }}</span>
                 @if($temuan->isOverdueClosing())
@@ -63,6 +63,7 @@
             <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500">
                 @if($temuan->jadwal)
                 <span class="inline-flex items-center gap-1"><strong class="text-slate-600">Unit:</strong> {{ $temuan->jadwal->auditiUnit?->nama_unit ?? '-' }}</span>
+                <span class="inline-flex items-center gap-1"><strong class="text-slate-600">Penanggung Jawab:</strong> {{ $temuan->penanggungJawab() }}</span>
                 <span class="inline-flex items-center gap-1"><strong class="text-slate-600">Periode:</strong> {{ $temuan->jadwal->periode?->nama ?? '-' }}</span>
                 <span class="inline-flex items-center gap-1"><strong class="text-slate-600">Tgl Audit:</strong> {{ $temuan->jadwal->tanggal_pelaksanaan?->format('d M Y') ?? '-' }}</span>
                 @endif

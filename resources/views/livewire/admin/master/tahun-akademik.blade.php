@@ -30,7 +30,7 @@
 
     {{-- Tabel --}}
     <div class="bg-white rounded-xl overflow-hidden" style="border:1px solid #E4E2DB;">
-        <table class="w-full text-sm">
+        <table class="w-full text-sm spmi-cards">
             <thead>
                 <tr style="background:#FAFAF7;border-bottom:1px solid #EEECE4;">
                     <th class="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider" style="color:#8594A6;">Nama</th>
@@ -55,14 +55,14 @@
                             </span>
                         </div>
                     </td>
-                    <td class="px-4 py-3 text-slate-600">{{ $ta->tahun_mulai }} / {{ $ta->tahun_selesai }}</td>
-                    <td class="px-4 py-3">
+                    <td class="px-4 py-3 text-slate-600" data-label="Periode">{{ $ta->tahun_mulai }} / {{ $ta->tahun_selesai }}</td>
+                    <td class="px-4 py-3" data-label="Semester">
                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize
                             {{ $ta->semester === 'ganjil' ? 'bg-indigo-100 text-indigo-700' : 'bg-pink-100 text-pink-700' }}">
                             {{ ucfirst($ta->semester) }}
                         </span>
                     </td>
-                    <td class="px-4 py-3">
+                    <td class="px-4 py-3" data-label="Status">
                         @if($ta->is_aktif)
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
                               style="background-color:#dbeafe;color:#1d4ed8;">
@@ -76,7 +76,7 @@
                         </button>
                         @endif
                     </td>
-                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <td class="px-4 py-3 text-right whitespace-nowrap" data-label="Aksi">
                         <button wire:click="openEdit({{ $ta->id }})" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors" title="Edit">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                         </button>

@@ -34,7 +34,7 @@ class ContextController extends Controller
         return redirect()->route('dashboard');
     }
 
-    /** Tetapkan konteks AUDITOR (mode audit) → langsung ke modul AMI. */
+    /** Tetapkan konteks AUDITOR (mode audit) → ke dashboard auditor. */
     public function setAuditor()
     {
         $user = auth()->user();
@@ -48,7 +48,7 @@ class ContextController extends Controller
                 ->log('Beralih ke mode Auditor');
         }
 
-        // Landing ke AMI: pelaksanaan bila ada jadwal ditugaskan, selainnya daftar jadwal.
-        return redirect()->route('ami.jadwal.index');
+        // Landing ke DASHBOARD auditor (bukan langsung jadwal audit).
+        return redirect()->route('dashboard');
     }
 }

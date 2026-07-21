@@ -19,7 +19,7 @@
 
     <!-- Tabs -->
     <div class="border-b border-slate-200 mb-6">
-        <nav class="flex gap-1 -mb-px">
+        <nav class="flex gap-1 -mb-px overflow-x-auto">
             @foreach([
                 ['key' => 'unit-kerja',     'label' => 'Unit Kerja',     'icon' => 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-2 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'],
                 ['key' => 'program-studi',  'label' => 'Program Studi',  'icon' => 'M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z'],
@@ -27,7 +27,7 @@
             ] as $item)
             <button
                 wire:click="$set('tab', '{{ $item['key'] }}')"
-                class="flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none"
+                class="flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors focus:outline-none flex-none whitespace-nowrap"
                 style="{{ $tab === $item['key'] ? 'border-color:#2451a8;color:#2451a8;' : 'border-color:transparent;color:#64748b;' }}">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $item['icon'] }}"/>

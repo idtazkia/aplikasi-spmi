@@ -15,9 +15,16 @@ class MonevPeriode extends Model
     protected $table = 'monev_periodes';
 
     protected $fillable = [
-        'tahun_akademik_id', 'frekuensi', 'periode_ke', 'nama',
+        'tahun_akademik_id', 'frekuensi', 'jenis', 'periode_ke', 'nama',
         'tanggal_mulai', 'tanggal_selesai', 'deadline_pengisian',
         'status', 'scope_unit_ids', 'catatan', 'created_by',
+    ];
+
+    /** Ragam jenis evaluasi (Permen 39/2025) — Audit dilakukan lewat modul AMI terpisah. */
+    public const JENIS = [
+        'pemantauan'    => 'Pemantauan',
+        'evaluasi_diri' => 'Evaluasi Diri',
+        'asesmen'       => 'Asesmen',
     ];
 
     protected $casts = [
@@ -44,6 +51,21 @@ class MonevPeriode extends Model
             'semester' => 'Semester',
             'tahunan'  => 'Tahunan',
             default    => '-',
+        };
+    }
+
+    public function jenisLabel(): string
+    {
+        return self::JENIS[$this->jenis] ?? 'Pemantauan';
+    }
+
+    /** [bg, teks] warna badge per jenis evaluasi. */
+    public function jenisColor(): array
+    {
+        return match($this->jenis) {
+            'evaluasi_diri' => ['#eff4ff', '#2451a8'],
+            'asesmen'       => ['#f5f3ff', '#6d28d9'],
+            default         => ['#ecfdf5', '#047857'], // pemantauan
         };
     }
 

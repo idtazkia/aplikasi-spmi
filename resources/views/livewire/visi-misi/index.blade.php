@@ -111,13 +111,22 @@
   .quill-wrapper .ql-snow.ql-toolbar button:hover .ql-fill { fill: #2451a8; }
   .quill-wrapper .ql-snow.ql-toolbar button.ql-active .ql-fill { fill: #2451a8; }
   .quill-wrapper .ql-snow.ql-toolbar .ql-formats { margin-right: 8px; }
+
+  /* ── Mobile: 3 kolom (Periode | Unit | Dokumen) → tumpuk vertikal ── */
+  @media (max-width: 768px) {
+    .vm-panel { height: auto !important; overflow: visible !important; margin-top: 0 !important; margin-bottom: 0 !important; }
+    .vm-toolbar { flex-wrap: wrap !important; gap: 8px; padding: 14px 16px !important; }
+    .vm-cols { flex-direction: column !important; overflow: visible !important; }
+    .vm-col-nav { width: 100% !important; max-height: 240px; border-right: none !important; border-bottom: 1px solid #e2e8f0; }
+    .vm-col-main { width: 100% !important; min-height: 60vh; }
+  }
 </style>
 
 {{-- Full-screen panel --}}
-<div class="-mt-7 -mb-16" style="display:flex; flex-direction:column; height:calc(100vh - 70px); overflow:hidden; border-left:1px solid #e2e8f0; border-right:1px solid #e2e8f0">
+<div class="-mt-7 -mb-16 vm-panel" style="display:flex; flex-direction:column; height:calc(100vh - 70px); overflow:hidden; border-left:1px solid #e2e8f0; border-right:1px solid #e2e8f0">
 
   {{-- ── Toolbar (navy gradient) ── --}}
-  <div style="background:linear-gradient(135deg,#0E1F33 0%,#1a3670 60%,#2451a8 100%); padding:16px 24px; display:flex; align-items:center; justify-content:space-between; flex-shrink:0">
+  <div class="vm-toolbar" style="background:linear-gradient(135deg,#0E1F33 0%,#1a3670 60%,#2451a8 100%); padding:16px 24px; display:flex; align-items:center; justify-content:space-between; flex-shrink:0">
     <div style="display:flex;align-items:center;gap:12px">
       <div style="width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,0.12);display:grid;place-items:center;flex-shrink:0;border:1px solid rgba(255,255,255,0.2)">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7">
@@ -133,10 +142,10 @@
   </div>
 
   {{-- ── Three columns ── --}}
-  <div style="display:flex; flex:1; overflow:hidden">
+  <div class="vm-cols" style="display:flex; flex:1; overflow:hidden">
 
   {{-- ── COL 1: Periode ── --}}
-  <div style="width:220px; flex-shrink:0; background:#fff; border-right:1px solid #e2e8f0; display:flex; flex-direction:column; overflow:hidden">
+  <div class="vm-col-nav" style="width:220px; flex-shrink:0; background:#fff; border-right:1px solid #e2e8f0; display:flex; flex-direction:column; overflow:hidden">
 
     <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px 10px;border-bottom:1px solid #f1f5f9;flex-shrink:0;background:#f8fafc">
       <span style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#94a3b8">Periode</span>
@@ -186,7 +195,7 @@
   </div>{{-- /COL1 --}}
 
   {{-- ── COL 2: Unit Kerja ── --}}
-  <div style="width:220px; flex-shrink:0; background:#fff; border-right:1px solid #e2e8f0; display:flex; flex-direction:column; overflow:hidden">
+  <div class="vm-col-nav" style="width:220px; flex-shrink:0; background:#fff; border-right:1px solid #e2e8f0; display:flex; flex-direction:column; overflow:hidden">
 
     <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px 10px;border-bottom:1px solid #f1f5f9;flex-shrink:0;background:#f8fafc">
       <span style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#94a3b8">Unit Kerja</span>
@@ -239,7 +248,7 @@
   </div>{{-- /COL2 --}}
 
   {{-- ── COL 3: Document ── --}}
-  <div style="flex:1; background:#f8fafc; min-width:0; overflow-y:auto; display:flex; flex-direction:column">
+  <div class="vm-col-main" style="flex:1; background:#f8fafc; min-width:0; overflow-y:auto; display:flex; flex-direction:column">
 
     @if (!$selectedPeriodeId)
       <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;padding:80px 32px;text-align:center">
@@ -261,7 +270,7 @@
 
     @else
       {{-- Doc header --}}
-      <div style="background:#fff;border-bottom:1px solid #e2e8f0;padding:18px 24px 16px;display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-shrink:0">
+      <div style="background:#fff;border-bottom:1px solid #e2e8f0;padding:18px 24px 16px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px 20px;flex-shrink:0;flex-wrap:wrap">
         <div>
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
             <h2 style="font-size:17px;font-weight:700;letter-spacing:-0.01em;color:#0E1F33;margin:0">{{ $selectedUnit?->nama_unit }}</h2>

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class InstrumentIndicator extends Model
 {
-    protected $fillable = ['instrument_criteria_id', 'kode', 'nama', 'bobot', 'skor_maks', 'tipe_data', 'metode_skor', 'rentang_tahun', 'offset_tahun', 'satuan', 'formula', 'lkps_ambang', 'rubrik', 'rubrik_deskriptor', 'kategori', 'urutan'];
+    protected $fillable = ['instrument_criteria_id', 'kode', 'nama', 'bobot', 'skor_maks', 'tipe_data', 'metode_skor', 'rentang_tahun', 'offset_tahun', 'satuan', 'formula', 'lkps_ambang', 'rubrik', 'rubrik_deskriptor', 'kategori', 'dimensi', 'syarat_perlu', 'is_arsip', 'urutan'];
 
     protected function casts(): array
     {
@@ -16,7 +16,15 @@ class InstrumentIndicator extends Model
             'rubrik' => 'array',
             'rubrik_deskriptor' => 'array',
             'lkps_ambang' => 'array',
+            'syarat_perlu' => 'boolean',
+            'is_arsip' => 'boolean',
         ];
+    }
+
+    /** Indikator biner gaya LAMEMBA: dinilai "melampaui SN-Dikti" (1) / tidak (0). */
+    public function isKualitatif(): bool
+    {
+        return $this->metode_skor === 'kualitatif';
     }
 
     public function isOtomatis(): bool
@@ -30,6 +38,7 @@ class InstrumentIndicator extends Model
             'auto_sasaran' => 'Otomatis · Sasaran Mutu',
             'auto_tracer'  => 'Otomatis · Tracer Study',
             'auto_lkps'    => 'Otomatis · LKPS',
+            'kualitatif'   => 'Biner · Melampaui SN-Dikti',
             default        => 'Rubrik Penilaian',
         };
     }

@@ -116,6 +116,8 @@ class Capaian extends Component
         $criteria = InstrumentCriteria::with('indicators')->findOrFail($criteriaId);
 
         foreach ($criteria->indicators as $ind) {
+            // Indikator arsip (lama) tidak ditampilkan → jangan disentuh agar capaian lama utuh.
+            if ($ind->is_arsip) continue;
             // Indikator otomatis tidak boleh ditimpa input manual — dihitung dari PPEPP.
             if ($ind->isOtomatis()) continue;
 
@@ -155,12 +157,15 @@ class Capaian extends Component
 
         if ($instrument) {
             $criterias = InstrumentCriteria::where('akreditasi_instrument_id', $instrument->id)
-                ->with('indicators')->orderBy('urutan')->get();
+                ->with('indicators')->orderBy('urutan')->get()
+                // Buang kriteria lama yang seluruh indikatornya diarsip (mis. sisa sebelum restrukturisasi LAM resmi).
+                ->filter(fn ($c) => $c->indicators->where('is_arsip', false)->isNotEmpty())
+                ->values();
 
             if ($this->activeTab === '' && $criterias->isNotEmpty()) {
                 $this->activeTab = $criterias->first()->kode;
             }
-            $totalIndicators = $criterias->sum(fn ($c) => $c->indicators->count());
+            $totalIndicators = $criterias->sum(fn ($c) => $c->indicators->where('is_arsip', false)->count());
 
             if ($this->targetSiap()) {
                 $filledCount = $this->achScope(

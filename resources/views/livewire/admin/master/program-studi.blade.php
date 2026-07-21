@@ -43,7 +43,7 @@
     {{-- Tabel --}}
     @php $jenjangColors = ['d1'=>'#0891b2','d2'=>'#0891b2','d3'=>'#0891b2','d4'=>'#0891b2','s1'=>'#1d4ed8','s2'=>'#6d28d9','s3'=>'#a21caf','profesi'=>'#c2410c']; @endphp
     <div class="bg-white rounded-xl overflow-hidden" style="border:1px solid #E4E2DB;">
-        <table class="w-full text-sm">
+        <table class="w-full text-sm spmi-cards">
             <thead>
                 <tr style="background:#FAFAF7;border-bottom:1px solid #EEECE4;">
                     <th class="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider" style="color:#8594A6;">Program Studi</th>
@@ -62,11 +62,11 @@
                         <div class="font-semibold" style="color:#0E1F33;">{{ $prodi->nama }}</div>
                         <div class="text-xs font-mono" style="color:#94a3b8;">{{ $prodi->kode }}</div>
                     </td>
-                    <td class="px-4 py-3">
+                    <td class="px-4 py-3" data-label="Jenjang">
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold uppercase" style="background:{{ $jc }}1a;color:{{ $jc }};">{{ strtoupper($prodi->jenjang) }}</span>
                     </td>
-                    <td class="px-4 py-3" style="color:#5B6B7E;">{{ $prodi->unitKerja?->nama_unit ?? '—' }}</td>
-                    <td class="px-4 py-3">
+                    <td class="px-4 py-3" style="color:#5B6B7E;" data-label="Fakultas">{{ $prodi->unitKerja?->nama_unit ?? '—' }}</td>
+                    <td class="px-4 py-3" data-label="Akreditasi">
                         @php $pering = $prodi->peringkatAkreditasi(); $sampai = $prodi->akreditasiBerlakuSampai(); @endphp
                         @if($pering)
                         <div class="text-xs font-semibold" style="color:#0E1F33;">{{ $pering }}</div>
@@ -79,14 +79,14 @@
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium" style="background:#f1f5f9;color:#94a3b8;">Belum ada SK</span>
                         @endif
                     </td>
-                    <td class="px-4 py-3">
+                    <td class="px-4 py-3" data-label="Status">
                         <button wire:click="toggleActive({{ $prodi->id }})"
                             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors {{ $prodi->is_active ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200' }}">
                             <span class="w-1.5 h-1.5 rounded-full {{ $prodi->is_active ? 'bg-green-500' : 'bg-slate-400' }}"></span>
                             {{ $prodi->is_active ? 'Aktif' : 'Nonaktif' }}
                         </button>
                     </td>
-                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <td class="px-4 py-3 text-right whitespace-nowrap" data-label="Aksi">
                         <button wire:click="openEdit({{ $prodi->id }})" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors" title="Edit">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                         </button>

@@ -93,7 +93,7 @@
                             <span>Terbit: {{ $k->tanggal_terbit?->format('d M Y') }}</span>
                             <span>Berlaku: {{ $k->tanggal_berlaku?->format('d M Y') }}</span>
                             @if($k->document)
-                            <a href="{{ route('dokumen.download', $k->document) }}" class="inline-flex items-center gap-1 hover:underline" style="color:#2451a8">
+                            <a href="{{ route('dokumen-mutu.dokumen.download', $k->document) }}" class="inline-flex items-center gap-1 hover:underline" style="color:#2451a8">
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                 SK PDF
                             </a>
@@ -107,6 +107,13 @@
                             Detail
                         </a>
                         @if(auth()->user()->canManageDokumenUnit($k->unit_kerja_id))
+                        <button wire:click="togglePublik({{ $k->id }})"
+                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold"
+                            style="{{ $k->is_publik ? 'background:#dcfce7;color:#166534;border:1px solid #bbf7d0' : 'background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0' }}"
+                            title="{{ $k->is_publik ? 'Tampil di halaman publik — klik untuk menyembunyikan' : 'Belum publik — klik untuk menampilkan di halaman publik' }}">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z M3.6 9h16.8 M3.6 15h16.8 M12 3a15 15 0 010 18 M12 3a15 15 0 000 18"/></svg>
+                            {{ $k->is_publik ? 'Publik' : 'Privat' }}
+                        </button>
                         <button wire:click="confirmDelete({{ $k->id }})"
                             class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50" title="Hapus">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -181,6 +188,13 @@
                             class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none @error('newTanggalBerlaku') border-red-400 @enderror">
                         @error('newTanggalBerlaku') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                     </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Dokumen SK <span class="text-slate-400 font-normal">(opsional, PDF/Word)</span></label>
+                    <input wire:model="newSkFile" type="file" accept=".pdf,.doc,.docx"
+                        class="w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
+                    <div wire:loading wire:target="newSkFile" class="mt-1 text-xs text-blue-600">Mengunggah…</div>
+                    @error('newSkFile') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                 </div>
                 <p class="text-xs text-slate-400 bg-slate-50 p-3 rounded-lg">Isi lengkap (rujukan hukum, glossary, dan konten kebijakan) akan diisi di halaman detail setelah dokumen dibuat.</p>
                 <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">

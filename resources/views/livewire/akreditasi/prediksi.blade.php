@@ -176,6 +176,18 @@
             str_contains($rank, 'Terakreditasi')=> 'background-color:#f1f5f9;color:#475569;',
             default                             => 'background-color:#fee2e2;color:#dc2626;',
         };
+        $isBiner = $instrument && $instrument->isLamBiner();
+        // Tally syarat perlu (dari detail kriteria) utk instrumen LAM. "Ok" = tier tertinggi butir
+        // (dinamis pakai $d['maks']: LAMEMBA skor_maks=1, LAMSPAK skor_maks=2/Pelampauan SN-Dikti).
+        $spTotal = 0; $spOk = 0;
+        if ($isBiner) {
+            foreach ($kriteriaDetail as $rows) {
+                foreach ($rows as $d) {
+                    if (! empty($d['syarat_perlu'])) { $spTotal++; if (($d['skor'] ?? 0) >= ($d['maks'] ?? 1)) $spOk++; }
+                }
+            }
+        }
+        $spLengkap = $spTotal > 0 && $spOk === $spTotal;
     @endphp
 
     {{-- Hero result card --}}
@@ -183,9 +195,9 @@
          style="background: linear-gradient(135deg, #2451a8 0%, #1a3a7c 100%);">
         <div class="flex flex-col sm:flex-row items-center gap-6">
             <div class="text-center sm:text-left">
-                <div class="text-xs font-medium mb-1 opacity-70">Total Skor</div>
-                <div class="text-5xl font-bold tracking-tight">{{ number_format((float)$result->total_skor, 2) }}</div>
-                <div class="text-sm opacity-70 mt-1">dari {{ number_format((float)$result->skor_maks, 0) }} maksimal</div>
+                <div class="text-xs font-medium mb-1 opacity-70">{{ $isBiner ? 'Poin Melampaui SN-Dikti' : 'Total Skor' }}</div>
+                <div class="text-5xl font-bold tracking-tight">{{ $isBiner ? (int)$result->total_skor : number_format((float)$result->total_skor, 2) }}</div>
+                <div class="text-sm opacity-70 mt-1">dari {{ number_format((float)$result->skor_maks, 0) }} {{ $isBiner ? 'poin' : 'maksimal' }}</div>
             </div>
             <div class="flex-1 text-center">
                 <div class="text-xs font-medium mb-2 opacity-70">Prediksi Peringkat</div>
@@ -193,9 +205,22 @@
                       style="{{ $rankStyle }}">
                     {{ $rank }}
                 </span>
+                @if($isBiner)
+                <div class="mt-3 flex items-center justify-center">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold"
+                          style="{{ $spLengkap ? 'background-color:#dcfce7;color:#15803d;' : 'background-color:#fee2e2;color:#dc2626;' }}">
+                        @if($spLengkap)
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        @else
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                        @endif
+                        Syarat Perlu: {{ $spOk }}/{{ $spTotal }} {{ $spLengkap ? 'terpenuhi' : 'belum lengkap' }}
+                    </span>
+                </div>
+                @endif
             </div>
             <div class="text-center">
-                <div class="text-xs font-medium mb-1 opacity-70">Persentase Capaian</div>
+                <div class="text-xs font-medium mb-1 opacity-70">Persentase {{ $isBiner ? 'Melampaui' : 'Capaian' }}</div>
                 <div class="text-4xl font-bold">{{ number_format((float)$result->persentase, 1) }}%</div>
             </div>
         </div>
@@ -213,8 +238,8 @@
                     <tr>
                         <th>Kode</th>
                         <th>Nama Kriteria</th>
-                        <th class="text-center" style="width:80px;">Skor</th>
-                        <th class="text-center" style="width:80px;">Maks</th>
+                        <th class="text-center" style="width:80px;">{{ $isBiner ? 'Lampaui' : 'Skor' }}</th>
+                        <th class="text-center" style="width:80px;">{{ $isBiner ? 'Total' : 'Maks' }}</th>
                         <th class="text-center" style="width:100px;">Pencapaian (%)</th>
                         <th style="width:160px;">Progress</th>
                     </tr>
@@ -258,27 +283,53 @@
                                             <th class="text-left font-semibold pb-2" style="width:90px;">Indikator</th>
                                             <th class="text-left font-semibold pb-2">Nama</th>
                                             <th class="text-left font-semibold pb-2" style="width:160px;">Metode / Sumber</th>
-                                            <th class="text-center font-semibold pb-2" style="width:90px;">Skor</th>
+                                            <th class="text-center font-semibold pb-2" style="width:{{ $isBiner ? '110' : '90' }}px;">{{ $isBiner ? 'Penilaian' : 'Skor' }}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
+                                        @php $curDimP = null; @endphp
                                         @foreach($detail as $d)
+                                        @if($isBiner && !empty($d['dimensi']) && $d['dimensi'] !== $curDimP)
+                                            @php $curDimP = $d['dimensi']; @endphp
+                                            <tr><td colspan="4" class="pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wide" style="color:#4338ca;">{{ $curDimP }}</td></tr>
+                                        @endif
                                         <tr style="border-top:1px solid #EEECE4;">
-                                            <td class="py-2"><span class="font-mono" style="color:#1d4ed8;">{{ $d['kode'] }}</span></td>
+                                            <td class="py-2 align-top"><span class="font-mono" style="color:#1d4ed8;">{{ $d['kode'] }}</span></td>
                                             <td class="py-2 pr-3" style="color:#0E1F33;">{{ $d['nama'] }}
-                                                <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-semibold" style="background:#EAF0F7;color:#1A4F8A;">{{ $d['rentang'] === 1 ? 'TS' : $d['rentang'].' thn' }}</span>
+                                                @if($isBiner)
+                                                    @if(!empty($d['syarat_perlu']))<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold align-middle" style="background:#fee2e2;color:#b91c1c;" title="Syarat perlu — wajib untuk Unggul">★ SP</span>@endif
+                                                @else
+                                                    <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-semibold" style="background:#EAF0F7;color:#1A4F8A;">{{ $d['rentang'] === 1 ? 'TS' : $d['rentang'].' thn' }}</span>
+                                                @endif
                                             </td>
-                                            <td class="py-2">
+                                            <td class="py-2 align-top">
                                                 @if($d['is_auto'])
                                                     <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold" style="background:#ecfdf5;color:#047857;">{{ $d['metode'] }}</span>
+                                                @elseif($isBiner)
+                                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold" style="background:#eef2ff;color:#4338ca;">Biner SN-Dikti</span>
                                                 @else
                                                     <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold" style="background:#fef3c7;color:#b45309;">Rubrik</span>
                                                 @endif
                                                 @if($d['sumber'])<div class="text-[10px] mt-0.5" style="color:#8594A6;">{{ $d['sumber'] }}</div>@endif
                                             </td>
+                                            @if($isBiner)
+                                            <td class="py-2 text-center align-top">
+                                                @if($d['skor'] === null)
+                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background:#f1f5f9;color:#94a3b8;">— belum dinilai</span>
+                                                @elseif((float)$d['skor'] >= (float)($d['maks'] ?? 1))
+                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#dcfce7;color:#15803d;">Melampaui</span>
+                                                @elseif((float)$d['skor'] >= 1)
+                                                    {{-- Tier tengah hanya muncul pd instrumen ternary (skor_maks=2, mis. LAMSPAK: 1=Memenuhi). --}}
+                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#eff6ff;color:#1d4ed8;">Memenuhi</span>
+                                                @else
+                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#fef2f2;color:#b91c1c;">{{ ($d['maks'] ?? 1) >= 2 ? 'Tidak Memenuhi' : 'Belum' }}</span>
+                                                @endif
+                                            </td>
+                                            @else
                                             <td class="py-2 text-center font-mono font-semibold" style="color:{{ $d['skor'] !== null ? '#0E1F33' : '#cbd5e1' }};">
                                                 {{ $d['skor'] !== null ? number_format((float)$d['skor'], 2) : '—' }}<span style="color:#cbd5e1;font-weight:400;"> / {{ (int)$d['maks'] }}</span>
                                             </td>
+                                            @endif
                                         </tr>
                                         @endforeach
                                     </tbody>
@@ -297,7 +348,29 @@
     {{-- Gap analysis --}}
     @if($result->gap_analysis && count($result->gap_analysis) > 0)
     <div class="rounded-xl border p-4 mb-5" style="background-color:#eff6ff;border-color:#bfdbfe;">
-        <h3 class="font-semibold text-sm mb-3" style="color:#1d4ed8;">Analisis Gap — Kebutuhan Poin Tambahan</h3>
+        <h3 class="font-semibold text-sm mb-3" style="color:#1d4ed8;">{{ $isBiner ? 'Analisis Gap Menuju Unggul' : 'Analisis Gap — Kebutuhan Poin Tambahan' }}</h3>
+        @if($isBiner)
+        {{-- Biner: nilai gap sudah berupa kalimat lengkap; sajikan sebagai daftar. --}}
+        <div class="flex flex-col gap-2">
+            @foreach($result->gap_analysis as $label => $gap)
+            @php
+                $isCatatan = $label === 'Catatan';
+                $isSyarat  = $label === 'Syarat Perlu';
+                $style = $isCatatan ? 'background-color:#fffbeb;color:#92400e;border-color:#fde68a;'
+                       : ($isSyarat ? 'background-color:#fef2f2;color:#b91c1c;border-color:#fecaca;'
+                       : 'background-color:#dbeafe;color:#1d4ed8;border-color:#bfdbfe;');
+            @endphp
+            <div class="flex items-start gap-2 px-3 py-2 rounded-lg border text-xs" style="{{ $style }}">
+                <svg class="w-3.5 h-3.5 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    @if($isCatatan)<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    @elseif($isSyarat)<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    @else<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>@endif
+                </svg>
+                <span><span class="font-bold">{{ $label }}:</span> {{ $gap }}</span>
+            </div>
+            @endforeach
+        </div>
+        @else
         <div class="flex flex-wrap gap-2">
             @foreach($result->gap_analysis as $label => $gap)
             <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium"
@@ -308,6 +381,7 @@
             </div>
             @endforeach
         </div>
+        @endif
     </div>
     @endif
 

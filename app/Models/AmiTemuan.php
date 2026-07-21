@@ -105,6 +105,12 @@ class AmiTemuan extends Model
         return $this->belongsTo(User::class, 'temukan_oleh');
     }
 
+    /** Penanggung Jawab PTK = jabatan pimpinan unit auditi (mis. "Koordinator Program Studi Ekonomi Syariah"). */
+    public function penanggungJawab(): string
+    {
+        return $this->jadwal?->auditiUnit?->jabatanPimpinan() ?? '-';
+    }
+
     public function carRtls()
     {
         return $this->hasMany(AmiCarRtl::class, 'ami_temuan_id');

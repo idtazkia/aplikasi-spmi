@@ -33,7 +33,7 @@
             </h1>
             <p class="text-sm mt-1" style="color:#5B6B7E;">Kelola seluruh dokumen mutu, kebijakan, dan bukti pendukung</p>
         </div>
-        @can('dokumen.manage')
+        {{-- Unggah terbuka untuk semua role terautentikasi --}}
         <button wire:click="openUpload"
             class="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium whitespace-nowrap"
             style="background-color:#f07820"
@@ -42,192 +42,198 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
             Unggah Dokumen
         </button>
-        @endcan
     </div>
 
-    {{-- Stats cards (selaras gaya kartu dashboard utama) --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-6">
+    <style>
+        @media (max-width:640px){
+            .dok-row{flex-wrap:wrap}
+            .dok-actions{width:100%;justify-content:flex-start;padding-top:8px;border-top:1px solid #F3F5F9;margin-top:2px}
+        }
+    </style>
+
+    {{-- Stat cards = filter status (klik untuk menyaring) --}}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px" class="mb-4">
         @foreach([
-            ['label' => 'Total Dokumen',   'val' => $stats['total'],    'c' => '#1A4F8A'],
-            ['label' => 'Disetujui',       'val' => $stats['approved'], 'c' => '#2B8759'],
-            ['label' => 'Sedang Direview', 'val' => $stats['review'],   'c' => '#F47920'],
-            ['label' => 'Draft',           'val' => $stats['draft'],    'c' => '#94a3b8'],
-        ] as $st)
-        <div class="bg-white rounded-xl p-4 relative overflow-hidden" style="border:1px solid #E4E2DB;">
-            <span class="absolute top-0 left-0 h-0.5 w-8" style="background:{{ $st['c'] }};"></span>
-            <span class="text-[10px] font-bold uppercase tracking-wider" style="color:#5B6B7E;">{{ $st['label'] }}</span>
-            <div class="text-[26px] font-semibold leading-none mt-1.5 font-mono" style="color:#0E1F33;letter-spacing:-.02em;">{{ $st['val'] }}</div>
-        </div>
+            ['Total Dokumen', $stats['total'], '#1D4ED8', ''],
+            ['Disetujui', $stats['approved'], '#18A24D', 'approved'],
+            ['Sedang Direview', $stats['review'], '#F5821F', 'review'],
+            ['Draft', $stats['draft'], '#94A3B8', 'draft'],
+        ] as $sc)
+        @php $active = $filterStatus === $sc[3]; $isFilter = $sc[3] !== ''; @endphp
+        <button wire:click="{{ $isFilter ? "toggleStatus('".$sc[3]."')" : "\$set('filterStatus','')" }}"
+            style="background:{{ $active && $isFilter ? '#F4F8FF' : '#fff' }};border:1.5px solid {{ $active && $isFilter ? '#A7C0F2' : '#E3E7F0' }};border-radius:13px;padding:13px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;text-align:left;width:100%"
+            onmouseover="this.style.borderColor='#A7C0F2'" onmouseout="this.style.borderColor='{{ $active && $isFilter ? '#A7C0F2' : '#E3E7F0' }}'">
+            <span style="width:8px;height:34px;border-radius:999px;background:{{ $sc[2] }};flex:none"></span>
+            <div style="display:flex;flex-direction:column;gap:1px;flex:1;min-width:0">
+                <span style="font-size:10.5px;font-weight:800;letter-spacing:0.07em;color:#8592A8">{{ strtoupper($sc[0]) }}</span>
+                <span style="font-size:24px;font-weight:800;line-height:1.1;color:#0E1F33">{{ $sc[1] }}</span>
+            </div>
+            @if($active && $isFilter)<span style="font-size:11px;font-weight:800;color:#1D4ED8;flex:none">✕</span>@endif
+        </button>
         @endforeach
     </div>
 
-    {{-- Filters --}}
-    <div class="bg-white rounded-xl p-3 mb-4" style="border:1px solid #E4E2DB">
-        <div class="flex flex-wrap gap-2">
-            <div class="relative flex-1 min-w-52">
-                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                <input wire:model.live.debounce.300ms="search" type="text" placeholder="Cari nama atau nomor dokumen..."
-                    class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none"
-                    onfocus="this.style.borderColor='#2451a8'; this.style.boxShadow='0 0 0 3px rgba(36,81,168,0.15)'"
-                    onblur="this.style.borderColor=''; this.style.boxShadow=''">
+    {{-- Toolbar: cari + unit + urutan + chip tipe --}}
+    <div style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;padding:12px 14px;display:flex;flex-direction:column;gap:10px" class="mb-4">
+        <div class="flex flex-col sm:flex-row" style="gap:10px">
+            <div style="position:relative;flex:1;min-width:0">
+                <svg class="w-4 h-4" style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:#8592A8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <input wire:model.live.debounce.300ms="search" type="text" placeholder="Cari judul, nama file, atau unit kerja…"
+                    style="width:100%;border:1px solid #D8DDE8;border-radius:10px;padding:9px 12px 9px 34px;font-size:13px;background:#FAFBFD;color:#1F2C44"
+                    onfocus="this.style.borderColor='#2451a8';this.style.background='#fff'" onblur="this.style.borderColor='#D8DDE8';this.style.background='#FAFBFD'">
             </div>
-            <select wire:model.live="filterTipe" class="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none text-slate-600">
-                <option value="">Semua Tipe</option>
-                @foreach($tipeOptions as $key => $label)
-                <option value="{{ $key }}">{{ $label }}</option>
-                @endforeach
-            </select>
-            <select wire:model.live="filterUnit" class="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none text-slate-600">
+            <select wire:model.live="filterUnit" class="w-full sm:w-auto" style="border:1px solid #D8DDE8;border-radius:10px;padding:9px 12px;font-size:12.5px;font-weight:700;color:#2A4064;background:#fff;max-width:100%">
                 <option value="">Semua Unit Kerja</option>
-                @foreach($unitKerjas as $uk)
-                <option value="{{ $uk->id }}">{{ $uk->nama_unit }}</option>
-                @endforeach
+                @foreach($unitKerjas as $uk)<option value="{{ $uk->id }}">{{ $uk->nama_unit }}</option>@endforeach
             </select>
-            <select wire:model.live="filterStatus" class="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none text-slate-600">
-                <option value="">Semua Status</option>
-                <option value="draft">Draft</option>
-                <option value="review">Review</option>
-                <option value="approved">Disetujui</option>
-                <option value="expired">Kadaluarsa</option>
-                <option value="archived">Diarsipkan</option>
+            <select wire:model.live="sort" class="w-full sm:w-auto" style="border:1px solid #D8DDE8;border-radius:10px;padding:9px 12px;font-size:12.5px;font-weight:700;color:#2A4064;background:#fff">
+                <option value="baru">Terbaru dulu</option>
+                <option value="nama">Judul A–Z</option>
+                <option value="besar">Ukuran terbesar</option>
             </select>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <span style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:#8592A8">TIPE:</span>
+            @foreach($tipeOptions as $key => $label)
+            @php $cnt = $tipeCounts[$key] ?? 0; @endphp
+            @if($cnt > 0)
+            @php $ta = $filterTipe === $key; @endphp
+            <button wire:click="toggleTipe('{{ $key }}')" style="border:1px solid {{ $ta ? '#1D4ED8' : '#E3E7F0' }};background:{{ $ta ? '#1D4ED8' : '#fff' }};color:{{ $ta ? '#fff' : '#44536E' }};font-size:12px;font-weight:700;padding:6px 13px;border-radius:999px;cursor:pointer">{{ $label }} · {{ $cnt }}</button>
+            @endif
+            @endforeach
+            <div style="flex:1"></div>
+            @if($search || $filterTipe || $filterUnit || $filterStatus)
+            <button wire:click="resetFilters" style="font-size:12px;font-weight:800;color:#1D4ED8;background:none;border:none;cursor:pointer">Reset filter ✕</button>
+            @endif
         </div>
     </div>
 
-    {{-- Documents list --}}
-    <div class="space-y-3">
-        @forelse($documents as $doc)
+    {{-- Result meta --}}
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap" class="mb-3">
+        <span style="font-size:12.5px;color:#5B6B84">Menampilkan <b style="color:#0E1F33">{{ $documents->firstItem() ?? 0 }}–{{ $documents->lastItem() ?? 0 }}</b> dari <b style="color:#0E1F33">{{ $documents->total() }}</b> dokumen</span>
+        <div style="flex:1"></div>
+        <span style="font-size:11.5px;color:#8592A8">Dikelompokkan per unit kerja</span>
+    </div>
+
+    {{-- Documents (grouped by unit) --}}
+    @php $groups = $documents->getCollection()->groupBy(fn($d) => $d->unitKerja?->nama_unit ?? 'Tanpa Unit Kerja'); @endphp
+    <div style="display:flex;flex-direction:column;gap:14px">
         @php
             $statusMap = [
-                'draft'     => ['border' => '#94a3b8', 'bg' => '#f1f5f9', 'color' => '#64748b', 'label' => 'Draft'],
-                'review'    => ['border' => '#f07820', 'bg' => '#fff4ec', 'color' => '#c2410c', 'label' => 'Review'],
-                'approved'  => ['border' => '#16a34a', 'bg' => '#dcfce7', 'color' => '#15803d', 'label' => 'Disetujui'],
-                'expired'   => ['border' => '#dc2626', 'bg' => '#fee2e2', 'color' => '#dc2626', 'label' => 'Kadaluarsa'],
-                'archived'  => ['border' => '#475569', 'bg' => '#e2e8f0', 'color' => '#475569', 'label' => 'Diarsipkan'],
+                'draft'    => ['#f1f5f9', '#64748b', 'Draft'],
+                'review'   => ['#fff4ec', '#c2410c', 'Review'],
+                'approved' => ['#dcfce7', '#15803d', 'Disetujui'],
+                'expired'  => ['#fee2e2', '#dc2626', 'Kadaluarsa'],
+                'archived' => ['#e2e8f0', '#475569', 'Diarsipkan'],
             ];
-            $s = $statusMap[$doc->status] ?? $statusMap['draft'];
-            $ext = strtolower($doc->fileExtension());
-            $iconColor = match(true) {
-                in_array($ext, ['pdf']) => '#dc2626',
-                in_array($ext, ['doc', 'docx']) => '#2451a8',
-                in_array($ext, ['xls', 'xlsx']) => '#16a34a',
-                in_array($ext, ['ppt', 'pptx']) => '#f07820',
-                in_array($ext, ['png', 'jpg', 'jpeg']) => '#8b5cf6',
-                default => '#64748b',
-            };
+            $btn = 'width:32px;height:32px;border:1px solid #E3E7F0;background:#fff;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none';
         @endphp
-        <div class="group bg-white rounded-xl overflow-hidden transition-all hover:shadow-md flex items-stretch" style="border:1px solid #E4E2DB">
-            {{-- File type icon (lebar dikunci agar seragam) --}}
-            <div class="flex items-center justify-center" style="flex:0 0 64px;background:#FBFAF7;border-right:1px solid #EEECE4">
-                <div class="flex items-center justify-center rounded-lg text-white font-bold uppercase shadow-sm"
-                     style="width:42px;height:50px;font-size:11px;background:{{ $iconColor }}">
-                    {{ strtoupper($ext) ?: 'DOC' }}
-                </div>
+        @forelse($groups as $unitName => $docs)
+        <div style="display:flex;flex-direction:column;gap:8px">
+            {{-- Group header --}}
+            <div style="display:flex;align-items:center;gap:9px;padding:0 2px">
+                <span style="width:26px;height:26px;border-radius:8px;background:#EEF3FE;color:#1D4ED8;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex:none">{{ strtoupper(mb_substr($unitName, 0, 2)) }}</span>
+                <span style="font-size:13.5px;font-weight:800;flex:1;min-width:0;color:#0E1F33;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ $unitName }}</span>
+                <span style="font-size:11.5px;font-weight:800;color:#5B6B84;background:#ECEFF4;padding:3px 10px;border-radius:999px;flex:none">{{ $docs->count() }} dokumen</span>
             </div>
-
-            {{-- Content --}}
-            <div class="flex-1 min-w-0 px-4 sm:px-5 py-3.5">
-                <div class="flex items-start justify-between gap-3">
-                    <div class="flex-1 min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <p class="font-semibold leading-tight truncate" style="font-size:15px;color:#0E1F33">{{ $doc->nama }}</p>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold flex-shrink-0" style="font-size:11px;background:{{ $s['bg'] }};color:{{ $s['color'] }}">
-                                {{ $s['label'] }}
-                            </span>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-md font-medium capitalize flex-shrink-0" style="font-size:11px;background:#F1EFE9;color:#5B6B7E">
-                                {{ $tipeOptions[$doc->tipe] ?? $doc->tipe }}
-                            </span>
-                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-md font-mono font-semibold flex-shrink-0" style="font-size:11px;background:#edf2fb;color:#2451a8">
-                                v{{ $doc->versi }}
-                            </span>
+            {{-- Rows --}}
+            <div style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;overflow:hidden">
+                @foreach($docs as $doc)
+                @php
+                    $s = $statusMap[$doc->status] ?? $statusMap['draft'];
+                    $isLink = $doc->isLink();
+                    $ext = strtolower($doc->fileExtension());
+                    $iconColor = match(true) {
+                        $isLink => '#0ea5e9',
+                        in_array($ext, ['pdf']) => '#dc2626',
+                        in_array($ext, ['doc', 'docx']) => '#2451a8',
+                        in_array($ext, ['xls', 'xlsx']) => '#16a34a',
+                        in_array($ext, ['ppt', 'pptx']) => '#f07820',
+                        in_array($ext, ['png', 'jpg', 'jpeg']) => '#8b5cf6',
+                        default => '#64748b',
+                    };
+                    $bisaKelola = auth()->user()->canManageDokumenUnit($doc->unit_kerja_id) || (int) $doc->created_by === (int) auth()->id();
+                @endphp
+                <div class="dok-row" style="display:flex;gap:12px;align-items:center;padding:11px 16px;border-bottom:1px solid #F3F5F9"
+                     onmouseover="this.style.background='#F8FAFD'" onmouseout="this.style.background='#fff'">
+                    <span style="width:42px;height:42px;border-radius:10px;background:{{ $iconColor }};color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex:none">{{ $isLink ? 'URL' : (strtoupper($ext) ?: 'DOC') }}</span>
+                    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                            <span style="font-size:13.5px;font-weight:800;line-height:1.35;color:#0E1F33">{{ $doc->nama }}</span>
+                            <span style="font-size:10px;font-weight:800;color:{{ $s[1] }};background:{{ $s[0] }};padding:2px 8px;border-radius:999px;flex:none">{{ $s[2] }}</span>
+                            <span style="font-size:10px;font-weight:800;color:#5B6B84;background:#ECEFF4;padding:2px 8px;border-radius:999px;flex:none">{{ $tipeOptions[$doc->tipe] ?? $doc->tipe }}</span>
+                            <span style="font-size:10px;font-weight:800;font-family:ui-monospace,Menlo,monospace;color:#2451a8;background:#edf2fb;padding:2px 8px;border-radius:999px;flex:none">v{{ $doc->versi }}</span>
                         </div>
-                        <div class="flex items-center gap-1 mt-0.5 min-w-0" style="font-size:11.5px;color:#2451a8" title="{{ $doc->namaFileTampil() }}">
-                            <svg class="w-3 h-3 flex-shrink-0 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                            <a href="{{ asset('storage/'.$doc->file_path) }}" target="_blank" rel="noopener" class="truncate hover:underline">{{ $doc->namaFileTampil() }}</a>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5" style="font-size:11.5px;color:#8594A6">
-                            @if($doc->no_dokumen)
-                            <span class="font-mono" style="color:#5B6B7E">{{ $doc->no_dokumen }}</span>
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11.5px;color:#8592A8">
+                            @if($isLink)
+                            <a href="{{ $doc->url }}" target="_blank" rel="noopener" style="color:#0369a1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:340px" title="{{ $doc->url }}">🔗 {{ $doc->url }}</a>
+                            @else
+                            <a href="{{ asset('storage/'.$doc->file_path) }}" target="_blank" rel="noopener" style="color:#2451a8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:300px" title="{{ $doc->namaFileTampil() }}">📎 {{ $doc->namaFileTampil() }}</a>
+                            <span style="flex:none">{{ $doc->fileSizeFormatted() }}</span>
                             @endif
-                            @if($doc->unitKerja)
-                            <span class="inline-flex items-center gap-1">
-                                <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
-                                {{ $doc->unitKerja->nama_unit }}
-                            </span>
-                            @endif
-                            <span class="inline-flex items-center gap-1">
-                                <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                {{ $doc->fileSizeFormatted() }}
-                            </span>
-                            @if($doc->versions_count > 0)
-                            <button wire:click="openHistory({{ $doc->id }})" class="inline-flex items-center gap-1 font-semibold hover:underline" style="color:#2451a8">
-                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                {{ $doc->versions_count }} versi lama
-                            </button>
-                            @endif
+                            @if($doc->no_dokumen)<span style="flex:none;font-family:ui-monospace,Menlo,monospace">{{ $doc->no_dokumen }}</span>@endif
+                            <span style="flex:none">{{ $doc->created_at?->translatedFormat('d M Y') }}</span>
+                            @if($doc->versions_count > 0)<button wire:click="openHistory({{ $doc->id }})" style="flex:none;font-weight:700;color:#2451a8;background:none;border:none;cursor:pointer">{{ $doc->versions_count }} versi lama</button>@endif
                             @if($doc->tanggal_kadaluarsa)
                             @php $daysLeft = now()->diffInDays($doc->tanggal_kadaluarsa, false); @endphp
-                            <span class="inline-flex items-center gap-1 font-medium" style="color:{{ $daysLeft < 0 ? '#dc2626' : ($daysLeft <= 30 ? '#c2410c' : '#8594A6') }}">
-                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                                s/d {{ $doc->tanggal_kadaluarsa->format('d M Y') }}@if($daysLeft < 0) · kadaluarsa @elseif($daysLeft <= 30) · {{ $daysLeft }} hari lagi @endif
-                            </span>
+                            <span style="flex:none;font-weight:700;color:{{ $daysLeft < 0 ? '#dc2626' : ($daysLeft <= 30 ? '#c2410c' : '#8592A8') }}">s/d {{ $doc->tanggal_kadaluarsa->format('d M Y') }}@if($daysLeft < 0) · kadaluarsa @elseif($daysLeft <= 30) · {{ $daysLeft }} hari @endif</span>
                             @endif
                         </div>
                     </div>
-
-                    {{-- Action buttons --}}
-                    <div class="flex items-center gap-0.5 flex-shrink-0">
-                        <a href="{{ route('dokumen.preview', $doc) }}" target="_blank"
-                           class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors" title="Preview">
+                    <div class="dok-actions" style="display:flex;gap:4px;flex:none;flex-wrap:wrap">
+                        @if($isLink)
+                        <a href="{{ route('dokumen.download', $doc) }}" target="_blank" rel="noopener" title="Buka Link" style="{{ $btn }};color:#0369a1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                        </a>
+                        @else
+                        <a href="{{ route('dokumen.preview', $doc) }}" target="_blank" title="Pratinjau" style="{{ $btn }};color:#44536E">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                         </a>
-                        <a href="{{ route('dokumen.download', $doc) }}"
-                           class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors" title="Download">
+                        <a href="{{ route('dokumen.download', $doc) }}" title="Unduh" style="{{ $btn }};color:#44536E">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                         </a>
-                        @php $bisaKelola = auth()->user()->canManageDokumenUnit($doc->unit_kerja_id); @endphp                        @if($bisaKelola)
-                        <button wire:click="openVersion({{ $doc->id }})"
-                            class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors" title="Upload Versi Baru">
+                        @endif
+                        @if($bisaKelola && !$isLink)
+                        <button wire:click="openVersion({{ $doc->id }})" title="Versi Baru" style="{{ $btn }};color:#44536E">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                         </button>
+                        @endif
+                        @if($bisaKelola)
                         @if($doc->status === 'draft')
-                        <button wire:click="submitForReview({{ $doc->id }})"
-                            class="p-1.5 rounded-lg text-slate-500 hover:text-orange-600 hover:bg-orange-50 transition-colors" title="Ajukan Review">
+                        <button wire:click="submitForReview({{ $doc->id }})" title="Ajukan Review" style="{{ $btn }};color:#C65A0C">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
                         </button>
                         @endif
                         @endif
                         @if($doc->status === 'review' && auth()->user()->canApproveDokumen())
-                        <button wire:click="approve({{ $doc->id }})"
-                            class="p-1.5 rounded-lg text-slate-500 hover:text-green-600 hover:bg-green-50 transition-colors" title="Setujui">
+                        <button wire:click="approve({{ $doc->id }})" title="Setujui" style="{{ $btn }};color:#137A3A">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         </button>
                         @endif
                         @if($bisaKelola)
-                        <button wire:click="openEdit({{ $doc->id }})"
-                            class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors" title="Edit Metadata">
+                        <button wire:click="openEdit({{ $doc->id }})" title="Edit" style="{{ $btn }};color:#44536E">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                         </button>
-                        <button wire:click="confirmDelete({{ $doc->id }})"
-                            class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors" title="Hapus">
+                        <button wire:click="confirmDelete({{ $doc->id }})" title="Hapus" style="{{ $btn }};color:#B3261E">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                         </button>
                         @endif
                     </div>
                 </div>
+                @endforeach
             </div>
         </div>
         @empty
-        <div class="flex flex-col items-center justify-center py-14 rounded-xl border border-dashed border-slate-300 bg-white">
-            <svg class="mx-auto mb-3 opacity-25 w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <p class="text-sm font-medium text-slate-500 mb-1">Belum ada dokumen</p>
-            <p class="text-xs text-slate-400 mb-4">Mulai dengan mengunggah dokumen pertama Anda</p>
-            @can('dokumen.manage')
+        <div style="border:1.5px dashed #C4CBDA;border-radius:13px;padding:36px;text-align:center;color:#5B6B84;font-size:13.5px">
+            @if($search || $filterTipe || $filterUnit || $filterStatus)
+            Tidak ada dokumen yang cocok dengan filter. <button wire:click="resetFilters" style="font-weight:700;color:#1D4ED8;background:none;border:none;cursor:pointer">Tampilkan semua</button>
+            @else
+            <p style="margin-bottom:12px">Belum ada dokumen. Mulai dengan mengunggah dokumen pertama Anda.</p>
             <button wire:click="openUpload" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium" style="background-color:#2451a8">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 Unggah Dokumen
             </button>
-            @endcan
+            @endif
         </div>
         @endforelse
     </div>
@@ -278,6 +284,35 @@
                     <p class="mt-1 text-xs text-slate-400">Dokumen otomatis atas nama unit kerja Anda.</p>
                     @endunless
                 </div>
+
+                {{-- Berbagi ke unit lain --}}
+                <div class="rounded-lg border border-slate-200 p-3 bg-slate-50/60">
+                    <label class="block text-sm font-medium text-slate-700 mb-2">Bagikan Dokumen Ke</label>
+                    <label class="flex items-center gap-2 text-sm text-slate-700 mb-2 cursor-pointer">
+                        <input type="checkbox" wire:model.live="share_all" class="rounded border-slate-300 text-blue-600">
+                        <span>Semua unit kerja</span>
+                    </label>
+                    @unless($share_all)
+                    <p class="text-xs text-slate-400 mb-1.5">Pilih unit yang boleh mengakses dokumen ini (selain unit pemiliknya).</p>
+                    <div class="max-h-40 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-50">
+                        @foreach($unitKerjas as $uk)
+                        @if($uk->id !== (int) $unit_kerja_id)
+                        <label class="flex items-center gap-2 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 cursor-pointer" wire:key="share-{{ $uk->id }}">
+                            <input type="checkbox" value="{{ $uk->id }}" wire:model.live="share_unit_ids" class="rounded border-slate-300 text-blue-600">
+                            <span>{{ $uk->nama_unit }}</span>
+                        </label>
+                        @endif
+                        @endforeach
+                    </div>
+                    @php $selectedShareNames = $unitKerjas->whereIn('id', collect($share_unit_ids)->map(fn($i) => (int) $i)->all())->pluck('nama_unit'); @endphp
+                    @if($selectedShareNames->isNotEmpty())
+                    <p class="text-xs text-emerald-600 mt-1.5"><span class="font-medium">Dibagikan ke:</span> {{ $selectedShareNames->implode(', ') }}</p>
+                    @endif
+                    @else
+                    <p class="text-xs text-blue-600">Dokumen dapat diakses oleh seluruh unit kerja.</p>
+                    @endunless
+                </div>
+
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1.5">Deskripsi</label>
                     <textarea wire:model="deskripsi" rows="2" placeholder="Keterangan singkat tentang dokumen ini..."
@@ -301,6 +336,18 @@
                         @error('tanggal_kadaluarsa') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                     </div>
                 </div>
+                {{-- Sumber dokumen: File atau Tautan --}}
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Sumber</label>
+                    <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+                        <button type="button" wire:click="$set('sumber','file')"
+                            class="px-3 py-1.5 rounded-md text-sm font-medium {{ $sumber === 'file' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500' }}">Unggah File</button>
+                        <button type="button" wire:click="$set('sumber','link')"
+                            class="px-3 py-1.5 rounded-md text-sm font-medium {{ $sumber === 'link' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500' }}">Tautan (URL)</button>
+                    </div>
+                </div>
+
+                @if($sumber === 'file')
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1.5">
                         File Dokumen {!! $editingId ? '<span class="text-xs text-slate-400 font-normal">(opsional — upload baru akan menjadi versi baru)</span>' : '<span class="text-red-500">*</span>' !!}
@@ -314,6 +361,15 @@
                         Mengunggah file...
                     </div>
                 </div>
+                @else
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Tautan (URL) <span class="text-red-500">*</span></label>
+                    <input wire:model="url" type="url" placeholder="https://…"
+                        class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('url') border-red-400 @enderror">
+                    <p class="mt-1 text-xs text-slate-400">Tautan ke dokumen/sumber eksternal (mis. Google Drive, situs regulasi).</p>
+                    @error('url') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                </div>
+                @endif
                 <label class="flex items-center gap-2 cursor-pointer">
                     <input wire:model="is_public" type="checkbox" class="w-4 h-4" style="accent-color:#2451a8">
                     <span class="text-sm text-slate-700">Dokumen ini dapat diakses publik (tanpa login)</span>

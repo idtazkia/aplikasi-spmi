@@ -27,6 +27,23 @@
     </div>
 
     <form wire:submit="save">
+        {{-- Ringkasan error: tampilkan semua pesan (validasi & penolakan) agar tak gagal-simpan senyap --}}
+        @if ($errors->any())
+            <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-5 py-4">
+                <div class="flex items-start gap-2.5">
+                    <svg class="w-5 h-5 text-red-500 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                    <div>
+                        <p class="text-sm font-semibold text-red-700">Belum bisa disimpan</p>
+                        <ul class="mt-1 space-y-0.5 text-sm text-red-600 list-disc list-inside">
+                            @foreach ($errors->all() as $message)
+                                <li>{{ $message }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div class="lg:col-span-1 space-y-5">
                 <div class="bg-white rounded-xl border border-slate-200 overflow-hidden" style="border-left:4px solid #2451a8">
@@ -53,15 +70,6 @@
                             <input wire:model="tanggal_monev" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-slate-700 mb-1.5">Sasaran Mutu (auto-isi target)</label>
-                            <select wire:model.live="sasaran_mutu_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-                                <option value="">-- Opsional --</option>
-                                @foreach($sasaranMutus as $sm)
-                                <option value="{{ $sm->id }}">{{ Str::limit($sm->judul, 60) }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1.5">Standar Terkait</label>
                             <select wire:model.live="standar_mutu_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('standar_mutu_id') border-red-400 @enderror">
                                 <option value="">-- Opsional --</option>
@@ -82,13 +90,17 @@
                             <select wire:model.live="standar_indikator_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('standar_indikator_id') border-red-400 @enderror">
                                 <option value="">-- Pilih indikator (auto-isi target) --</option>
                                 @foreach($indikators as $ind)
-                                <option value="{{ $ind->id }}">{{ $ind->nama }} ({{ $ind->targetLabel() }})</option>
+                                @php $terisi = in_array((int) $ind->id, $indikatorTerisi ?? [], true); @endphp
+                                <option value="{{ $ind->id }}" @disabled($terisi) @if($terisi) style="color:#94a3b8;background:#f1f5f9;" @endif>
+                                    {{ $ind->nama }} ({{ $ind->targetLabel() }}){{ $terisi ? ' — sudah diisi' : '' }}
+                                </option>
                                 @endforeach
                             </select>
+                            @error('standar_indikator_id') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                             @if($indikators->isEmpty())
                             <p class="mt-1 text-[11px] text-amber-600">Standar ini belum memiliki indikator. Lengkapi indikator di menu Standar Mutu.</p>
                             @else
-                            <p class="mt-1 text-[11px] text-slate-400">Memilih indikator otomatis mengisi nama indikator, target &amp; satuan dari Penetapan.</p>
+                            <p class="mt-1 text-[11px] text-slate-400">Memilih indikator otomatis mengisi nama indikator, target &amp; satuan dari Penetapan. Indikator <span class="text-slate-400">redup/abu</span> sudah diisi capaiannya di periode ini.</p>
                             @endif
                         </div>
                         @endif

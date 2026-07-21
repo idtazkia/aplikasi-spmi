@@ -1,328 +1,323 @@
-<div class="w-full">
+<div class="w-full" style="font-feature-settings:'tnum'">
 @section('title', 'Dashboard')
-    @php
-        $statCards = [
-            ['l' => 'Unit Kerja',    'v' => $stats['unit_kerja'],   's' => 'fakultas & prodi',     'c' => '#1A4F8A'],
-            ['l' => 'Standar Mutu',  'v' => $stats['standar_mutu'], 's' => 'SN-Dikti & internal',  'c' => '#1F7A7A'],
-            ['l' => 'Sasaran Mutu',  'v' => $totalSasaranMutu,      's' => $overdueCount.' lewat target', 'c' => '#F47920'],
-            ['l' => 'IKU Renstra',   'v' => $stats['iku_total'],    's' => 'indikator kinerja',    'c' => '#2B8759'],
-            ['l' => 'Inisiatif',     'v' => $totalRoadmap,          's' => 'roadmap strategis',    'c' => '#6B4EA8'],
-        ];
-        $ppepp = [
-            ['Penetapan',    'Standar & dokumen mutu',      $stats['standar_mutu'] > 0],
-            ['Pelaksanaan',  'Sasaran mutu & IKU berjalan', $totalSasaranMutu > 0],
-            ['Evaluasi',     'Monev & AMI',                 true],
-            ['Pengendalian', 'RTM & tindak lanjut',         true],
-            ['Peningkatan',  'Continuous improvement',      true],
-        ];
-    @endphp
+@php
+    // ── KPI ──
+    $kpis = [
+        ['Unit Kerja',   $stats['unit_kerja'],   'fakultas & prodi',    '#1A4F8A', route('admin.master.index')],
+        ['Standar Mutu', $stats['standar_mutu'], 'SN-Dikti & internal', '#1F7A7A', route('mutu.standar.index')],
+        ['Sasaran Mutu', $totalSasaranMutu,      $overdueCount.' lewat target', '#F47920', route('mutu.sasaran.index')],
+        ['IKU Renstra',  $stats['iku_total'],    'indikator kinerja',   '#2B8759', route('perencanaan.renstra.index')],
+        ['Inisiatif',    $totalRoadmap,          'roadmap strategis',   '#6B4EA8', route('perencanaan.renstra.index')],
+    ];
+    // ── PPEPP (status dari data nyata via $ppeppStatus) ──
+    $ppepp = [
+        ['Penetapan',    'Standar & dokumen',      $ppeppStatus['penetapan'] ?? false],
+        ['Pelaksanaan',  'Sasaran mutu & IKU',     $ppeppStatus['pelaksanaan'] ?? false],
+        ['Evaluasi',     'Monev & AMI',            $ppeppStatus['evaluasi'] ?? false],
+        ['Pengendalian', 'RTM & tindak lanjut',    $ppeppStatus['pengendalian'] ?? false],
+        ['Peningkatan',  'Continuous improvement', $ppeppStatus['peningkatan'] ?? false],
+    ];
+    // Tahap "saat ini" = tahap TERJAUH yang masih punya aktivitas (di situlah siklus sedang berjalan).
+    // Contoh: ada Monev/AMI tapi belum ada RTM → sedang di Evaluasi (bukan sudah selesai Evaluasi).
+    $ppeppCur = -1;
+    foreach ($ppepp as $pi => $pit) { if ($pit[2]) $ppeppCur = $pi; }
+    if ($ppeppCur < 0) $ppeppCur = 0; // belum ada apa-apa → mulai dari Penetapan
+    // ── Perlu perhatian ──
+    $alerts = [];
+    if ($overdueCount > 0) $alerts[] = [$overdueCount, '#B3261E', 'sasaran lewat target', route('mutu.sasaran.index')];
+    if (($roadmapStats['belum_dimulai'] ?? 0) > 0) $alerts[] = [$roadmapStats['belum_dimulai'], '#B85607', 'inisiatif belum dimulai', route('perencanaan.renstra.index')];
+    if (($monevInstChart['belum_dinilai'] ?? 0) > 0) $alerts[] = [$monevInstChart['belum_dinilai'], '#1D4ED8', 'indikator MONEV belum dinilai', route('monev.monitoring')];
+    if (($monevInstChart['menyimpang'] ?? 0) > 0) $alerts[] = [$monevInstChart['menyimpang'], '#B3261E', 'indikator menyimpang', route('monev.pelaksanaan.index')];
+    // ── Donut Capaian MONEV (conic-gradient) ──
+    $capColors = ['memenuhi'=>'#16a34a','melampaui'=>'#0d9488','belum_memenuhi'=>'#f07820','menyimpang'=>'#dc2626','belum_dinilai'=>'#94a3b8'];
+    $capLabels = ['memenuhi'=>'Memenuhi','melampaui'=>'Melampaui','belum_memenuhi'=>'Belum Memenuhi','menyimpang'=>'Menyimpang','belum_dinilai'=>'Belum Dinilai'];
+    $capTotal = array_sum($monevInstChart);
+    $acc = 0; $segs = [];
+    foreach ($capColors as $k => $col) {
+        $val = $monevInstChart[$k] ?? 0; if ($val <= 0) continue;
+        $s = $capTotal > 0 ? round($acc / $capTotal * 360, 1) : 0; $acc += $val;
+        $e = $capTotal > 0 ? round($acc / $capTotal * 360, 1) : 0;
+        $segs[] = "$col {$s}deg {$e}deg";
+    }
+    $capGrad = $capTotal > 0 ? implode(',', $segs) : '#EDF0F5 0deg 360deg';
+    $capOkPct = $capTotal > 0 ? round((($monevInstChart['memenuhi'] ?? 0) + ($monevInstChart['melampaui'] ?? 0)) / $capTotal * 100) : 0;
+    // ── Temuan bars ──
+    $temColors = ['kts_major'=>['KTS Major','#dc2626'],'kts_minor'=>['KTS Minor','#f07820'],'observasi'=>['Observasi','#0891b2'],'aoc'=>['AoC','#7c3aed'],'ofi'=>['OfI','#16a34a']];
+    $temTotal = array_sum($temuanInstChart);
+    $temMax = max(1, ...array_values($temuanInstChart));
+    // ── Roadmap bars ──
+    $rmBars = [
+        ['Berjalan', $roadmapStats['berjalan'] ?? 0, '#F47920'],
+        ['Selesai', $roadmapStats['selesai'] ?? 0, '#2B8759'],
+        ['Belum dimulai', $roadmapStats['belum_dimulai'] ?? 0, '#8594A6'],
+        ['Ditunda/Batal', ($roadmapStats['ditunda'] ?? 0) + ($roadmapStats['dibatalkan'] ?? 0), '#B07A0C'],
+    ];
+    // ── Tren bars ──
+    $trenMax = count($trenTercapai) ? max(1, max($trenTercapai)) : 1;
+    // ── Rantai perencanaan ──
+    $chain = [
+        ['VMTS', $activePeriode?->nama, $dokumenCount.' unit terisi', '#B85607', '#FDEBDA', (bool) $activePeriode],
+        ['RIP', $ripAktif?->judul ?? $ripAktif?->nama, $faseAktif ? ('Fase aktif: '.($faseAktif->nama ?? '-')) : 'Rencana Induk Pengembangan', '#1D4ED8', '#EEF3FE', (bool) $ripAktif],
+        ['Renstra', $renstraAktif?->judul ?? $renstraAktif?->nama, $renstraAktif ? ($stats['iku_total'].' IKU · '.$totalRoadmap.' inisiatif') : 'Rencana Strategis', '#0B7C71', '#D8F2EF', (bool) $renstraAktif],
+        ['Renop', $renopAktif?->judul ?? $renopAktif?->nama, $totalSasaranMutu.' sasaran mutu', '#F47920', '#FEF1E6', (bool) $renopAktif],
+    ];
+    // ── Quick links ──
+    $quick = [
+        ['🛡️','#EEF3FE','Audit Mutu Internal','Checklist, temuan & PTK', route('ami.temuan.index')],
+        ['✅','#E1F5E8','Akreditasi & LKPS','Prediksi peringkat & data', route('akreditasi.prediksi')],
+        ['📈','#FEF1E6','Monev & Survei','Capaian indikator kinerja', route('monev.pelaksanaan.index')],
+        ['📊','#EFEAF7','Laporan SPMI','Report center & dokumen', route('reports.center')],
+    ];
+@endphp
 
-    {{-- ===== Page head ===== --}}
-    <div class="flex justify-between items-end gap-6 flex-wrap mb-6">
-        <div>
-            <div class="mb-2">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold" style="background:#EEF2F9;color:#1A4F8A;border:1px solid #D7E3FA;">
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                    {{ auth()->user()->roleLabel() }}
-                </span>
-            </div>
-            <span class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider" style="color:#DD650F;">
-                <span style="width:14px;height:1px;background:#F47920;display:inline-block;"></span>
-                Penjaminan Mutu Internal · Siklus PPEPP
+<div style="display:flex;flex-direction:column;gap:16px">
+
+    {{-- ===== Heading ===== --}}
+    <div style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap">
+        <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:280px">
+            <span style="display:inline-flex;align-items:center;gap:7px;align-self:flex-start;background:#EEF3FE;color:#1D4ED8;font-size:12px;font-weight:800;padding:5px 13px;border-radius:999px">
+                <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                {{ auth()->user()->roleLabel() }}
             </span>
-            <h1 class="mt-1.5 text-3xl font-semibold tracking-tight" style="color:#0E1F33;letter-spacing:-.02em;">
-                Dashboard <span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;color:#1A4F8A;">SPMI</span>
-            </h1>
-            <p class="text-sm mt-1" style="color:#5B6B7E;">
-                Universitas Islam Tazkia
-                @if($tahunAkademik) · Tahun Akademik {{ $tahunAkademik->nama }} @endif
-            </p>
+            <div style="font-size:12px;font-weight:800;letter-spacing:0.1em;color:#C65A0C">— PENJAMINAN MUTU INTERNAL · SIKLUS PPEPP</div>
+            <div style="font-size:26px;font-weight:800;line-height:1.2;color:#0E1F33">Dashboard <span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;color:#1E4699">SPMI</span></div>
+            <div style="font-size:13.5px;color:#5B6B84">Universitas Islam Tazkia @if($tahunAkademik) · Tahun Akademik {{ $tahunAkademik->nama }} @endif</div>
         </div>
         @if($activePeriode)
-        <div class="inline-flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white" style="border:1px solid #E4E2DB;">
-            <div class="w-8 h-8 rounded-lg grid place-items-center" style="background:#FEF1E6;color:#DD650F;">
-                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-            </div>
-            <div>
-                <div class="text-[10px] uppercase tracking-wider font-semibold" style="color:#8594A6;">Periode Aktif</div>
-                <div class="text-sm font-semibold" style="color:#0E1F33;">{{ $activePeriode->nama ?? 'Periode VMT' }}</div>
+        <div style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;padding:13px 18px;display:flex;align-items:center;gap:12px">
+            <span style="width:38px;height:38px;border-radius:10px;background:#FDEBDA;display:flex;align-items:center;justify-content:center;flex:none">
+                <svg width="17" height="17" fill="none" stroke="#DD650F" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            </span>
+            <div style="display:flex;flex-direction:column;gap:1px">
+                <span style="font-size:10.5px;font-weight:800;letter-spacing:0.08em;color:#8592A8">PERIODE AKTIF</span>
+                <span style="font-size:13.5px;font-weight:800;color:#0E1F33">{{ $activePeriode->nama ?? 'Periode VMT' }}</span>
             </div>
         </div>
         @endif
     </div>
 
-    {{-- ===== Stat cards ===== --}}
-    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 mb-6">
-        @foreach($statCards as $st)
-        <div class="bg-white rounded-xl p-4 relative overflow-hidden" style="border:1px solid #E4E2DB;">
-            <span class="absolute top-0 left-0 h-0.5 w-8" style="background:{{ $st['c'] }};"></span>
-            <div class="text-[10px] font-bold uppercase tracking-wider" style="color:#5B6B7E;">{{ $st['l'] }}</div>
-            <div class="text-[26px] font-semibold leading-none mt-1.5 font-mono" style="color:#0E1F33;letter-spacing:-.02em;">{{ $st['v'] }}</div>
-            <div class="text-[11px] mt-1.5" style="color:#8594A6;">{{ $st['s'] }}</div>
+    {{-- ===== Perlu perhatian ===== --}}
+    @if(count($alerts))
+    <div style="background:#FFF8F1;border:1px solid #F3CBA4;border-radius:13px;padding:13px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <span style="font-size:12px;font-weight:800;letter-spacing:0.06em;color:#B85607;flex:none">⚡ PERLU PERHATIAN</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;flex:1">
+            @foreach($alerts as $al)
+            <a href="{{ $al[3] }}" style="display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid #F3CBA4;border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:700;color:#7A4A12;text-decoration:none"
+               onmouseover="this.style.background='#FDEBDA'" onmouseout="this.style.background='#fff'">
+                <b style="color:{{ $al[1] }}">{{ $al[0] }}</b> {{ $al[2] }} →
+            </a>
+            @endforeach
         </div>
+    </div>
+    @endif
+
+    {{-- ===== KPI cards ===== --}}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px">
+        @foreach($kpis as $k)
+        <a href="{{ $k[4] }}" style="background:#fff;border:1px solid #E3E7F0;border-top:3px solid {{ $k[3] }};border-radius:13px;padding:15px 17px;display:flex;flex-direction:column;gap:5px;text-decoration:none;transition:box-shadow .15s"
+           onmouseover="this.style.boxShadow='0 6px 18px rgba(23,40,74,0.08)'" onmouseout="this.style.boxShadow='none'">
+            <span style="font-size:10.5px;font-weight:800;letter-spacing:0.08em;color:#8592A8">{{ strtoupper($k[0]) }}</span>
+            <span style="font-size:28px;font-weight:800;line-height:1;color:#0E1F33">{{ $k[1] }}</span>
+            <span style="font-size:12px;color:#8592A8">{{ $k[2] }}</span>
+        </a>
         @endforeach
     </div>
 
-    {{-- ===== PPEPP cycle ===== --}}
-    <div class="bg-white rounded-xl p-5 mb-6" style="border:1px solid #E4E2DB;">
-        <div class="flex justify-between items-center mb-5">
-            <span class="text-sm font-semibold" style="color:#0E1F33;">Siklus Penjaminan Mutu — PPEPP</span>
-            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full" style="color:#DD650F;background:#FEF1E6;">Permendiktisaintek 39/2025</span>
+    {{-- ===== PPEPP stepper ===== --}}
+    <style>
+        @media (max-width:600px){
+            .ppepp-steps{flex-direction:column !important;align-items:stretch !important}
+            .ppepp-step{flex:none !important;flex-direction:row !important;align-items:flex-start !important;gap:14px !important;padding-bottom:16px}
+            .ppepp-step:last-child{padding-bottom:0}
+            .ppepp-lh{display:none !important}
+            .ppepp-lv{display:block !important}
+            .ppepp-labels{align-items:flex-start !important;text-align:left !important;padding-top:4px}
+        }
+    </style>
+    <div style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;padding:18px 22px;display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span style="font-size:15px;font-weight:800;flex:1;color:#0E1F33">Siklus Penjaminan Mutu — PPEPP</span>
+            <span style="font-size:11px;font-weight:800;color:#B85607;background:#FDEBDA;padding:4px 11px;border-radius:999px">Permendiktisaintek 39/2025</span>
         </div>
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 relative">
+        <div class="ppepp-steps" style="display:flex;align-items:flex-start">
             @foreach($ppepp as $i => $p)
-            <div class="flex flex-col items-center text-center gap-2 relative">
-                @if(!$loop->last)
-                <span class="hidden md:block absolute h-0.5" style="top:19px;left:50%;width:100%;background:{{ $p[2] ? '#2B8759' : '#EEECE4' }};z-index:0;"></span>
+            @php
+                // Posisi relatif tahap saat ini: sebelum=selesai, tepat=saat ini, sesudah=menunggu.
+                $state = $i < $ppeppCur ? 'done' : ($i === $ppeppCur ? 'current' : 'wait');
+                $sty = match($state) {
+                    'done'    => ['#18A24D', '#fff', '#18A24D', '#0E1F33', 'Selesai', '#137A3A'],
+                    'current' => ['#F5821F', '#fff', 'rgba(245,130,31,0.30)', '#0E1F33', 'Saat ini', '#C65A0C'],
+                    default   => ['#fff', '#8592A8', '#E3E7F0', '#8592A8', 'Menunggu', '#94A3B8'],
+                };
+                $lineGreen = ($i <= $ppeppCur);        // garis KIRI (horizontal, desktop)
+                $lineDownGreen = ($i < $ppeppCur);     // garis BAWAH (vertikal, mobile)
+                $isLast = $i === count($ppepp) - 1;
+            @endphp
+            <div class="ppepp-step" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;position:relative">
+                @if($i > 0)
+                <div class="ppepp-lh" style="position:absolute;top:16px;left:-50%;width:100%;height:3px;background:{{ $lineGreen ? '#18A24D' : '#EDF0F5' }};z-index:0"></div>
                 @endif
-                <div class="w-10 h-10 rounded-full grid place-items-center relative z-10 font-bold text-sm"
-                     style="{{ $p[2] ? 'background:#2B8759;color:#fff;border:2px solid #2B8759;' : 'background:#fff;color:#8594A6;border:2px solid #E4E2DB;' }}">
-                    @if($p[2])
-                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 6L9 17l-5-5"/></svg>
-                    @else {{ $i + 1 }} @endif
+                @if(!$isLast)
+                <div class="ppepp-lv" style="display:none;position:absolute;left:15px;top:34px;bottom:-2px;width:3px;background:{{ $lineDownGreen ? '#18A24D' : '#EDF0F5' }};z-index:0"></div>
+                @endif
+                <div style="width:34px;height:34px;flex:none;border-radius:50%;background:{{ $sty[0] }};color:{{ $sty[1] }};display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;position:relative;z-index:1;border:3px solid #fff;box-shadow:0 0 0 {{ $state === 'current' ? '4px' : '1.5px' }} {{ $sty[2] }}">
+                    @if($state === 'done')<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 6L9 17l-5-5"/></svg>@else{{ $i + 1 }}@endif
                 </div>
-                <div>
-                    <div class="text-xs font-semibold" style="color:#0E1F33;">{{ $p[0] }}</div>
-                    <div class="text-[10.5px] mt-0.5" style="color:#8594A6;">{{ $p[1] }}</div>
+                <div class="ppepp-labels" style="display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center">
+                    <span style="font-size:13px;font-weight:800;color:{{ $sty[3] }}">{{ $p[0] }}</span>
+                    <span style="font-size:11px;color:#8592A8">{{ $p[1] }}</span>
+                    <span style="font-size:10px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:{{ $sty[5] }}">{{ $sty[4] }}</span>
                 </div>
             </div>
             @endforeach
         </div>
     </div>
 
-    {{-- ===== Tren capaian MONEV antar-periode ===== --}}
-    <div class="bg-white rounded-xl p-5 mb-6" style="border:1px solid #E4E2DB;" wire:ignore
-         x-data="trenMonevChart({ labels: @js($trenLabels), tercapai: @js($trenTercapai), rata: @js($trenRata) })">
-        <div class="flex items-start justify-between gap-3 flex-wrap mb-3">
-            <div>
-                <h3 class="text-[15px] font-semibold" style="color:#0E1F33;">Tren Capaian MONEV Antar-Periode</h3>
-                <p class="text-xs mt-0.5" style="color:#5B6B7E;">Persentase indikator tercapai &amp; rata-rata capaian per periode evaluasi</p>
+    {{-- ===== Charts row ===== --}}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;align-items:stretch">
+
+        {{-- Tren --}}
+        <div style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;padding:18px;display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;flex-direction:column;gap:2px">
+                <div style="font-size:15px;font-weight:800;color:#0E1F33">Tren Capaian MONEV</div>
+                <div style="font-size:12px;color:#8592A8">% indikator tercapai per periode evaluasi</div>
+            </div>
+            @if(count($trenLabels))
+            <div style="flex:1;display:flex;align-items:flex-end;gap:12px;min-height:150px;padding:0 4px">
+                @foreach($trenLabels as $idx => $lbl)
+                @php $v = $trenTercapai[$idx] ?? 0; $h = round($v / $trenMax * 120) + 4; @endphp
+                <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
+                    <span style="font-size:12px;font-weight:800;color:{{ $v >= 75 ? '#137A3A' : ($v >= 50 ? '#B85607' : '#B3261E') }}">{{ $v }}%</span>
+                    <div style="width:100%;max-width:52px;height:{{ $h }}px;background:{{ $v >= 75 ? '#18A24D' : ($v >= 50 ? '#F5821F' : '#E0574E') }};border-radius:8px 8px 3px 3px"></div>
+                    <span style="font-size:10.5px;font-weight:700;color:#8592A8;text-align:center;line-height:1.3">{{ \Illuminate\Support\Str::limit($lbl, 12) }}</span>
+                </div>
+                @endforeach
+            </div>
+            @php $trNote = count($trenTercapai) >= 2 ? (($trenTercapai[array_key_last($trenTercapai)] - $trenTercapai[0]) >= 0 ? 'Naik '.($trenTercapai[array_key_last($trenTercapai)] - $trenTercapai[0]).' poin dari periode awal.' : 'Turun '.abs($trenTercapai[array_key_last($trenTercapai)] - $trenTercapai[0]).' poin dari periode awal.') : 'Perlu ≥2 periode untuk melihat tren.'; @endphp
+            <div style="font-size:12px;color:#5B6B84;border-top:1px solid #EEF1F7;padding-top:10px;line-height:1.5">{{ $trNote }}</div>
+            @else
+            <div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:150px;font-size:13px;color:#8592A8">Belum ada periode MONEV.</div>
+            @endif
+        </div>
+
+        {{-- Capaian MONEV donut --}}
+        <div style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;padding:18px;display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;flex-direction:column;gap:2px">
+                <div style="font-size:15px;font-weight:800;color:#0E1F33">Capaian MONEV Institusi</div>
+                <div style="font-size:12px;color:#8592A8">{{ $monevPeriodeAktif?->nama ?? 'Periode aktif —' }} · {{ $capTotal }} indikator</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:18px;flex:1;flex-wrap:wrap">
+                <div style="width:124px;height:124px;border-radius:50%;flex:none;background:conic-gradient({{ $capGrad }});display:flex;align-items:center;justify-content:center">
+                    <div style="width:86px;height:86px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center">
+                        <span style="font-size:21px;font-weight:800;color:#137A3A">{{ $capOkPct }}%</span>
+                        <span style="font-size:10.5px;color:#8592A8">tercapai</span>
+                    </div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:7px;flex:1;min-width:140px">
+                    @foreach($capColors as $k => $col)
+                    <div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span style="width:9px;height:9px;border-radius:3px;background:{{ $col }};flex:none"></span><span style="flex:1;color:#44536E">{{ $capLabels[$k] }}</span><b style="color:#0E1F33">{{ $monevInstChart[$k] ?? 0 }}</b></div>
+                    @endforeach
+                </div>
             </div>
         </div>
-        @if(count($trenLabels) > 0)
-        <div class="relative" style="height:260px"><canvas x-ref="cTren"></canvas></div>
-        @else
-        <div class="flex items-center justify-center text-sm" style="height:200px;color:#8594A6">Belum ada periode MONEV untuk ditampilkan.</div>
-        @endif
-    </div>
 
-    {{-- ===== Grafik institusi ===== --}}
-    @php
-        $roadmapVals = [$roadmapStats['berjalan'] ?? 0, $roadmapStats['selesai'] ?? 0, $roadmapStats['belum_dimulai'] ?? 0, ($roadmapStats['ditunda'] ?? 0) + ($roadmapStats['dibatalkan'] ?? 0)];
-        $monevInstTotal = array_sum($monevInstChart);
-        $temuanInstTotal = array_sum($temuanInstChart);
-    @endphp
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6" wire:ignore
-         x-data="instChartsData({ roadmap: @js($roadmapVals), capaian: @js(array_values($monevInstChart)), temuan: @js(array_values($temuanInstChart)) })">
-        <div class="bg-white rounded-xl p-5" style="border:1px solid #E4E2DB;">
-            <h3 class="text-sm font-bold text-slate-700 mb-1">Status Roadmap Strategis</h3>
-            <p class="text-[11px] mb-3" style="color:#8594A6">{{ $totalRoadmap }} inisiatif</p>
-            @if($totalRoadmap > 0)
-            <div class="relative" style="height:185px"><canvas x-ref="cRoadmap"></canvas></div>
-            @else
-            <div class="flex items-center justify-center text-xs" style="height:185px;color:#8594A6">Belum ada inisiatif roadmap.</div>
-            @endif
-        </div>
-        <div class="bg-white rounded-xl p-5" style="border:1px solid #E4E2DB;">
-            <h3 class="text-sm font-bold text-slate-700 mb-1">Capaian MONEV Institusi</h3>
-            <p class="text-[11px] mb-3" style="color:#8594A6">Periode {{ $monevPeriodeAktif?->nama ?? 'aktif (—)' }}</p>
-            @if($monevInstTotal > 0)
-            <div class="relative" style="height:185px"><canvas x-ref="cCapaian"></canvas></div>
-            @else
-            <div class="flex items-center justify-center text-xs" style="height:185px;color:#8594A6">Belum ada data MONEV.</div>
-            @endif
-        </div>
-        <div class="bg-white rounded-xl p-5" style="border:1px solid #E4E2DB;">
-            <h3 class="text-sm font-bold text-slate-700 mb-1">Temuan Audit per Kategori</h3>
-            <p class="text-[11px] mb-3" style="color:#8594A6">Total {{ $temuanInstTotal }} temuan</p>
-            @if($temuanInstTotal > 0)
-            <div class="relative" style="height:185px"><canvas x-ref="cTemuan"></canvas></div>
-            @else
-            <div class="flex items-center justify-center text-xs" style="height:185px;color:#8594A6">Belum ada temuan audit.</div>
-            @endif
-        </div>
-    </div>
-
-    {{-- ===== Planning chain + side panels ===== --}}
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-
-        {{-- Planning chain --}}
-        <div class="lg:col-span-2 bg-white rounded-xl overflow-hidden" style="border:1px solid #E4E2DB;">
-            <div class="px-5 py-4" style="border-bottom:1px solid #EEECE4;">
-                <h3 class="text-[15px] font-semibold" style="color:#0E1F33;">Rantai Perencanaan Aktif</h3>
-                <p class="text-xs mt-0.5" style="color:#5B6B7E;">Visi-Misi → RIP → Renstra → Renop</p>
+        {{-- Temuan --}}
+        <div style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;padding:18px;display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;align-items:flex-start;gap:10px">
+                <div style="display:flex;flex-direction:column;gap:2px;flex:1">
+                    <div style="font-size:15px;font-weight:800;color:#0E1F33">Temuan Audit per Kategori</div>
+                    <div style="font-size:12px;color:#8592A8">Total {{ $temTotal }} temuan · AMI</div>
+                </div>
+                <a href="{{ route('ami.temuan.index') }}" style="font-size:12px;font-weight:800;flex:none;color:#1D4ED8;text-decoration:none">Detail →</a>
             </div>
-            <div>
-                @php
-                    $chain = [
-                        ['RIP', $ripAktif?->judul ?? $ripAktif?->nama, $faseAktif ? ('Fase aktif: '.($faseAktif->nama ?? '-')) : 'Rencana Induk Pengembangan', '#1A4F8A', '#EAF0F7'],
-                        ['Renstra', $renstraAktif?->judul ?? $renstraAktif?->nama, $renstraAktif ? ($stats['iku_total'].' IKU · '.$totalRoadmap.' inisiatif') : 'Rencana Strategis', '#1F7A7A', '#E1F0EF'],
-                        ['Renop', $renopAktif?->judul ?? $renopAktif?->nama, $totalSasaranMutu.' sasaran mutu', '#F47920', '#FEF1E6'],
-                    ];
-                @endphp
+            <div style="display:flex;flex-direction:column;gap:11px;flex:1;justify-content:center">
+                @foreach($temColors as $k => $tc)
+                @php $cnt = $temuanInstChart[$k] ?? 0; $w = round($cnt / $temMax * 100); @endphp
+                <div style="display:flex;align-items:center;gap:10px">
+                    <span style="width:80px;flex:none;font-size:12px;font-weight:700;color:#44536E">{{ $tc[0] }}</span>
+                    <div style="flex:1;height:10px;border-radius:999px;background:#EDF0F5;overflow:hidden"><div style="width:{{ $w }}%;height:100%;background:{{ $tc[1] }}"></div></div>
+                    <b style="width:26px;text-align:right;font-size:12.5px;color:#0E1F33">{{ $cnt }}</b>
+                </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+
+    {{-- ===== Bottom row ===== --}}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start">
+
+        {{-- Rantai perencanaan --}}
+        <div style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;overflow:hidden">
+            <div style="display:flex;flex-direction:column;gap:2px;padding:16px 18px;border-bottom:1px solid #EEF1F7">
+                <span style="font-size:15px;font-weight:800;color:#0E1F33">Rantai Perencanaan Aktif</span>
+                <span style="font-size:12px;color:#8592A8">Visi-Misi → RIP → Renstra → Renop</span>
+            </div>
+            <div style="display:flex;flex-direction:column">
                 @foreach($chain as $c)
-                <div class="flex items-center gap-3.5 px-5 py-3.5" style="{{ !$loop->first ? 'border-top:1px solid #EEECE4;' : '' }}">
-                    <div class="w-9 h-9 rounded-lg grid place-items-center flex-shrink-0 text-[11px] font-bold" style="background:{{ $c[4] }};color:{{ $c[3] }};">
-                        {{ $c[0] }}
+                <div style="display:flex;gap:12px;align-items:center;padding:13px 18px;{{ !$loop->last ? 'border-bottom:1px solid #F3F5F9;' : '' }}">
+                    <span style="width:56px;flex:none;font-size:10.5px;font-weight:800;color:{{ $c[3] }};background:{{ $c[4] }};padding:5px 0;border-radius:8px;text-align:center">{{ $c[0] }}</span>
+                    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px">
+                        <span style="font-size:13px;font-weight:800;line-height:1.35;color:#0E1F33;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ $c[1] ?? 'Belum ditetapkan' }}</span>
+                        <span style="font-size:11.5px;color:#8592A8">{{ $c[2] }}</span>
                     </div>
-                    <div class="flex-1 min-w-0">
-                        <div class="text-sm font-semibold truncate" style="color:#0E1F33;">{{ $c[1] ?? 'Belum ditetapkan' }}</div>
-                        <div class="text-xs mt-0.5" style="color:#5B6B7E;">{{ $c[2] }}</div>
-                    </div>
-                    @if($c[1])
-                        <span class="text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full" style="color:#2B8759;background:#E6F3EC;">Aktif</span>
+                    @if($c[5])
+                    <span style="font-size:10.5px;font-weight:800;color:#137A3A;background:#E1F5E8;padding:3px 10px;border-radius:999px;flex:none">AKTIF</span>
                     @else
-                        <span class="text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full" style="color:#8594A6;background:#F2EFE7;">Kosong</span>
+                    <span style="font-size:10.5px;font-weight:800;color:#8592A8;background:#F1F5F9;padding:3px 10px;border-radius:999px;flex:none">KOSONG</span>
                     @endif
                 </div>
                 @endforeach
             </div>
         </div>
 
-        {{-- Side: roadmap + sasaran --}}
-        <div class="space-y-5">
-            {{-- Roadmap status --}}
-            <div class="bg-white rounded-xl overflow-hidden" style="border:1px solid #E4E2DB;">
-                <div class="px-5 py-4" style="border-bottom:1px solid #EEECE4;">
-                    <h3 class="text-[15px] font-semibold" style="color:#0E1F33;">Status Roadmap</h3>
-                    <p class="text-xs mt-0.5" style="color:#5B6B7E;">{{ $totalRoadmap }} inisiatif strategis</p>
+        {{-- Roadmap + Sasaran --}}
+        <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+                <div style="display:flex;flex-direction:column;gap:2px">
+                    <span style="font-size:15px;font-weight:800;color:#0E1F33">Status Roadmap Strategis</span>
+                    <span style="font-size:12px;color:#8592A8">{{ $totalRoadmap }} inisiatif @if($renstraAktif)· {{ $renstraAktif->tahun_awal }}–{{ $renstraAktif->tahun_akhir }}@endif</span>
                 </div>
-                <div class="p-5 space-y-3">
-                    @php
-                        $rmMap = [
-                            ['Berjalan', $roadmapStats['berjalan'] ?? 0, '#F47920'],
-                            ['Selesai', $roadmapStats['selesai'] ?? 0, '#2B8759'],
-                            ['Belum dimulai', $roadmapStats['belum_dimulai'] ?? 0, '#8594A6'],
-                            ['Ditunda', $roadmapStats['ditunda'] ?? 0, '#B07A0C'],
-                        ];
-                    @endphp
-                    @foreach($rmMap as $rm)
-                    <div>
-                        <div class="flex justify-between items-center text-xs mb-1">
-                            <span style="color:#0E1F33;font-weight:500;">{{ $rm[0] }}</span>
-                            <span class="font-mono font-semibold" style="color:#5B6B7E;">{{ $rm[1] }}</span>
-                        </div>
-                        <div class="h-1.5 rounded-full overflow-hidden" style="background:#EEECE4;">
-                            <span class="block h-full rounded-full" style="width:{{ $totalRoadmap > 0 ? round($rm[1]/$totalRoadmap*100) : 0 }}%;background:{{ $rm[2] }};"></span>
-                        </div>
+                <div style="display:flex;flex-direction:column;gap:10px">
+                    @foreach($rmBars as $rm)
+                    @php $w = $totalRoadmap > 0 ? round($rm[1] / $totalRoadmap * 100) : 0; @endphp
+                    <div style="display:flex;align-items:center;gap:10px">
+                        <span style="width:96px;flex:none;font-size:12px;font-weight:700;color:#44536E">{{ $rm[0] }}</span>
+                        <div style="flex:1;height:8px;border-radius:999px;background:#EDF0F5;overflow:hidden"><div style="width:{{ $w }}%;height:100%;background:{{ $rm[2] }}"></div></div>
+                        <b style="width:20px;text-align:right;font-size:12.5px;color:#0E1F33">{{ $rm[1] }}</b>
                     </div>
                     @endforeach
                 </div>
+                @if(($roadmapStats['belum_dimulai'] ?? 0) > 0)
+                <div style="font-size:12px;color:#B85607;font-weight:700;background:#FFF8F1;border:1px solid #F3CBA4;border-radius:9px;padding:8px 12px">⚠ {{ $roadmapStats['belum_dimulai'] }} inisiatif belum dimulai.</div>
+                @endif
             </div>
 
-            {{-- Sasaran mutu --}}
-            <div class="bg-white rounded-xl p-5" style="border:1px solid #E4E2DB;">
-                <h3 class="text-[15px] font-semibold" style="color:#0E1F33;">Sasaran Mutu</h3>
-                <div class="flex items-end gap-4 mt-3">
-                    <div>
-                        <div class="text-3xl font-semibold font-mono leading-none" style="color:#1A4F8A;">{{ $totalSasaranMutu }}</div>
-                        <div class="text-[11px] mt-1" style="color:#8594A6;">total sasaran</div>
-                    </div>
-                    <div class="flex-1"></div>
-                    <div class="text-right">
-                        <div class="text-3xl font-semibold font-mono leading-none" style="color:{{ $overdueCount > 0 ? '#C0392B' : '#2B8759' }};">{{ $overdueCount }}</div>
-                        <div class="text-[11px] mt-1" style="color:#8594A6;">lewat target</div>
-                    </div>
+            <div style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+                <span style="font-size:15px;font-weight:800;color:#0E1F33">Sasaran Mutu</span>
+                <div style="display:flex;align-items:center;gap:22px">
+                    <div style="display:flex;flex-direction:column"><span style="font-size:28px;font-weight:800;line-height:1;color:#1A4F8A">{{ $totalSasaranMutu }}</span><span style="font-size:12px;color:#8592A8">total sasaran</span></div>
+                    <div style="display:flex;flex-direction:column"><span style="font-size:28px;font-weight:800;line-height:1;color:{{ $overdueCount > 0 ? '#B3261E' : '#137A3A' }}">{{ $overdueCount }}</span><span style="font-size:12px;color:#8592A8">lewat target</span></div>
+                    <div style="flex:1"></div>
+                    <a href="{{ route('mutu.sasaran.index') }}" style="font-size:12.5px;font-weight:800;color:#1D4ED8;text-decoration:none">Kelola →</a>
                 </div>
-                <a href="{{ route('mutu.sasaran.index') }}" class="mt-4 inline-flex items-center gap-1 text-xs font-semibold" style="color:#1A4F8A;">
-                    Kelola sasaran mutu
-                    <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-                </a>
             </div>
         </div>
     </div>
 
-    {{-- ===== Quick links ===== --}}
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5 mt-6">
-        @php
-            $links = [
-                ['Audit Mutu Internal', 'ami.temuan.index', '#1A4F8A', '#EAF0F7', 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z'],
-                ['Akreditasi & LKPS', 'akreditasi.prediksi', '#2B8759', '#E6F3EC', 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'],
-                ['Monev & Survei', 'monev.pelaksanaan.index', '#F47920', '#FEF1E6', 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2'],
-                ['Laporan SPMI', 'reports.center', '#6B4EA8', '#EFEAF7', 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
-            ];
-        @endphp
-        @foreach($links as $lk)
-        <a href="{{ route($lk[1]) }}" class="bg-white rounded-xl p-4 flex items-center gap-3 transition hover:shadow-sm" style="border:1px solid #E4E2DB;"
-           onmouseover="this.style.borderColor='{{ $lk[2] }}'" onmouseout="this.style.borderColor='#E4E2DB'">
-            <div class="w-9 h-9 rounded-lg grid place-items-center flex-shrink-0" style="background:{{ $lk[3] }};color:{{ $lk[2] }};">
-                <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $lk[4] }}"/></svg>
+    {{-- ===== Quick actions ===== --}}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px">
+        @foreach($quick as $qk)
+        <a href="{{ $qk[4] }}" style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;padding:15px 17px;display:flex;align-items:center;gap:12px;text-decoration:none;transition:box-shadow .15s,border-color .15s"
+           onmouseover="this.style.boxShadow='0 6px 18px rgba(23,40,74,0.08)';this.style.borderColor='#C9D7F5'" onmouseout="this.style.boxShadow='none';this.style.borderColor='#E3E7F0'">
+            <span style="width:38px;height:38px;border-radius:10px;background:{{ $qk[1] }};display:flex;align-items:center;justify-content:center;font-size:16px;flex:none">{{ $qk[0] }}</span>
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px">
+                <span style="font-size:13.5px;font-weight:800;color:#0E1F33">{{ $qk[2] }}</span>
+                <span style="font-size:11.5px;color:#8592A8">{{ $qk[3] }}</span>
             </div>
-            <span class="text-sm font-semibold" style="color:#0E1F33;">{{ $lk[0] }}</span>
+            <span style="color:#8592A8;font-size:15px">›</span>
         </a>
         @endforeach
     </div>
+
 </div>
-
-@push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>
-    function trenMonevChart(data) {
-        return {
-            chart: null,
-            init() {
-                const start = () => { if (!window.Chart) return setTimeout(start, 60); this.draw(); };
-                start();
-            },
-            draw() {
-                if (!this.$refs.cTren) return;
-                this.chart = new Chart(this.$refs.cTren, {
-                    type: 'line',
-                    data: {
-                        labels: data.labels,
-                        datasets: [
-                            { label: '% Indikator Tercapai', data: data.tercapai, borderColor: '#1A4F8A', backgroundColor: 'rgba(26,79,138,.08)',
-                              borderWidth: 2.5, tension: .35, fill: true, pointRadius: 4, pointBackgroundColor: '#1A4F8A' },
-                            { label: 'Rata-rata Capaian (%)', data: data.rata, borderColor: '#F47920', backgroundColor: 'rgba(244,121,32,.06)',
-                              borderWidth: 2.5, tension: .35, fill: false, pointRadius: 4, pointBackgroundColor: '#F47920', borderDash: [5, 4] },
-                        ]
-                    },
-                    options: {
-                        responsive: true, maintainAspectRatio: false,
-                        interaction: { mode: 'index', intersect: false },
-                        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 }, color: '#5B6B7E', padding: 12 } } },
-                        scales: {
-                            y: { beginAtZero: true, suggestedMax: 100, ticks: { color: '#8594A6', font: { size: 10 }, callback: v => v + '%' }, grid: { color: '#EEECE4' } },
-                            x: { ticks: { color: '#5B6B7E', font: { size: 10 } }, grid: { display: false } }
-                        }
-                    }
-                });
-            },
-        };
-    }
-
-    function instChartsData(data) {
-        return {
-            charts: [],
-            init() {
-                const start = () => { if (!window.Chart) return setTimeout(start, 60); this.draw(); };
-                start();
-            },
-            donut(ref, labels, values, colors) {
-                if (!this.$refs[ref]) return;
-                this.charts.push(new Chart(this.$refs[ref], {
-                    type: 'doughnut',
-                    data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 2, borderColor: '#fff' }] },
-                    options: { responsive: true, maintainAspectRatio: false, cutout: '62%',
-                        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, color: '#5B6B7E', padding: 10 } } } }
-                }));
-            },
-            draw() {
-                this.donut('cRoadmap', ['Berjalan', 'Selesai', 'Belum dimulai', 'Ditunda/Batal'], data.roadmap, ['#F47920', '#2B8759', '#8594A6', '#B07A0C']);
-                this.donut('cCapaian', ['Memenuhi', 'Melampaui', 'Belum Memenuhi', 'Menyimpang', 'Belum Dinilai'], data.capaian, ['#16a34a', '#0d9488', '#f07820', '#dc2626', '#94a3b8']);
-                if (this.$refs.cTemuan) {
-                    this.charts.push(new Chart(this.$refs.cTemuan, {
-                        type: 'bar',
-                        data: { labels: ['KTS Major', 'KTS Minor', 'Observasi', 'AoC', 'OfI'],
-                            datasets: [{ data: data.temuan, backgroundColor: ['#dc2626', '#f07820', '#0891b2', '#7c3aed', '#16a34a'], borderRadius: 5, maxBarThickness: 38 }] },
-                        options: { responsive: true, maintainAspectRatio: false,
-                            plugins: { legend: { display: false } },
-                            scales: { y: { beginAtZero: true, ticks: { precision: 0, color: '#8594A6', font: { size: 10 } }, grid: { color: '#EEECE4' } },
-                                      x: { ticks: { color: '#5B6B7E', font: { size: 10 } }, grid: { display: false } } } }
-                    }));
-                }
-            },
-        };
-    }
-</script>
-@endpush
+</div>

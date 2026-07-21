@@ -157,7 +157,7 @@
         @foreach($criterias as $c)
         @php
             $tabFilled = 0;
-            foreach($c->indicators as $ind) {
+            foreach($c->indicators->where('is_arsip', false) as $ind) {
                 if (isset($scores[(string) $ind->id]) && $scores[(string) $ind->id] !== '') {
                     $tabFilled++;
                 }
@@ -185,7 +185,9 @@
              style="background-color:#f8faff;">
             <div>
                 <span class="font-semibold text-sm" style="color:#0E1F33;">{{ $activeCriteria->kode }}: {{ $activeCriteria->nama }}</span>
+                @unless($instrument?->isLamBiner())
                 <span class="ml-2 text-xs" style="color:#6b7280;">Bobot: {{ $activeCriteria->bobot }}%</span>
+                @endunless
             </div>
             @if($bisaKelolaScope)
             <button wire:click="recomputeAuto"
@@ -209,26 +211,41 @@
                         <th>Nama Indikator</th>
                         <th style="width:150px;">Metode / Sumber</th>
                         <th class="text-center" style="width:90px;">Rentang TS</th>
-                        <th class="text-center" style="width:160px;">Skor (0–{{ $activeCriteria->indicators->first()?->skor_maks ?? 4 }})</th>
+                        <th class="text-center" style="width:180px;">Penilaian</th>
                         <th class="text-center" style="width:80px;">Maks</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach($activeCriteria->indicators as $i => $ind)
+                    @php
+                        // Sembunyikan indikator lama yang diarsip; kelompokkan per dimensi resmi.
+                        $rows = $activeCriteria->indicators->where('is_arsip', false)->sortBy('urutan')->values();
+                        $curDim = null;
+                    @endphp
+                    @foreach($rows as $i => $ind)
                     @php
                         $key = (string) $ind->id;
                         $isFilled = isset($scores[$key]) && $scores[$key] !== '';
                         $isAuto = $ind->isOtomatis();
+                        $isBiner = $ind->metode_skor === 'kualitatif';
                         $sumber = $meta[$key]['sumber'] ?? null;
                         $maks = (int) $ind->skor_maks;
                     @endphp
+                    @if($ind->dimensi && $ind->dimensi !== $curDim)
+                        @php $curDim = $ind->dimensi; @endphp
+                        <tr><td colspan="7" class="px-4 py-1.5 text-[11px] font-bold uppercase tracking-wide" style="background-color:#eef2ff;color:#4338ca;">{{ $curDim }}</td></tr>
+                    @endif
                     <tr style="{{ $i % 2 !== 0 ? 'background-color:#fafafa;' : '' }}">
                         <td class="px-4 py-3 text-xs" style="color:#6b7280;">{{ $i + 1 }}</td>
                         <td class="px-4 py-3">
                             <span class="inline-block px-2 py-0.5 rounded text-xs font-mono font-semibold"
                                   style="background-color:#dbeafe;color:#1d4ed8;">{{ $ind->kode }}</span>
                         </td>
-                        <td class="px-4 py-3 text-sm" style="color:#0E1F33;">{{ $ind->nama }}</td>
+                        <td class="px-4 py-3 text-sm" style="color:#0E1F33;">
+                            {{ $ind->nama }}
+                            @if($ind->syarat_perlu)
+                                <span class="ml-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold align-middle" style="background-color:#fee2e2;color:#b91c1c;" title="Indikator syarat perlu — wajib melampaui untuk status Unggul">★ SYARAT PERLU</span>
+                            @endif
+                        </td>
                         <td class="px-4 py-3">
                             @if($isAuto)
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
@@ -239,12 +256,16 @@
                                 @if($sumber)
                                     <div class="text-[10px] mt-1 leading-tight" style="color:#6b7280;">{{ $sumber }}</div>
                                 @endif
+                            @elseif($isBiner)
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                                      style="background-color:#eef2ff;color:#4338ca;">{{ $maks >= 2 ? 'Memenuhi / Melampaui?' : 'Melampaui SN-Dikti?' }}</span>
                             @else
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
                                       style="background-color:#fef3c7;color:#b45309;">Rubrik Penilaian</span>
                             @endif
                         </td>
                         <td class="px-4 py-3 text-center">
+                            @unless($isBiner)
                             <select wire:change="setRentang({{ $ind->id }}, $event.target.value)"
                                     class="text-xs border rounded-lg px-1.5 py-1 focus:outline-none" style="border-color:#E4E2DB;color:#0E1F33;"
                                     title="Rentang tahun data (sesuai matriks lembaga)">
@@ -252,6 +273,9 @@
                                 <option value="3" @selected((int)$ind->rentang_tahun === 3)>3 thn</option>
                                 <option value="5" @selected((int)$ind->rentang_tahun === 5)>5 thn</option>
                             </select>
+                            @else
+                            <span class="text-[10px]" style="color:#cbd5e1;">—</span>
+                            @endunless
                         </td>
                         <td class="px-4 py-3 text-center">
                             @if($isAuto)
@@ -263,6 +287,25 @@
                                 @unless($isFilled)
                                     <div class="text-[10px] mt-1" style="color:#94a3b8;">menunggu data PPEPP</div>
                                 @endunless
+                            @elseif($isBiner && $maks >= 2)
+                                {{-- Ternary LAMSPAK: Tidak Memenuhi(0) / Memenuhi(1) / Melampaui SN-Dikti(2) --}}
+                                <select wire:model.lazy="scores.{{ $ind->id }}"
+                                    class="w-44 px-2 py-1.5 text-sm rounded-lg border focus:outline-none transition-colors"
+                                    style="{{ !$isFilled ? 'background-color:#ffffff;border-color:#cbd5e1;color:#0E1F33;' : ((float)$scores[$key] >= 2 ? 'background-color:#f0fdf4;border-color:#86efac;color:#15803d;' : ((float)$scores[$key] >= 1 ? 'background-color:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;' : 'background-color:#fef2f2;border-color:#fecaca;color:#b91c1c;')) }}">
+                                    <option value="">— pilih —</option>
+                                    <option value="2">2 — Melampaui SN-Dikti</option>
+                                    <option value="1">1 — Memenuhi</option>
+                                    <option value="0">0 — Tidak Memenuhi</option>
+                                </select>
+                            @elseif($isBiner)
+                                {{-- Biner LAMEMBA: Melampaui / Belum --}}
+                                <select wire:model.lazy="scores.{{ $ind->id }}"
+                                    class="w-40 px-2 py-1.5 text-sm rounded-lg border focus:outline-none transition-colors"
+                                    style="{{ $isFilled ? ((float)$scores[$key] >= 1 ? 'background-color:#f0fdf4;border-color:#86efac;color:#15803d;' : 'background-color:#fef2f2;border-color:#fecaca;color:#b91c1c;') : 'background-color:#ffffff;border-color:#cbd5e1;color:#0E1F33;' }}">
+                                    <option value="">— pilih —</option>
+                                    <option value="1">Melampaui SN-Dikti</option>
+                                    <option value="0">Belum melampaui</option>
+                                </select>
                             @else
                                 {{-- Rubrik: pilih level, bukan ketik bebas --}}
                                 <select wire:model.lazy="scores.{{ $ind->id }}"

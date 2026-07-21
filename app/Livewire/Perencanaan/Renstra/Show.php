@@ -8,7 +8,9 @@ use Livewire\Attributes\Url;
 use App\Models\Renstra;
 use App\Models\SasaranStrategis;
 use App\Models\Iku;
+use App\Models\IkuRealization;
 use App\Models\RoadmapInisiatif;
+use App\Models\TahunAkademik;
 use App\Models\UnitKerja;
 
 #[Layout('layouts.app')]
@@ -27,7 +29,11 @@ class Show extends Component
     public string $deletingSasaranName  = '';
     public string $judul                = '';
     public string $deskripsi_ss         = '';
-    public ?int   $pic_unit_id          = null;
+    public ?int   $pic_unit_id          = null;      // legacy (tunggal) — dipertahankan
+    public array  $pic_unit_ids         = [];        // PIC unit (multi)
+    public array  $link_arah_keys       = [];        // (Renstra Universitas) key arah RIP yang ditaut
+    public array  $link_parent_sasaran_ids = [];     // (Renstra Fakultas) id butir Sasaran Strategis Renstra Universitas yang ditaut
+    public array  $ss_justifikasi       = [];        // justifikasi manual [{referensi_id, catatan}] (bila tak menaut)
     public int    $urutan               = 1;
 
     // IKU modal
@@ -44,6 +50,15 @@ class Show extends Component
     public string $baseline         = '';
     public string $frekuensi        = 'tahunan';
     public int    $urutan_iku       = 1;
+
+    // Realisasi IKU modal
+    public bool $showRealisasiModal   = false;
+    public ?int $realisasiIkuId       = null;
+    public string $realisasiIkuNama   = '';
+    public ?int $realisasi_tahun_id   = null;
+    public string $realisasi_periode  = '';
+    public string $realisasi_nilai    = '';
+    public string $realisasi_keterangan = '';
 
     // Roadmap modal
     public bool $showRoadmapModal       = false;
@@ -82,7 +97,7 @@ class Show extends Component
     {
         abort_unless($this->bisaKelola(), 403);
         $this->resetValidation();
-        $this->reset(['editingSasaranId', 'judul', 'deskripsi_ss', 'pic_unit_id']);
+        $this->reset(['editingSasaranId', 'judul', 'deskripsi_ss', 'pic_unit_id', 'pic_unit_ids', 'link_arah_keys', 'link_parent_sasaran_ids', 'ss_justifikasi']);
         $this->urutan = ($this->renstra->sasaranStrategis()->max('urutan') ?? 0) + 1;
         $this->showSasaranModal = true;
     }
@@ -91,45 +106,180 @@ class Show extends Component
     {
         abort_unless($this->bisaKelola(), 403);
         $this->resetValidation();
-        $ss = SasaranStrategis::findOrFail($id);
+        $ss = SasaranStrategis::with('picUnits')->findOrFail($id);
         $this->editingSasaranId = $id;
         $this->judul            = $ss->judul;
         $this->deskripsi_ss     = $ss->deskripsi ?? '';
         $this->pic_unit_id      = $ss->pic_unit_id;
+        $this->pic_unit_ids     = $ss->picUnits->pluck('id')->map(fn ($i) => (int) $i)->all();
+        $this->link_arah_keys   = array_values((array) ($ss->rip_arah_keys ?? []));
+        $this->link_parent_sasaran_ids = array_values(array_map('intval', (array) ($ss->parent_sasaran_ids ?? [])));
+        $this->ss_justifikasi   = array_values(array_map(function ($ju) {
+            $ju = (array) $ju;
+            // Tentukan tipe: 'lam' bila punya instrument_criteria_id, selain itu 'referensi'.
+            $tipe = ($ju['tipe'] ?? null) ?: (!empty($ju['instrument_indicator_id']) ? 'lam' : 'referensi');
+            if ($tipe === 'lam') {
+                return [
+                    'tipe' => 'lam',
+                    'unit_kerja_id' => isset($ju['unit_kerja_id']) ? (string) $ju['unit_kerja_id'] : '',
+                    'instrument_indicator_id' => isset($ju['instrument_indicator_id']) ? (string) $ju['instrument_indicator_id'] : '',
+                    'referensi_id' => '',
+                    'catatan' => (string) ($ju['catatan'] ?? ''),
+                ];
+            }
+            return [
+                'tipe' => 'referensi',
+                'referensi_id' => isset($ju['referensi_id']) ? (string) $ju['referensi_id'] : '',
+                'unit_kerja_id' => '', 'instrument_indicator_id' => '',
+                'catatan' => (string) ($ju['catatan'] ?? ''),
+            ];
+        }, (array) ($ss->justifikasi ?? [])));
         $this->urutan           = $ss->urutan;
         $this->showSasaranModal = true;
+    }
+
+    // Toggle tautan ke arah RIP (checkbox di modal).
+    public function toggleArahLink(string $key): void
+    {
+        if (in_array($key, $this->link_arah_keys, true)) {
+            $this->link_arah_keys = array_values(array_diff($this->link_arah_keys, [$key]));
+        } else {
+            $this->link_arah_keys[] = $key;
+        }
+    }
+
+    public function addJustifikasiRef(): void { $this->ss_justifikasi[] = ['tipe' => 'referensi', 'referensi_id' => '', 'unit_kerja_id' => '', 'instrument_indicator_id' => '', 'catatan' => '']; }
+    public function addJustifikasiLam(): void { $this->ss_justifikasi[] = ['tipe' => 'lam', 'referensi_id' => '', 'unit_kerja_id' => '', 'instrument_indicator_id' => '', 'catatan' => '']; }
+    public function removeJustifikasiSs(int $k): void
+    {
+        unset($this->ss_justifikasi[$k]);
+        $this->ss_justifikasi = array_values($this->ss_justifikasi);
     }
 
     public function saveSasaran(): void
     {
         abort_unless($this->bisaKelola(), 403);
         $this->validate([
-            'judul'       => 'required|string|max:255',
-            'pic_unit_id' => 'nullable|exists:unit_kerjas,id',
+            'judul'            => 'required|string|max:255',
+            'pic_unit_ids'     => 'array',
+            'pic_unit_ids.*'   => 'integer|exists:unit_kerjas,id',
+            'link_arah_keys'   => 'array',
+            'link_arah_keys.*' => 'string',
+            'link_parent_sasaran_ids'   => 'array',
+            'link_parent_sasaran_ids.*' => 'integer|exists:sasaran_strategis,id',
+            'ss_justifikasi'                 => 'array',
+            'ss_justifikasi.*.tipe'          => 'nullable|in:referensi,lam',
+            'ss_justifikasi.*.referensi_id'  => 'nullable|integer|exists:master_referensis,id',
+            'ss_justifikasi.*.unit_kerja_id' => 'nullable|integer|exists:unit_kerjas,id',
+            'ss_justifikasi.*.instrument_indicator_id' => 'nullable|integer|exists:instrument_indicators,id',
+            'ss_justifikasi.*.catatan'       => 'nullable|string|max:500',
             'urutan'      => 'required|integer|min:1',
         ], [
             'judul.required' => 'Judul sasaran strategis wajib diisi.',
         ]);
 
+        $isFakultas = $this->renstra->isFakultas();
+
+        // Tautan: Renstra Universitas → Arah RIP; Renstra Fakultas → butir Sasaran Renstra induk.
+        if ($isFakultas) {
+            $validParent = $this->parentSasaranOptions()->pluck('id')->map(fn ($i) => (int) $i)->all();
+            $parentLinks = array_values(array_intersect(
+                array_map('intval', $this->link_parent_sasaran_ids), $validParent
+            ));
+            $tautParent = ! empty($parentLinks);
+            $ripLinks = [];
+            $tautRip  = false;
+            $menaut   = $tautParent;
+        } else {
+            $validKeys = $this->ripArahOptions()->pluck('key')->all();
+            $ripLinks  = array_values(array_intersect($this->link_arah_keys, $validKeys));
+            $tautRip   = ! empty($ripLinks);
+            $parentLinks = [];
+            $tautParent  = false;
+            $menaut      = $tautRip;
+        }
+
+        // Justifikasi manual hanya berlaku bila TIDAK menaut (warisan read-only saat menaut).
+        // Dua tipe: 'referensi' (Master Referensi) & 'lam' (kriteria matriks LAM per prodi).
+        $just = [];
+        if (! $menaut) {
+            foreach ($this->ss_justifikasi as $ju) {
+                $tipe = ($ju['tipe'] ?? null) ?: (!empty($ju['instrument_indicator_id']) ? 'lam' : 'referensi');
+                $cat  = trim((string) ($ju['catatan'] ?? '')) ?: null;
+                if ($tipe === 'lam') {
+                    $unit = $ju['unit_kerja_id'] ?? null;
+                    $ind  = $ju['instrument_indicator_id'] ?? null;
+                    if (! $unit || ! $ind) continue;
+                    $just[] = ['tipe' => 'lam', 'unit_kerja_id' => (int) $unit, 'instrument_indicator_id' => (int) $ind, 'catatan' => $cat];
+                } else {
+                    $rid = $ju['referensi_id'] ?? null;
+                    if ($rid === null || $rid === '') continue;
+                    $just[] = ['tipe' => 'referensi', 'referensi_id' => (int) $rid, 'catatan' => $cat];
+                }
+            }
+        }
+
+        $picIds = array_values(array_unique(array_map('intval', $this->pic_unit_ids)));
+
         $data = [
-            'renstra_id'  => $this->renstra->id,
-            'judul'       => $this->judul,
-            'deskripsi'   => $this->deskripsi_ss ?: null,
-            'pic_unit_id' => $this->pic_unit_id,
-            'urutan'      => $this->urutan,
+            'renstra_id'         => $this->renstra->id,
+            'judul'              => $this->judul,
+            'deskripsi'          => $this->deskripsi_ss ?: null,
+            'pic_unit_id'        => $picIds[0] ?? null,           // legacy: unit pertama
+            'rip_arah_keys'      => $tautRip ? $ripLinks : null,
+            'parent_sasaran_ids' => $tautParent ? $parentLinks : null,
+            'justifikasi'        => $menaut ? null : ($just ?: null),
+            'urutan'             => $this->urutan,
         ];
 
         if ($this->editingSasaranId) {
-            SasaranStrategis::findOrFail($this->editingSasaranId)->update($data);
+            $ss = SasaranStrategis::findOrFail($this->editingSasaranId);
+            $ss->update($data);
             session()->flash('success', 'Sasaran strategis berhasil diperbarui.');
         } else {
             $data['created_by'] = auth()->id();
-            SasaranStrategis::create($data);
+            $ss = SasaranStrategis::create($data);
             session()->flash('success', 'Sasaran strategis berhasil ditambahkan.');
         }
+        $ss->picUnits()->sync($picIds);
 
         $this->showSasaranModal = false;
-        $this->reset(['editingSasaranId', 'judul', 'deskripsi_ss', 'pic_unit_id']);
+        $this->reset(['editingSasaranId', 'judul', 'deskripsi_ss', 'pic_unit_id', 'pic_unit_ids', 'link_arah_keys', 'link_parent_sasaran_ids', 'ss_justifikasi']);
+    }
+
+    /** Arah strategis RIP yang boleh ditaut (Renstra Universitas): dari fase RIP yang periodenya beririsan. */
+    private function ripArahOptions(): \Illuminate\Support\Collection
+    {
+        if (! $this->renstra->rip) return collect();
+        return $this->renstra->rip->arahStrategisList(
+            (int) $this->renstra->tahun_awal,
+            (int) $this->renstra->tahun_akhir
+        );
+    }
+
+    /** Butir Sasaran Strategis Renstra Universitas induk yang boleh ditaut (Renstra Fakultas). */
+    private function parentSasaranOptions(): \Illuminate\Support\Collection
+    {
+        $parent = $this->renstra->parentRenstra;
+        if (! $parent) return collect();
+        return $parent->sasaranStrategis()->orderBy('urutan')->get(['id', 'judul', 'urutan']);
+    }
+
+    /** Peta id => data arah RIP milik Renstra induk (untuk resolusi justifikasi warisan 2 tingkat). */
+    private function parentRipArahByKey(): \Illuminate\Support\Collection
+    {
+        $parent = $this->renstra->parentRenstra;
+        return ($parent && $parent->rip) ? $parent->rip->arahStrategisByKey() : collect();
+    }
+
+    /** Justifikasi EFEKTIF sebuah butir sasaran (univ): warisan arah RIP bila ditaut, atau justifikasi manualnya. */
+    public static function justifikasiEfektif(SasaranStrategis $s, \Illuminate\Support\Collection $ripArahByKey): array
+    {
+        if (! empty($s->rip_arah_keys)) {
+            return collect($s->rip_arah_keys)
+                ->flatMap(fn ($k) => ($ripArahByKey[$k]['justifikasi'] ?? []))->all();
+        }
+        return (array) ($s->justifikasi ?? []);
     }
 
     public function confirmDeleteSasaran(int $id): void
@@ -245,6 +395,58 @@ class Show extends Component
         $this->deletingIkuId = null;
     }
 
+    // ── Realisasi IKU (capaian nyata per tahun/periode) ───────────────
+
+    public function openRealisasi(int $ikuId): void
+    {
+        abort_unless($this->bisaKelola(), 403);
+        $this->resetValidation();
+        $this->reset(['realisasi_periode', 'realisasi_nilai', 'realisasi_keterangan']);
+        $iku = Iku::findOrFail($ikuId);
+        $this->realisasiIkuId   = $ikuId;
+        $this->realisasiIkuNama = $iku->nama;
+        $this->realisasi_tahun_id = TahunAkademik::where('is_aktif', true)->value('id')
+            ?? TahunAkademik::orderByDesc('tahun_mulai')->value('id');
+        $this->showRealisasiModal = true;
+    }
+
+    public function saveRealisasi(): void
+    {
+        abort_unless($this->bisaKelola(), 403);
+        $this->validate([
+            'realisasi_tahun_id'   => 'required|exists:tahun_akademiks,id',
+            'realisasi_periode'    => 'nullable|string|max:50',
+            'realisasi_nilai'      => 'required|numeric',
+            'realisasi_keterangan' => 'nullable|string|max:1000',
+        ], [], [
+            'realisasi_tahun_id' => 'tahun akademik', 'realisasi_nilai' => 'nilai realisasi',
+        ]);
+
+        // Satu realisasi per IKU + tahun + periode → perbarui bila sudah ada.
+        IkuRealization::updateOrCreate(
+            [
+                'iku_id'            => $this->realisasiIkuId,
+                'tahun_akademik_id' => $this->realisasi_tahun_id,
+                'periode'           => $this->realisasi_periode ?: null,
+            ],
+            [
+                'nilai_aktual' => $this->realisasi_nilai,
+                'keterangan'   => $this->realisasi_keterangan ?: null,
+                'created_by'   => auth()->id(),
+            ]
+        );
+
+        session()->flash('success', 'Realisasi IKU dicatat.');
+        $this->reset(['realisasi_periode', 'realisasi_nilai', 'realisasi_keterangan']);
+    }
+
+    public function deleteRealisasi(int $id): void
+    {
+        abort_unless($this->bisaKelola(), 403);
+        IkuRealization::findOrFail($id)->delete();
+        session()->flash('success', 'Realisasi dihapus.');
+    }
+
     // ── Roadmap Inisiatif ─────────────────────────────────────────────
 
     public function openRoadmapCreate(?int $sasaranId = null): void
@@ -337,11 +539,72 @@ class Show extends Component
     public function render(): \Illuminate\View\View
     {
         $sasaranStrategis = $this->renstra->sasaranStrategis()
-            ->with(['picUnit', 'ikus', 'roadmapInisiatifs'])
+            ->with(['picUnit', 'picUnits', 'ikus.realizations.tahunAkademik', 'roadmapInisiatifs'])
             ->get();
 
         $unitKerjas = UnitKerja::where('is_active', true)->orderBy('nama_unit')->get();
+        $tahunList  = TahunAkademik::orderByDesc('tahun_mulai')->get();
+        $realisasiList = $this->realisasiIkuId
+            ? IkuRealization::where('iku_id', $this->realisasiIkuId)->with('tahunAkademik')
+                ->orderByDesc('tahun_akademik_id')->orderBy('periode')->get()
+            : collect();
 
-        return view('livewire.perencanaan.renstra.show', compact('sasaranStrategis', 'unitKerjas'));
+        $isFakultas = $this->renstra->isFakultas();
+
+        // (Renstra Universitas) Tautan Arah RIP: opsi arah (fase cocok) + peta key→arah.
+        $ripArahOptions = $isFakultas ? collect() : $this->ripArahOptions();
+        $ripArahByKey   = (! $isFakultas && $this->renstra->rip) ? $this->renstra->rip->arahStrategisByKey() : collect();
+
+        // (Renstra Fakultas) Tautan ke butir Sasaran Strategis Renstra Universitas induk.
+        $parentSasaranOptions = collect();
+        $parentSasaranMap     = collect();   // id => ['judul'=>, 'justifikasi'=> array warisan-efektif]
+        if ($isFakultas) {
+            $parentSasaranOptions = $this->parentSasaranOptions();
+            $pByKey = $this->parentRipArahByKey();
+            $parentFull = $this->renstra->parentRenstra
+                ? $this->renstra->parentRenstra->sasaranStrategis()->get()
+                : collect();
+            $parentSasaranMap = $parentFull->mapWithKeys(fn ($s) => [$s->id => [
+                'judul'       => $s->judul,
+                'justifikasi' => self::justifikasiEfektif($s, $pByKey),
+            ]]);
+        }
+
+        // Master Referensi untuk editor justifikasi manual & resolusi tautan justifikasi.
+        $referensiOptions = \App\Models\MasterReferensi::orderBy('judul')->get(['id', 'judul', 'jenis']);
+        $referensiMap     = \App\Models\MasterReferensi::with('document')->get()->keyBy('id');
+
+        // Justifikasi LAM: prodi ter-PIC (dicentang di atas) yang punya instrumen (matriks) LAM.
+        $pickedProdi = collect($this->pic_unit_ids)->map(fn ($i) => (int) $i)->all();
+        $prodis = ! empty($pickedProdi)
+            ? \App\Models\ProgramStudi::whereIn('unit_kerja_id', $pickedProdi)->whereNotNull('akreditasi_instrument_id')
+                ->with([
+                    'unitKerja:id,nama_unit',
+                    'instrument.criterias' => fn ($q) => $q->orderBy('urutan')->with(['indicators' => fn ($i) => $i->orderBy('urutan')]),
+                ])->get()->unique('unit_kerja_id')->values()
+            : collect();
+        $lamProdiOptions = $prodis->map(fn ($p) => [
+            'unit_id'    => (int) $p->unit_kerja_id,
+            'nama'       => $p->unitKerja?->nama_unit ?? $p->nama,
+            'instrument' => $p->instrument?->nama,
+        ])->values();
+        // Peta unit → daftar KRITERIA (grup) berisi INDIKATOR detail (I1.1, dst) untuk optgroup dropdown.
+        $lamIndikatorMap = $prodis->mapWithKeys(fn ($p) => [
+            (int) $p->unit_kerja_id => ($p->instrument?->criterias ?? collect())->map(fn ($c) => [
+                'kriteria'  => trim(($c->kode ? $c->kode . '. ' : '') . $c->nama),
+                'indikator' => $c->indicators->map(fn ($i) => [
+                    'id' => $i->id, 'label' => trim(($i->kode ? $i->kode . ' ' : '') . $i->nama),
+                ])->all(),
+            ])->all(),
+        ]);
+        // Resolusi indikator (semua) untuk chip di kartu.
+        $lamIndikatorAll = \App\Models\InstrumentIndicator::with('criteria.instrument:id,nama')->get()->keyBy('id');
+
+        return view('livewire.perencanaan.renstra.show', compact(
+            'sasaranStrategis', 'unitKerjas', 'tahunList', 'realisasiList',
+            'ripArahOptions', 'ripArahByKey', 'referensiOptions', 'referensiMap',
+            'isFakultas', 'parentSasaranOptions', 'parentSasaranMap',
+            'lamProdiOptions', 'lamIndikatorMap', 'lamIndikatorAll'
+        ));
     }
 }

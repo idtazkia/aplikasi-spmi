@@ -127,12 +127,25 @@ class Dashboard extends Component
             'ofi'       => (int) ($temuanInstRows['ofi'] ?? 0),
         ];
 
+        // ── Status siklus PPEPP dari data NYATA (bukan hardcode) ──
+        // Tiap tahap "selesai/berjalan" bila ada aktivitas di modul terkait.
+        $ppeppStatus = [
+            'penetapan'    => StandarMutu::exists(),                                   // standar mutu ditetapkan
+            'pelaksanaan'  => $totalSasaranMutu > 0,                                   // sasaran mutu & IKU dijalankan
+            'evaluasi'     => AmiTemuan::exists()                                       // AMI berjalan
+                              || MonevPelaksanaan::where('status_capaian', '!=', 'belum_dinilai')->exists(), // atau Monev sudah dinilai
+            'pengendalian' => \App\Models\Rtm::exists(),                                // RTM diselenggarakan
+            'peningkatan'  => \App\Models\CiAktivitas::exists()
+                              || \App\Models\Benchmarking::exists()
+                              || \App\Models\StandarRevisiRequest::exists(),            // CI / benchmarking / revisi standar
+        ];
+
         return view('livewire.dashboard', compact(
             'tahunAkademik', 'activePeriode', 'dokumenCount', 'ripAktif', 'faseAktif',
             'renstraAktif', 'renopAktif', 'roadmapStats', 'totalRoadmap',
             'totalSasaranMutu', 'overdueCount', 'stats',
             'monevPeriodeAktif', 'monevInstChart', 'temuanInstChart',
-            'trenLabels', 'trenTercapai', 'trenRata',
+            'trenLabels', 'trenTercapai', 'trenRata', 'ppeppStatus',
         ));
     }
 
@@ -143,7 +156,7 @@ class Dashboard extends Component
         $periodeAktif = AmiPeriode::where('status', 'aktif')->orderByDesc('tanggal_mulai')->first();
 
         // Jadwal audit yang ditugaskan kepada saya (sebagai ketua/anggota) di periode aktif.
-        $jadwals = AmiJadwal::with(['auditiUnit', 'periode'])
+        $jadwals = AmiJadwal::with(['auditiUnit', 'periode', 'leadAuditor.user'])
             ->when($periodeAktif, fn ($q) => $q->where('ami_periode_id', $periodeAktif->id))
             ->whereHas('auditors', fn ($q) => $q->where('auditors.id', $auditorId))
             ->orderByDesc('tanggal_pelaksanaan')->get();
@@ -154,11 +167,34 @@ class Dashboard extends Component
             ->where('status_pemenuhan', 'belum_dinilai')->count();
         $checklistTotal = AmiChecklist::whereIn('ami_jadwal_id', $jadwalIds)->count();
 
-        // Temuan yang SAYA buat.
+        // Progress checklist per jadwal (untuk ring & banner "lanjutkan").
+        $checkByJadwal = AmiChecklist::whereIn('ami_jadwal_id', $jadwalIds)
+            ->selectRaw("ami_jadwal_id, COUNT(*) total, SUM(CASE WHEN status_pemenuhan <> 'belum_dinilai' THEN 1 ELSE 0 END) dinilai")
+            ->groupBy('ami_jadwal_id')->get()->keyBy('ami_jadwal_id');
+        $jadwalProg = [];
+        foreach ($jadwals as $j) {
+            $c = $checkByJadwal->get($j->id);
+            $total = (int) ($c->total ?? 0);
+            $dinilai = (int) ($c->dinilai ?? 0);
+            $jadwalProg[$j->id] = ['total' => $total, 'dinilai' => $dinilai, 'pct' => $total > 0 ? (int) round($dinilai / $total * 100) : 0];
+        }
+
+        // Jumlah temuan per jadwal.
+        $temuanByJadwal = AmiTemuan::whereIn('ami_jadwal_id', $jadwalIds)
+            ->selectRaw('ami_jadwal_id, COUNT(*) c')->groupBy('ami_jadwal_id')->pluck('c', 'ami_jadwal_id');
+
+        // Temuan yang SAYA buat/catat.
         $temuanSaya = AmiTemuan::with(['jadwal.auditiUnit'])
             ->where('temukan_oleh', $u->id)->latest('id')->get();
         $temuanOverdue = $temuanSaya->filter(fn ($t) => $t->isOverdueClosing())->count();
         $temuanOpen = $temuanSaya->where('status_tindak_lanjut', '!=', 'closed')->count();
+
+        // Ketua tim bila memimpin ≥1 jadwal di periode ini.
+        $isKetua = $jadwals->where('lead_auditor_id', $auditorId)->isNotEmpty();
+
+        // Banner "lanjutkan pekerjaan": jadwal pertama yang progresnya parsial (belum 100%), fallback jadwal pertama.
+        $heroJadwal = $jadwals->first(fn ($j) => $jadwalProg[$j->id]['total'] > 0 && $jadwalProg[$j->id]['pct'] < 100)
+            ?? $jadwals->first();
 
         $stats = [
             'jadwal'          => $jadwals->count(),
@@ -170,6 +206,7 @@ class Dashboard extends Component
         return view('livewire.dashboard-auditor', compact(
             'periodeAktif', 'jadwals', 'checklistBelum', 'checklistTotal',
             'temuanSaya', 'temuanOpen', 'temuanOverdue', 'stats',
+            'jadwalProg', 'temuanByJadwal', 'isKetua', 'heroJadwal', 'auditorId',
         ));
     }
 

@@ -59,6 +59,15 @@ class Index extends Component
         $this->deletingId = null;
     }
 
+    /** Toggle tampil ke publik (halaman /dokumen-publik). */
+    public function togglePublik(int $id): void
+    {
+        $f = FormulirSpmi::findOrFail($id);
+        abort_unless(auth()->user()->canManageDokumenUnit($f->unit_kerja_id), 403);
+        $f->update(['is_publik' => ! $f->is_publik]);
+        session()->flash('success', $f->is_publik ? 'Formulir ditampilkan ke publik.' : 'Formulir disembunyikan dari publik.');
+    }
+
     public function render(): \Illuminate\View\View
     {
         $formulirs = FormulirSpmi::with(['unitKerja', 'document'])

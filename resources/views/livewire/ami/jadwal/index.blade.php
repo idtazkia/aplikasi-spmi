@@ -23,29 +23,29 @@
     </div>
     @endif
 
+    @php $bisaKelola = auth()->user()->canPlanAmiPeriode($selectedPeriode); @endphp
+
     {{-- Header --}}
-    <div class="flex justify-between items-end gap-6 flex-wrap mb-6">
-        <div>
-            <span class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider" style="color:#DD650F;">
-                <span style="width:14px;height:1px;background:#F47920;display:inline-block;"></span>
-                Penjaminan Mutu · Audit Mutu Internal
+    <div class="flex justify-between items-end gap-6 flex-wrap mb-4">
+        <div class="flex flex-col gap-1 flex-1 min-w-[280px]">
+            <span class="inline-flex items-center gap-2 text-xs font-extrabold uppercase" style="color:#C65A0C;letter-spacing:0.1em;">
+                — Penjaminan Mutu · Audit Mutu Internal
             </span>
-            <h1 class="mt-1.5 text-[28px] font-semibold tracking-tight" style="color:#0E1F33;letter-spacing:-.02em;">
-                Jadwal <span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;color:#1A4F8A;">Audit</span>
+            <h1 class="text-[25px] font-extrabold leading-tight" style="color:#1F2C44;">
+                Jadwal <span style="color:#1E4699;">Audit</span>
             </h1>
-            <p class="text-sm mt-1" style="color:#5B6B7E;">@if($selectedPeriode) {{ $selectedPeriode->nama }} @else Pilih periode AMI @endif</p>
+            <p class="text-[13px]" style="color:#5B6B84;">{{ $selectedPeriode?->nama ?? 'Pilih periode AMI' }}</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2.5 flex-wrap">
             {{-- View toggle --}}
-            <div class="inline-flex items-center bg-slate-100 rounded-lg p-1">
-                <button wire:click="setView('list')" class="px-3 py-1.5 rounded text-xs font-semibold" style="{{ $viewMode === 'list' ? 'background:#fff;color:#2451a8;box-shadow:0 1px 2px rgba(0,0,0,0.05)' : 'color:#64748b' }}">List</button>
-                <button wire:click="setView('calendar')" class="px-3 py-1.5 rounded text-xs font-semibold" style="{{ $viewMode === 'calendar' ? 'background:#fff;color:#2451a8;box-shadow:0 1px 2px rgba(0,0,0,0.05)' : 'color:#64748b' }}">Kalender</button>
+            <div class="flex rounded-[10px] p-[3px] gap-0.5" style="background:#EDF0F5;">
+                <button wire:click="setView('list')" class="px-4 py-2 rounded-lg text-[12.5px] font-extrabold" style="{{ $viewMode === 'list' ? 'background:#fff;color:#1F2C44;box-shadow:0 1px 3px rgba(23,40,74,0.12)' : 'background:transparent;color:#8592A8' }}">List</button>
+                <button wire:click="setView('calendar')" class="px-4 py-2 rounded-lg text-[12.5px] font-extrabold" style="{{ $viewMode === 'calendar' ? 'background:#fff;color:#1F2C44;box-shadow:0 1px 3px rgba(23,40,74,0.12)' : 'background:transparent;color:#8592A8' }}">Kalender</button>
             </div>
-            @if(auth()->user()->canPlanAmiPeriode($selectedPeriode))
-            <a href="{{ route('ami.jadwal.create', ['periode' => $periode]) }}" @class(['flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium whitespace-nowrap', 'opacity-50 pointer-events-none' => !$periode])
-                style="background-color:#f07820">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                Tambah Jadwal
+            @if($bisaKelola)
+            <a href="{{ route('ami.jadwal.create', ['periode' => $periode]) }}" @class(['inline-flex items-center gap-1 text-white text-[13px] font-extrabold px-[18px] py-[11px] rounded-[11px] whitespace-nowrap', 'opacity-50 pointer-events-none' => !$periode])
+                style="background:#F5821F" onmouseover="this.style.background='#E1730F'" onmouseout="this.style.background='#F5821F'">
+                + Tambah Jadwal
             </a>
             @elseif($selectedPeriode && $selectedPeriode->status !== 'aktif')
             <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium" style="background:#f1f5f9;color:#64748b;" title="Penjadwalan hanya untuk periode berstatus Aktif">
@@ -56,36 +56,72 @@
         </div>
     </div>
 
-    {{-- Periode selector + filter --}}
+    @if(!$periode)
     <div class="bg-white border border-slate-200 rounded-xl p-4 mb-5">
-        <div class="flex flex-wrap gap-2 items-end">
-            <div class="flex-1 min-w-52">
-                <label class="block text-xs font-medium text-slate-700 mb-1.5">Periode AMI</label>
-                <select wire:model.live="periode" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
-                    <option value="">-- Pilih Periode --</option>
-                    @foreach($periodes as $p)
-                    <option value="{{ $p->id }}">{{ $p->nama }} ({{ ucfirst($p->status) }})</option>
-                    @endforeach
-                </select>
+        <label class="block text-xs font-medium text-slate-700 mb-1.5">Periode AMI</label>
+        <select wire:model.live="periode" class="w-full sm:w-96 px-3 py-2 border border-slate-300 rounded-lg text-sm">
+            <option value="">-- Pilih Periode --</option>
+            @foreach($periodes as $p)
+            <option value="{{ $p->id }}">{{ $p->nama }} ({{ ucfirst($p->status) }})</option>
+            @endforeach
+        </select>
+    </div>
+    @endif
+
+    @if($periode)
+    {{-- Stat cards (klik = filter status) --}}
+    <div class="mb-3.5" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+        @foreach($statCards as $sc)
+        @php $active = $filterStatus === $sc['key'] && $sc['key'] !== ''; @endphp
+        <button wire:click="setStatusFilter('{{ $sc['key'] }}')"
+            style="background:{{ $active ? '#EEF3FE' : '#fff' }};border:1.5px solid {{ $active ? '#2A5BD7' : '#E3E7F0' }};border-radius:13px;padding:13px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;text-align:left;width:100%"
+            onmouseover="this.style.borderColor='#A7C0F2'" onmouseout="this.style.borderColor='{{ $active ? '#2A5BD7' : '#E3E7F0' }}'">
+            <span style="width:8px;height:34px;border-radius:999px;background:{{ $sc['accent'] }};flex:none"></span>
+            <div style="display:flex;flex-direction:column;gap:1px;flex:1;min-width:0">
+                <span style="font-size:10.5px;font-weight:800;letter-spacing:0.07em;color:#8592A8">{{ $sc['label'] }}</span>
+                <span style="font-size:24px;font-weight:800;line-height:1.1;color:{{ $sc['valColor'] }}">{{ $sc['value'] }}</span>
             </div>
-            <div class="flex-1 min-w-44">
-                <label class="block text-xs font-medium text-slate-700 mb-1.5">Cari Auditi</label>
-                <input wire:model.live.debounce.300ms="search" type="text" placeholder="Cari unit auditi..."
-                    class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+        </button>
+        @endforeach
+    </div>
+
+    {{-- Toolbar: periode + cari + status + chip TIPE --}}
+    <div style="background:#fff;border:1px solid #E3E7F0;border-radius:13px;padding:12px 14px;display:flex;flex-direction:column;gap:10px" class="mb-3.5">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <select wire:model.live="periode" style="border:1px solid #D8DDE8;border-radius:10px;padding:9px 12px;font-size:12.5px;font-weight:700;color:#2A4064;background:#fff">
+                @foreach($periodes as $p)
+                <option value="{{ $p->id }}">{{ $p->nama }} ({{ ucfirst($p->status) }})</option>
+                @endforeach
+            </select>
+            <div style="position:relative;flex:1;min-width:220px">
+                <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#8592A8;font-size:13px">🔎</span>
+                <input wire:model.live.debounce.300ms="search" placeholder="Cari unit auditi…" style="width:100%;border:1px solid #D8DDE8;border-radius:10px;padding:9px 12px 9px 34px;font-size:13px;background:#FAFBFD">
             </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1.5">Status</label>
-                <select wire:model.live="filterStatus" class="px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-600">
-                    <option value="">Semua</option>
-                    <option value="terjadwal">Terjadwal</option>
-                    <option value="berlangsung">Berlangsung</option>
-                    <option value="selesai">Selesai</option>
-                    <option value="ditunda">Ditunda</option>
-                    <option value="dibatalkan">Dibatalkan</option>
-                </select>
-            </div>
+            <select wire:model.live="filterStatus" style="border:1px solid #D8DDE8;border-radius:10px;padding:9px 12px;font-size:12.5px;font-weight:700;color:#2A4064;background:#fff">
+                <option value="">Semua Status</option>
+                <option value="terjadwal">Terjadwal</option>
+                <option value="berlangsung">Berlangsung</option>
+                <option value="selesai">Selesai</option>
+                <option value="ditunda">Ditunda</option>
+                <option value="dibatalkan">Dibatalkan</option>
+            </select>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <span style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:#8592A8">TIPE:</span>
+            @foreach($tahapChips as $tc)
+            @php $tActive = $filterTahap === $tc['key']; @endphp
+            <button wire:click="setTahapFilter('{{ $tc['key'] }}')"
+                style="border:1px solid {{ $tActive ? '#1F3A73' : '#D8DDE8' }};background:{{ $tActive ? '#1F3A73' : '#fff' }};color:{{ $tActive ? '#fff' : '#44536E' }};font-size:12px;font-weight:700;padding:6px 13px;border-radius:999px;cursor:pointer">{{ $tc['label'] }} · {{ $tc['count'] }}</button>
+            @endforeach
+            <div style="flex:1"></div>
+            @if($search !== '' || $filterStatus !== '' || $filterTahap !== '')
+            <button wire:click="resetFilters" style="font-size:12px;font-weight:800;color:#1D4ED8;background:none;border:none;cursor:pointer">Reset filter ✕</button>
+            @endif
         </div>
     </div>
+
+    <div class="mb-3.5" style="font-size:12.5px;color:#5B6B84">Menampilkan <b>{{ $jadwals->total() ? $jadwals->firstItem().'–'.$jadwals->lastItem() : 0 }}</b> dari <b>{{ $jadwals->total() }}</b> data</div>
+    @endif
 
     @if(!$periode)
     <div class="flex flex-col items-center justify-center py-14 rounded-xl border border-dashed border-slate-300 bg-white">
@@ -94,90 +130,90 @@
         <p class="text-xs text-slate-400">Atau <a href="{{ route('ami.periode.index') }}" class="font-semibold" style="color:#2451a8">buat periode baru</a></p>
     </div>
     @elseif($viewMode === 'list')
-    {{-- List view --}}
-    <div class="space-y-3">
+    {{-- List view (gaya kartu mockup) --}}
+    <div style="display:flex;flex-direction:column;gap:10px">
         @forelse($jadwals as $j)
         @php
-            $statusColor = match($j->status) {
-                'terjadwal'   => ['#2451a8', '#edf2fb', '#1d4ed8', 'Terjadwal'],
-                'berlangsung' => ['#f07820', '#fff4ec', '#c2410c', 'Berlangsung'],
-                'selesai'     => ['#16a34a', '#dcfce7', '#15803d', 'Selesai'],
-                'ditunda'     => ['#a16207', '#fef9c3', '#a16207', 'Ditunda'],
-                'dibatalkan'  => ['#dc2626', '#fee2e2', '#dc2626', 'Dibatalkan'],
-                default       => ['#94a3b8', '#f1f5f9', '#64748b', '-'],
+            $sc = match($j->status) {
+                'terjadwal'   => ['fg' => '#1D4ED8', 'bg' => '#EEF3FE', 'bd' => '#2A5BD7', 'label' => 'Terjadwal'],
+                'berlangsung' => ['fg' => '#C65A0C', 'bg' => '#FDEBDA', 'bd' => '#F5821F', 'label' => 'Berlangsung'],
+                'selesai'     => ['fg' => '#137A3A', 'bg' => '#E1F5E8', 'bd' => '#18A24D', 'label' => 'Selesai'],
+                'ditunda'     => ['fg' => '#A16207', 'bg' => '#FEF9C3', 'bd' => '#CA8A04', 'label' => 'Ditunda'],
+                'dibatalkan'  => ['fg' => '#B91C1C', 'bg' => '#FEE2E2', 'bd' => '#DC2626', 'label' => 'Dibatalkan'],
+                default       => ['fg' => '#64748B', 'bg' => '#F1F5F9', 'bd' => '#94A3B8', 'label' => '-'],
             };
+            $tp = $j->tahap === 'kepatuhan'
+                ? ['fg' => '#5A3DBF', 'bg' => '#EFEAFB', 'label' => 'Kepatuhan']
+                : ['fg' => '#0B7C71', 'bg' => '#D8F2EF', 'label' => 'Kecukupan'];
+            $pr = $progress[$j->id] ?? ['total' => 0, 'pct' => 0];
+            $showProgress = in_array($j->status, ['berlangsung', 'selesai'], true);
+            $auditBtn = match($j->status) {
+                'selesai'     => ['label' => 'Lihat Hasil',      'bg' => '#ECEFF4', 'fg' => '#44536E'],
+                'berlangsung' => ['label' => 'Lanjutkan Audit',  'bg' => '#F5821F', 'fg' => '#fff'],
+                default       => ['label' => 'Mulai Audit',      'bg' => '#EEF3FE', 'fg' => '#1D4ED8'],
+            };
+            $pimpinanAuditi = $j->auditiUnit?->pimpinan();
         @endphp
-        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden hover:shadow-sm transition-shadow flex"
-             style="border-left:4px solid {{ $statusColor[0] }}">
-            {{-- Date badge --}}
-            <div class="flex-shrink-0 flex flex-col items-center justify-center px-5 py-4" style="background:{{ $statusColor[1] }};border-right:1px solid #f1f5f9">
-                <span class="text-[10px] font-bold tracking-wider uppercase" style="color:{{ $statusColor[2] }}">{{ $j->tanggal_pelaksanaan?->translatedFormat('M') }}</span>
-                <span class="text-2xl font-bold leading-none" style="color:{{ $statusColor[0] }}">{{ $j->tanggal_pelaksanaan?->format('d') }}</span>
-                <span class="text-[10px] mt-0.5 text-slate-500">{{ $j->tanggal_pelaksanaan?->format('Y') }}</span>
+        <div style="background:#fff;border:1px solid #E3E7F0;border-left:4px solid {{ $sc['bd'] }};border-radius:12px;padding:13px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"
+             onmouseover="this.style.boxShadow='0 4px 14px rgba(23,40,74,0.06)'" onmouseout="this.style.boxShadow='none'">
+
+            {{-- Date block --}}
+            <div style="width:52px;flex:none;text-align:center;display:flex;flex-direction:column">
+                <span style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;color:{{ $sc['bd'] }};text-transform:uppercase">{{ $j->tanggal_pelaksanaan?->translatedFormat('M') }}</span>
+                <span style="font-size:19px;font-weight:800;color:{{ $sc['bd'] }};line-height:1.1">{{ $j->tanggal_pelaksanaan?->format('d') }}</span>
+                <span style="font-size:9.5px;color:#8592A8">{{ $j->tanggal_pelaksanaan?->format('Y') }}</span>
             </div>
 
-            <div class="flex-1 px-5 py-4 min-w-0">
-                <div class="flex items-start justify-between gap-3">
-                    <div class="flex-1 min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap mb-1">
-                            <p class="font-semibold text-sm text-slate-800 truncate">{{ $j->auditiUnit?->nama_unit ?? '-' }}</p>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style="background:{{ $statusColor[1] }};color:{{ $statusColor[2] }}">{{ $statusColor[3] }}</span>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold" style="{{ $j->tahap === 'kepatuhan' ? 'background:#ede9fe;color:#6d28d9' : 'background:#e0f2fe;color:#0369a1' }}">{{ $j->tahap === 'kepatuhan' ? 'Kepatuhan' : 'Kecukupan' }}</span>
-                            @if($j->jam_mulai)
-                            <span class="text-xs text-slate-500">{{ substr($j->jam_mulai, 0, 5) }}@if($j->jam_selesai) – {{ substr($j->jam_selesai, 0, 5) }}@endif</span>
-                            @endif
-                        </div>
-                        <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 mb-1">
-                            @php $pimpinanAuditi = $j->auditiUnit?->pimpinan(); @endphp
-                            <span class="inline-flex items-center gap-1" title="Pimpinan unit auditi">
-                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2M7 7a4 4 0 108 0 4 4 0 00-8 0zm10 14v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
-                                Pimpinan Auditi: <span class="font-medium text-slate-600">{{ $pimpinanAuditi?->nama_lengkap ?? 'belum ditetapkan' }}</span>
-                            </span>
-                            @if($j->leadAuditor)
-                            <span class="inline-flex items-center gap-1">
-                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                                Lead: {{ $j->leadAuditor->user?->nama_lengkap ?? '-' }}
-                            </span>
-                            @endif
-                            @if($j->ruangan)
-                            <span class="inline-flex items-center gap-1">
-                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                {{ $j->ruangan }}
-                            </span>
-                            @endif
-                            <span>{{ count($j->scope_standar_ids ?? []) }} standar scope</span>
-                            <span>{{ $j->auditors->count() }} tim auditor</span>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-1 flex-shrink-0">
-                        @if(auth()->user()->canViewAmiPelaksanaan($j))
-                        <a href="{{ route('ami.pelaksanaan.show', $j) }}"
-                           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold" style="background:#fff4ec;color:#f07820;border:1px solid #fed7aa">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                            Audit
-                        </a>
-                        @endif
-                        @if(auth()->user()->canPlanAmiPeriode($j->periode))
-                        <a href="{{ route('ami.jadwal.edit', $j) }}" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50" title="Edit">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        </a>
-                        <button wire:click="confirmDelete({{ $j->id }})" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50" title="Hapus">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                        </button>
-                        @endif
-                    </div>
+            {{-- Main --}}
+            <div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:5px">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <span style="font-size:14.5px;font-weight:800;line-height:1.3;color:#1F2C44">{{ $j->auditiUnit?->nama_unit ?? '-' }}</span>
+                    <span style="font-size:10.5px;font-weight:800;color:{{ $sc['fg'] }};background:{{ $sc['bg'] }};padding:3px 10px;border-radius:999px">{{ $sc['label'] }}</span>
+                    <span style="font-size:10.5px;font-weight:800;color:{{ $tp['fg'] }};background:{{ $tp['bg'] }};padding:3px 10px;border-radius:999px">{{ $tp['label'] }}</span>
+                    @if($j->jam_mulai)
+                    <span style="font-size:11.5px;color:#8592A8">{{ substr($j->jam_mulai, 0, 5) }}@if($j->jam_selesai)–{{ substr($j->jam_selesai, 0, 5) }}@endif</span>
+                    @endif
                 </div>
+                <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12px;color:#5B6B84">
+                    <span>👤 <b style="color:#2A4064">{{ $pimpinanAuditi?->nama_lengkap ?? 'belum ditetapkan' }}</b></span>
+                    @if($j->leadAuditor)<span>Lead: {{ $j->leadAuditor->user?->nama_lengkap ?? '-' }}</span>@endif
+                    @if($j->ruangan)<span>📍 {{ $j->ruangan }}</span>@endif
+                    <span>{{ count($j->scope_standar_ids ?? []) }} standar scope</span>
+                    <span>{{ $j->auditors->count() }} tim auditor</span>
+                </div>
+                @if($showProgress)
+                <div style="display:flex;align-items:center;gap:8px;max-width:320px">
+                    <div style="flex:1;height:6px;border-radius:999px;background:#EDF0F5;overflow:hidden"><div style="width:{{ $pr['pct'] }}%;height:100%;background:{{ $pr['pct'] === 100 ? '#18A24D' : '#F5821F' }}"></div></div>
+                    <span style="font-size:11px;font-weight:700;color:#8592A8;white-space:nowrap">{{ $pr['pct'] }}% checklist dinilai</span>
+                </div>
+                @endif
+            </div>
+
+            {{-- Actions --}}
+            <div style="display:flex;gap:6px;align-items:center;flex:none">
+                @if(auth()->user()->canViewAmiPelaksanaan($j))
+                <a href="{{ route('ami.pelaksanaan.show', $j) }}"
+                   style="background:{{ $auditBtn['bg'] }};color:{{ $auditBtn['fg'] }};font-size:12px;font-weight:800;padding:8px 14px;border-radius:9px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap">📋 {{ $auditBtn['label'] }}</a>
+                @endif
+                @if(auth()->user()->canPlanAmiPeriode($j->periode))
+                <a href="{{ route('ami.jadwal.edit', $j) }}" title="Edit" style="width:32px;height:32px;border:1px solid #E3E7F0;background:#fff;border-radius:8px;color:#44536E;display:flex;align-items:center;justify-content:center"
+                   onmouseover="this.style.background='#EEF3FE';this.style.borderColor='#C9D7F5'" onmouseout="this.style.background='#fff';this.style.borderColor='#E3E7F0'">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                </a>
+                <button wire:click="confirmDelete({{ $j->id }})" title="Hapus" style="width:32px;height:32px;border:1px solid #E3E7F0;background:#fff;border-radius:8px;color:#B3261E;display:flex;align-items:center;justify-content:center;cursor:pointer"
+                   onmouseover="this.style.background='#FBE3E1';this.style.borderColor='#F3C1BD'" onmouseout="this.style.background='#fff';this.style.borderColor='#E3E7F0'">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+                @endif
             </div>
         </div>
         @empty
-        <div class="flex flex-col items-center justify-center py-14 rounded-xl border border-dashed border-slate-300 bg-white">
-            <p class="text-sm font-medium text-slate-500 mb-1">Belum ada jadwal audit di periode ini</p>
-            <p class="text-xs text-slate-400 mb-4">Tambahkan jadwal audit untuk unit kerja yang akan diaudit</p>
-            @if(auth()->user()->canPlanAmiPeriode($selectedPeriode))
-            <a href="{{ route('ami.jadwal.create', ['periode' => $periode]) }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium" style="background-color:#2451a8">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                Tambah Jadwal
-            </a>
+        <div style="border:1.5px dashed #C4CBDA;border-radius:13px;padding:32px;text-align:center;color:#5B6B84;font-size:13.5px">
+            @if($search !== '' || $filterStatus !== '' || $filterTahap !== '')
+            Tidak ada jadwal yang cocok. <button wire:click="resetFilters" style="font-weight:700;color:#1D4ED8;background:none;border:none;cursor:pointer">Tampilkan semua</button>
+            @else
+            <p class="font-medium mb-1" style="color:#44536E">Belum ada jadwal audit di periode ini</p>
+            <p class="text-xs" style="color:#8592A8">Tambahkan jadwal audit untuk unit kerja yang akan diaudit.</p>
             @endif
         </div>
         @endforelse

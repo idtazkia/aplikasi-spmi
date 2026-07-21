@@ -20,7 +20,7 @@
         <tr>
             <td>{{ $i + 1 }}</td>
             <td>{{ $t->jadwal?->auditiUnit?->nama_unit ?? '—' }}</td>
-            <td>{{ $t->kode_temuan ? '['.$t->kode_temuan.'] ' : '' }}{{ $t->deskripsi_temuan }}</td>
+            <td>[{{ $t->nomorPtk() }}] {{ $t->deskripsi_temuan }}</td>
             <td class="center">{{ in_array($t->kategori, ['observasi','aoc','ofi']) ? '✓' : '' }}</td>
             <td class="center">{{ $t->kategori === 'kts_minor' ? '✓' : '' }}</td>
             <td class="center">{{ $t->kategori === 'kts_major' ? '✓' : '' }}</td>

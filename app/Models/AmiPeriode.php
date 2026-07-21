@@ -15,7 +15,7 @@ class AmiPeriode extends Model
     protected $table = 'ami_periodes';
 
     protected $fillable = [
-        'tahun_akademik_id', 'nama', 'deskripsi',
+        'tahun_akademik_id', 'nama', 'deskripsi', 'kesimpulan_umum',
         'tanggal_mulai', 'tanggal_selesai', 'status',
         'sk_no', 'sk_tanggal', 'sk_document_id', 'ruang_lingkup', 'created_by',
         'opening_tanggal', 'opening_agenda', 'opening_notulen', 'opening_peserta', 'opening_at',
@@ -59,6 +59,13 @@ class AmiPeriode extends Model
         return $this->belongsTo(Document::class, 'sk_document_id');
     }
 
+    /** Dokumen korespondensi periode AMI (bisa banyak). Polimorfik via kolom kategori. */
+    public function korespondensiDocs()
+    {
+        return $this->morphMany(Document::class, 'kategori')
+            ->where('tipe', 'korespondensi_ami_periode')->latest('id');
+    }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -67,6 +74,12 @@ class AmiPeriode extends Model
     public function jadwals()
     {
         return $this->hasMany(AmiJadwal::class)->orderBy('tanggal_pelaksanaan');
+    }
+
+    /** Narasi laporan AMI per auditi (Temuan Positif & Kesimpulan Audit). */
+    public function laporanAuditis()
+    {
+        return $this->hasMany(AmiLaporanAuditi::class, 'ami_periode_id');
     }
 
     // ── Tim Auditor per Periode (analog SK) ──

@@ -182,7 +182,7 @@ class Index extends Component
 
     public function render(): \Illuminate\View\View
     {
-        $items = AkreditasiProdiAktif::prodi()->with(['programStudi', 'instrument', 'skDocument'])
+        $items = AkreditasiProdiAktif::prodi()->with(['programStudi', 'instrument', 'skDocument', 'sertifikatDocument'])
             ->when($this->search, fn($q) => $q->whereHas('programStudi', fn($s) => $s->where('nama', 'like', "%{$this->search}%")))
             ->when($this->filterProdi, fn($q) => $q->where('program_studi_id', $this->filterProdi))
             ->when($this->filterStatus, fn($q) => $q->where('status', $this->filterStatus))

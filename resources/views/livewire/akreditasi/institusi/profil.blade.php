@@ -116,6 +116,18 @@
                     <input wire:model="tanggal_sk_pendirian" type="date" @disabled(!$bisaKelola) class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
                 </div>
             </div>
+            <div class="lg:col-span-3 rounded-xl border border-slate-200 p-4" style="background:#f8fafc">
+                <h4 class="text-sm font-bold text-slate-700 mb-0.5">Publikasi Dokumen SPMI (Verifikasi Publik)</h4>
+                <p class="text-xs text-slate-500 mb-2">
+                    Halaman publik (Permendiktisaintek 39/2025):
+                    <a href="{{ route('publik.spmi') }}" target="_blank" rel="noopener" class="text-blue-600 underline font-medium">{{ url('/dokumen-publik') }}</a>
+                    — dokumen tampil publik jika ditandai <strong>Publik</strong> di menu Kebijakan/Manual/Formulir.
+                </p>
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" wire:model="standar_mutu_publik" @disabled(!$bisaKelola) class="rounded" style="accent-color:#2451a8">
+                    Tampilkan <strong>Katalog Standar Mutu</strong> (pernyataan &amp; indikator) di halaman publik
+                </label>
+            </div>
             @if($bisaKelola)
             <div class="flex items-center justify-end pt-2">
                 <button type="submit" class="px-5 py-2 rounded-lg text-white text-sm font-semibold" style="background:#2451a8">

@@ -16,16 +16,18 @@ class Login extends Component
     public function login(): void
     {
         $this->validate([
-            'email' => 'required|email',
+            'email' => 'required|string',
             'password' => 'required|min:6',
         ], [
-            'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
+            'email.required' => 'Username atau email wajib diisi.',
             'password.required' => 'Password wajib diisi.',
         ]);
 
-        if (!Auth::attempt(['email' => $this->email, 'password' => $this->password], $this->remember)) {
-            $this->addError('email', 'Email atau password salah.');
+        // Terima email ATAU username (nip): pakai kolom email bila mengandung "@", selain itu nip.
+        $field = str_contains($this->email, '@') ? 'email' : 'nip';
+
+        if (!Auth::attempt([$field => $this->email, 'password' => $this->password], $this->remember)) {
+            $this->addError('email', 'Username/email atau password salah.');
             return;
         }
 

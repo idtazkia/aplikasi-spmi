@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class AkreditasiInstrument extends Model
 {
-    protected $fillable = ['nama', 'kode', 'level', 'lembaga', 'skor_maksimal', 'grade_thresholds', 'deskripsi', 'is_active'];
+    protected $fillable = ['nama', 'kode', 'level', 'lembaga', 'skor_maksimal', 'grade_thresholds', 'metode_penilaian', 'gate_no_zero', 'deskripsi', 'is_active'];
 
     protected function casts(): array
     {
@@ -14,7 +14,14 @@ class AkreditasiInstrument extends Model
             'grade_thresholds' => 'array',
             'skor_maksimal' => 'decimal:2',
             'is_active' => 'boolean',
+            'gate_no_zero' => 'boolean',
         ];
+    }
+
+    /** Instrumen kualitatif gaya LAMEMBA (cacah poin melampaui + gerbang syarat perlu). */
+    public function isLamBiner(): bool
+    {
+        return ($this->metode_penilaian ?? 'weighted') === 'lam_biner';
     }
 
     public function criterias()

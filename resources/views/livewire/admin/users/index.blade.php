@@ -72,7 +72,7 @@
 
     {{-- Table --}}
     <div class="panel">
-        <table class="spmi-table">
+        <table class="spmi-table spmi-cards">
             <thead>
                 <tr>
                     <th>Pengguna</th>
@@ -103,8 +103,8 @@
                             </div>
                         </div>
                     </td>
-                    <td class="px-4 py-3 font-mono text-xs text-slate-500">{{ $user->nip ?? '—' }}</td>
-                    <td class="px-4 py-3 text-slate-600 text-xs">
+                    <td class="px-4 py-3 font-mono text-xs text-slate-500" data-label="NIP">{{ $user->nip ?? '—' }}</td>
+                    <td class="px-4 py-3 text-slate-600 text-xs" data-label="Unit Kerja">
                         @php $extra = $user->units->reject(fn($u) => (int) $u->id === (int) $user->unit_kerja_id); @endphp
                         <div>{{ $user->unitKerja?->nama_unit ?? '—' }}</div>
                         @if($extra->isNotEmpty())
@@ -115,7 +115,7 @@
                         </div>
                         @endif
                     </td>
-                    <td class="px-4 py-3">
+                    <td class="px-4 py-3" data-label="Role">
                         @foreach($user->roles as $role)
                         @php
                             $roleStyles = [
@@ -134,7 +134,7 @@
                         </span>
                         @endforeach
                     </td>
-                    <td class="px-4 py-3">
+                    <td class="px-4 py-3" data-label="Status">
                         @if($user->id !== auth()->id())
                         <button wire:click="toggleActive({{ $user->id }})"
                             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors
@@ -148,7 +148,7 @@
                         </span>
                         @endif
                     </td>
-                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <td class="px-4 py-3 text-right whitespace-nowrap" data-label="Aksi">
                         <button wire:click="openEdit({{ $user->id }})" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors" title="Edit">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                         </button>
@@ -313,7 +313,7 @@
                 <div class="rounded-lg p-3 text-sm" style="background:#f8fafc;border:1px solid #e2e8f0">
                     <p class="text-slate-600 mb-2">Unggah file <strong>CSV</strong> atau <strong>XLSX</strong> dengan kolom: <code class="text-xs">nama_lengkap; email; nip; unit; role; password</code>. <span class="text-xs text-slate-500">(CSV pakai pemisah titik-koma <strong>;</strong>)</span></p>
                     <ul class="text-xs text-slate-500 list-disc ml-4 space-y-0.5 mb-2">
-                        <li><strong>unit</strong> = kode atau nama unit kerja · <strong>role</strong> = admin / lpm / pimpinan_universitas / wakil_rektor / pimpinan_fakultas / pimpinan_prodi / pimpinan_unit / dosen / staf</li>
+                        <li><strong>unit</strong> = kode atau nama unit kerja · <strong>role</strong> = admin / lpm / pimpinan_universitas / wakil_rektor / pimpinan_fakultas / pimpinan_prodi / pimpinan_unit / dosen / staf / asesor_internal</li>
                         <li><strong>password</strong> opsional — bila kosong akan dibuat otomatis dan ditampilkan di ringkasan.</li>
                     </ul>
                     <button wire:click="downloadTemplate" class="inline-flex items-center gap-1.5 text-xs font-semibold" style="color:#2451a8">

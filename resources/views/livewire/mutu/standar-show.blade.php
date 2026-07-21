@@ -507,10 +507,37 @@
                         @endif
                     </div>
                 </div>
+
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1.5">Strategi Pelaksanaan</label>
                     <textarea wire:model="indStrategi" rows="2" placeholder="cth. Melakukan kajian dan sosialisasi regulasi terkait, memantau perubahannya secara berkala"
                         class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm resize-none"></textarea>
+                </div>
+
+                {{-- Referensi indikator (jadi saran/rujukan di penilaian auditor AMI) --}}
+                <div class="pt-1">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-sm font-medium" style="color:#6d28d9;">Referensi <span class="text-xs font-normal text-slate-400">(UU, Permendiktisaintek, BAN-PT, LAM, RIP, Renstra, dll — jadi saran saat penilaian auditor)</span></label>
+                        <button type="button" wire:click="addIndReferensi" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-white" style="background:#7c3aed;">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                            Tambah
+                        </button>
+                    </div>
+                    <div class="space-y-2">
+                        @forelse($indReferensi as $idx => $r)
+                        <div class="flex items-center gap-2" wire:key="indref-{{ $idx }}">
+                            <select wire:model="indReferensi.{{ $idx }}.jenis" class="w-40 flex-shrink-0 px-2 py-1.5 border border-slate-300 rounded-lg text-xs bg-white">
+                                @foreach(\App\Models\StandarPernyataan::LANDASAN_JENIS as $j)<option value="{{ $j }}">{{ $j }}</option>@endforeach
+                            </select>
+                            <input wire:model="indReferensi.{{ $idx }}.rincian" type="text" placeholder="cth. No. 39/2025 Pasal 5 ayat (2)" class="flex-1 min-w-0 px-3 py-1.5 border border-slate-300 rounded-lg text-xs">
+                            <button type="button" wire:click="removeIndReferensi({{ $idx }})" class="p-1.5 text-slate-400 hover:text-red-500 flex-shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                        @empty
+                        <p class="text-xs text-slate-400">Belum ada referensi. Klik "Tambah" untuk menautkan dasar aturan/rujukan.</p>
+                        @endforelse
+                    </div>
                 </div>
 
                 {{-- PIC Pelaksanaan per indikator (override; kosong = warisi PIC standar) --}}

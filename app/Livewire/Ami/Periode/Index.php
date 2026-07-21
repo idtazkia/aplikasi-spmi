@@ -3,15 +3,20 @@
 namespace App\Livewire\Ami\Periode;
 
 use App\Models\AmiPeriode;
+use App\Models\Document;
 use App\Models\TahunAkademik;
+use App\Services\DocumentService;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
 class Index extends Component
 {
     use WithPagination;
+    use WithFileUploads;
 
     public string $search       = '';
     public string $filterStatus = '';
@@ -27,6 +32,10 @@ class Index extends Component
     public ?string $tanggal_selesai  = null;
     public string $status            = 'draft';
     public string $sk_no             = '';
+
+    // Upload dokumen: SK (1 file) + Korespondensi (banyak file), PDF.
+    public $sk_file = null;
+    public array $korespondensi_files = [];
 
     public bool $showDeleteModal = false;
     public ?int $deletingId      = null;
@@ -46,7 +55,7 @@ class Index extends Component
     {
         abort_unless(auth()->user()->can('ami.view'), 403);
         $this->resetValidation();
-        $this->reset(['editingId', 'nama', 'deskripsi', 'sk_no']);
+        $this->reset(['editingId', 'nama', 'deskripsi', 'sk_no', 'sk_file', 'korespondensi_files']);
         $aktifTa = TahunAkademik::aktif();
         $this->tahun_akademik_id = $aktifTa?->id;
         $this->tanggal_mulai = now()->format('Y-m-d');
@@ -58,6 +67,7 @@ class Index extends Component
     public function openEdit(int $id): void
     {
         $this->resetValidation();
+        $this->reset(['sk_file', 'korespondensi_files']);
         $p = AmiPeriode::findOrFail($id);
         $this->editingId         = $id;
         $this->tahun_akademik_id = $p->tahun_akademik_id;
@@ -70,7 +80,7 @@ class Index extends Component
         $this->showModal = true;
     }
 
-    public function save(): void
+    public function save(DocumentService $service): void
     {
         abort_unless(auth()->user()->can('ami.view'), 403);
         $this->validate([
@@ -81,6 +91,11 @@ class Index extends Component
             'tanggal_selesai'   => 'required|date|after_or_equal:tanggal_mulai',
             'status'            => 'required|in:draft,aktif,selesai,dibatalkan',
             'sk_no'             => 'nullable|string|max:100',
+            'sk_file'                 => 'nullable|file|mimes:pdf|max:20480',
+            'korespondensi_files'     => 'nullable|array|max:20',
+            'korespondensi_files.*'   => 'file|mimes:pdf|max:20480',
+        ], [], [
+            'sk_file' => 'SK', 'korespondensi_files.*' => 'korespondensi',
         ]);
 
         $data = [
@@ -94,15 +109,69 @@ class Index extends Component
         ];
 
         if ($this->editingId) {
-            AmiPeriode::findOrFail($this->editingId)->update($data);
-            session()->flash('success', 'Periode AMI berhasil diperbarui.');
+            $periode = AmiPeriode::findOrFail($this->editingId);
+            $periode->update($data);
+            $pesan = 'diperbarui';
         } else {
             $data['created_by'] = auth()->id();
-            AmiPeriode::create($data);
-            session()->flash('success', 'Periode AMI berhasil ditambah.');
+            $periode = AmiPeriode::create($data);
+            $pesan = 'ditambah';
         }
 
+        // SK (1 file) — ganti bila ada unggahan baru (hapus SK lama).
+        if ($this->sk_file) {
+            $doc = $service->upload($this->sk_file, [
+                'nama'       => 'SK Periode AMI: ' . $periode->nama,
+                'tipe'       => 'sk_ami_periode',
+                'no_dokumen' => $periode->sk_no,
+            ], $periode);
+            $lama = $periode->skDocument;
+            $periode->update(['sk_document_id' => $doc->id]);
+            $this->hapusDoc($lama);
+        }
+
+        // Korespondensi (banyak file) — ditambahkan.
+        foreach ($this->korespondensi_files as $f) {
+            if (! $f) continue;
+            $service->upload($f, [
+                'nama' => 'Korespondensi AMI: ' . ($f->getClientOriginalName() ?: $periode->nama),
+                'tipe' => 'korespondensi_ami_periode',
+            ], $periode);
+        }
+
+        session()->flash('success', "Periode AMI berhasil {$pesan}.");
+        $this->reset(['sk_file', 'korespondensi_files']);
         $this->showModal = false;
+    }
+
+    /** Hapus 1 dokumen korespondensi milik periode yang diedit. */
+    public function hapusKorespondensi(int $docId): void
+    {
+        abort_unless(auth()->user()->can('ami.view'), 403);
+        $doc = Document::where('id', $docId)
+            ->where('tipe', 'korespondensi_ami_periode')
+            ->where('kategori_type', AmiPeriode::class)
+            ->where('kategori_id', $this->editingId)
+            ->first();
+        $this->hapusDoc($doc);
+    }
+
+    /** Hapus SK periode yang diedit. */
+    public function hapusSk(): void
+    {
+        abort_unless(auth()->user()->can('ami.view'), 403);
+        if (! $this->editingId) return;
+        $periode = AmiPeriode::findOrFail($this->editingId);
+        $doc = $periode->skDocument;
+        $periode->update(['sk_document_id' => null]);
+        $this->hapusDoc($doc);
+    }
+
+    private function hapusDoc(?Document $doc): void
+    {
+        if (! $doc) return;
+        Storage::disk('public')->delete($doc->file_path);
+        $doc->delete();
     }
 
     public function confirmDelete(int $id): void
@@ -144,6 +213,11 @@ class Index extends Component
             ->withCount(['jadwals', 'jadwals as jadwals_selesai_count' => fn($q) => $q->where('status', 'selesai')])
             ->where('status', 'aktif')->orderByDesc('tanggal_mulai')->first();
 
-        return view('livewire.ami.periode.index', compact('periodes', 'tahunAkademiks', 'aktifPeriode'));
+        // Dokumen (SK + korespondensi) periode yang sedang diedit — untuk ditampilkan di modal.
+        $editDocs = ($this->showModal && $this->editingId)
+            ? AmiPeriode::with(['skDocument', 'korespondensiDocs'])->find($this->editingId)
+            : null;
+
+        return view('livewire.ami.periode.index', compact('periodes', 'tahunAkademiks', 'aktifPeriode', 'editDocs'));
     }
 }

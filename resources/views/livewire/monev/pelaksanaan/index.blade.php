@@ -23,7 +23,13 @@
             <h1 class="mt-1.5 text-[28px] font-semibold tracking-tight" style="color:#0E1F33;letter-spacing:-.02em;">
                 Pelaksanaan <span style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-weight:400;color:#1A4F8A;">Monev</span>
             </h1>
-            <p class="text-sm mt-1" style="color:#5B6B7E;">@if($selectedPeriode) {{ $selectedPeriode->nama }} @else Pilih periode @endif</p>
+            <p class="text-sm mt-1 flex items-center gap-2 flex-wrap" style="color:#5B6B7E;">
+                @if($selectedPeriode)
+                    @php $jc = $selectedPeriode->jenisColor(); @endphp
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold" style="background:{{ $jc[0] }};color:{{ $jc[1] }}">{{ $selectedPeriode->jenisLabel() }}</span>
+                    {{ $selectedPeriode->nama }}
+                @else Pilih periode @endif
+            </p>
         </div>
         @can('monev.manage')
         <a href="{{ route('monev.pelaksanaan.create', ['periode' => $periode]) }}" @class(['flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium', 'opacity-50 pointer-events-none' => !$periode])

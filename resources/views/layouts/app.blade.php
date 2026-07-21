@@ -6,7 +6,7 @@
     <title>{{ config('app.name') }} — @yield('title', 'Dashboard')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
-    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    {{-- ApexCharts DIHAPUS: 621KB render-blocking di <head> tiap halaman, TAK dipakai (chart pakai Chart.js via @push per-halaman). --}}
     <style>
         /* Sidebar nav items */
         .nav-item {
@@ -56,12 +56,74 @@
         /* Border abu Tailwind → cream brand (selaras palet dashboard) */
         main .border-slate-200 { border-color: #E4E2DB; }
         main .border-slate-100 { border-color: #EEECE4; }
+        /* Fallback pra-Alpine: di mobile sidebar tersembunyi agar tak berkedip menutupi konten */
+        @media (max-width: 1023px) {
+            aside[data-sidebar]:not([data-ready]) { transform: translateX(-100%); }
+        }
+        [x-cloak] { display: none !important; }
+
+        /* ── Safety-net responsif (Fase 2): berlaku global untuk area konten ── */
+        @media (max-width: 640px) {
+            /* Tabel padat → bisa digeser horizontal (scroll bersih); sel TAK wrap agar kolom teks
+               tidak terjepit jadi tinggi/berantakan saat width:100% memaksa muat. */
+            main table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
+            main table td, main table th { white-space: nowrap; }
+            /* Grid berkolom banyak yang BELUM diberi breakpoint responsif → ciutkan agar tak meluber.
+               (Grid yang sudah punya sm:/md:/lg:/xl:grid-cols dibiarkan sesuai desain penulisnya.) */
+            main [class*="grid-cols-3"]:not([class*="sm:grid-cols"]):not([class*="md:grid-cols"]):not([class*="lg:grid-cols"]):not([class*="xl:grid-cols"]),
+            main [class*="grid-cols-4"]:not([class*="sm:grid-cols"]):not([class*="md:grid-cols"]):not([class*="lg:grid-cols"]):not([class*="xl:grid-cols"]) {
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            }
+            main [class*="grid-cols-5"]:not([class*="sm:grid-cols"]):not([class*="md:grid-cols"]):not([class*="lg:grid-cols"]):not([class*="xl:grid-cols"]),
+            main [class*="grid-cols-6"]:not([class*="sm:grid-cols"]):not([class*="md:grid-cols"]):not([class*="lg:grid-cols"]):not([class*="xl:grid-cols"]),
+            main [class*="grid-cols-11"], main [class*="grid-cols-12"] {
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            }
+            /* Cegah elemen lebar-tetap membuat halaman geser tak sengaja */
+            main img, main svg, main video { max-width: 100%; }
+            /* Field filter/pencarian lebar (min-w-40..64) → penuh & menumpuk di mobile.
+               (min-w-0 = pola truncation, sengaja TIDAK disentuh.) */
+            main .min-w-40, main .min-w-44, main .min-w-48, main .min-w-52,
+            main .min-w-56, main .min-w-60, main .min-w-64 { min-width: 100% !important; }
+            /* Baris kartu "konten | tombol aksi" (pakai items-start) → tumpuk di mobile agar
+               tombol pindah ke bawah, tak berdesakan. Header/toolbar (items-center) TAK terpengaruh.
+               align-items:stretch supaya anak mengisi lebar penuh (bukan menyempit ke konten). */
+            main .flex.items-start.justify-between { flex-direction: column; align-items: stretch; }
+            /* Tabel data opt-in `.spmi-cards` → tiap baris jadi KARTU (label:nilai) di mobile,
+               ganti scroll horizontal yang menyembunyikan kolom penting. */
+            main table.spmi-cards { display:block; width:100%; white-space:normal; overflow:visible; }
+            main table.spmi-cards thead { display:none; }
+            main table.spmi-cards tbody { display:block; }
+            main table.spmi-cards tr { display:block; background:#fff; border:1px solid #E4E2DB; border-radius:12px; margin-bottom:10px; overflow:hidden; }
+            main table.spmi-cards td { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:8px 14px !important; border:0 !important; border-bottom:1px solid #F1F0EA !important; text-align:right; white-space:normal; }
+            main table.spmi-cards td:last-child { border-bottom:0 !important; }
+            main table.spmi-cards td::before { content:attr(data-label); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#8592A8; text-align:left; flex:none; white-space:nowrap; }
+            main table.spmi-cards td:first-child { display:block; text-align:left; background:#FAFBFE; border-bottom:1px solid #EEECE4 !important; padding:11px 14px !important; }
+            main table.spmi-cards td:first-child::before { display:none; }
+            main table.spmi-cards td[colspan] { display:block; text-align:center; }
+            main table.spmi-cards td[colspan]::before { display:none; }
+        }
     </style>
 </head>
-<body class="min-h-screen" style="background:#FAFAF7; font-family:'Lexend Deca',system-ui,sans-serif;" x-data="{ sidebarOpen: true }">
+<body class="min-h-screen" style="background:#FAFAF7; font-family:'Lexend Deca',system-ui,sans-serif;"
+      x-data="{
+          desktop: window.matchMedia('(min-width:1024px)').matches,
+          sidebarOpen: window.matchMedia('(min-width:1024px)').matches,
+          init() {
+              this.$el.querySelector('aside[data-sidebar]')?.setAttribute('data-ready','');
+              window.matchMedia('(min-width:1024px)').addEventListener('change', e => {
+                  this.desktop = e.matches;
+                  this.sidebarOpen = e.matches;
+              });
+          }
+      }">
+
+    <!-- ====== BACKDROP (mobile saat drawer terbuka) ====== -->
+    <div x-show="sidebarOpen && !desktop" x-transition.opacity @click="sidebarOpen = false"
+         class="fixed inset-0 z-40 bg-black/50 lg:hidden" style="display:none"></div>
 
     <!-- ====== SIDEBAR ====== -->
-    <aside class="fixed top-0 left-0 z-40 h-screen w-64 flex flex-col transition-transform"
+    <aside data-sidebar class="fixed top-0 left-0 z-50 h-screen w-64 flex flex-col transition-transform"
            style="background:#1A3978; border-right:1px solid #15306a;"
            :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
 
@@ -75,10 +137,16 @@
                 <p class="text-white text-sm font-bold leading-tight tracking-tight">SPMI Tazkia</p>
                 <p class="text-xs" style="color:rgba(255,255,255,0.45);">Penjaminan Mutu Internal</p>
             </div>
+            {{-- Tombol tutup drawer (mobile) --}}
+            <button @click="sidebarOpen = false" class="ml-auto p-1.5 rounded-lg text-white/70 hover:bg-white/10 lg:hidden" aria-label="Tutup menu">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
         </div>
 
         <!-- Navigation -->
-        <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
+        {{-- Di mobile: tutup drawer saat sebuah tautan menu ditekan (bukan tombol grup collapse) --}}
+        <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-3 space-y-0.5"
+             @click="if (!desktop && $event.target.closest('a')) sidebarOpen = false">
 
             <!-- Dashboard -->
             <a href="{{ route('dashboard') }}"
@@ -89,7 +157,11 @@
                 Dashboard
             </a>
 
-            {{-- Disposisi (semua pengguna) --}}
+            {{-- Konteks aktif: di Mode Auditor, sembunyikan menu operasional (Disposisi + unit) — fokus ke AMI. --}}
+            @php $ctxMode = auth()->user()->hasMultipleContexts() ? auth()->user()->activeMode() : null; @endphp
+
+            {{-- Disposisi (semua pengguna, KECUALI mode auditor) --}}
+            @if($ctxMode !== 'auditor')
             @php $disposisiAktif = auth()->user()->disposisiMasuk()->whereIn('status', ['ditugaskan','dikerjakan'])->count(); @endphp
             <a href="{{ route('disposisi.index') }}"
                class="nav-item {{ request()->routeIs('disposisi.*') ? 'active' : '' }}">
@@ -101,9 +173,7 @@
                 <span class="ml-auto inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[10px] font-bold text-white" style="background:#f07820">{{ $disposisiAktif }}</span>
                 @endif
             </a>
-
-            {{-- Konteks aktif: di Mode Auditor, sembunyikan menu operasional unit (fokus ke AMI). --}}
-            @php $ctxMode = auth()->user()->hasMultipleContexts() ? auth()->user()->activeMode() : null; @endphp
+            @endif
 
             @if($ctxMode !== 'auditor')
             @can('visi_misi.view')
@@ -119,20 +189,28 @@
 
             @endcan
 
-            @can('dokumen.view')
-            <!-- Dokumen -->
+            {{-- Pusat Arsip — terbuka untuk SEMUA role; isi dokumen di-scope per unit --}}
             <a href="{{ route('dokumen.library') }}"
                class="nav-item {{ request()->routeIs('dokumen.*') ? 'active' : '' }}">
                 <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                 </svg>
-                Dokumen
+                Pusat Arsip
             </a>
 
+            {{-- Master Referensi — standalone, di bawah Pusat Arsip (lihat: rip.view) --}}
+            @can('rip.view')
+            <a href="{{ route('referensi.index') }}"
+               class="nav-item {{ request()->routeIs('referensi.*') ? 'active' : '' }}">
+                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+                Master Referensi
+            </a>
             @endcan
 
             @can('dokumen.view')
-            <!-- Dokumen Mutu SPMI -->
+            <!-- Perangkat SPMI -->
             <div x-data="{ open: {{ (request()->routeIs('dokumen-mutu.*') || request()->routeIs('mutu.standar.*')) ? 'true' : 'false' }} }">
                 <button @click="open = !open"
                         class="nav-item w-full justify-between">
@@ -140,7 +218,7 @@
                         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>
                         </svg>
-                        <span>Dokumen Mutu</span>
+                        <span>Perangkat SPMI</span>
                     </div>
                     <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
                          class="transition-transform" :class="open ? 'rotate-180' : ''" style="opacity:0.5">
@@ -156,12 +234,6 @@
                        class="nav-sub {{ request()->routeIs('dokumen-mutu.manual.*') ? 'active' : '' }}">
                         Manual SPMI
                     </a>
-                    @can('standar_mutu.view')
-                    <a href="{{ route('mutu.standar.index') }}"
-                       class="nav-sub {{ request()->routeIs('mutu.standar.*') ? 'active' : '' }}">
-                        Standar Mutu
-                    </a>
-                    @endcan
                     <a href="{{ route('dokumen-mutu.formulir.index') }}"
                        class="nav-sub {{ request()->routeIs('dokumen-mutu.formulir.*') ? 'active' : '' }}">
                         Formulir SPMI
@@ -171,9 +243,9 @@
 
             @endcan
 
-            @canany(['rip.view','renstra.view','renop.view'])
+            @canany(['rip.view','renstra.view','renop.view','standar_mutu.view'])
             <!-- Perencanaan -->
-            <div x-data="{ open: {{ request()->routeIs('perencanaan.*') ? 'true' : 'false' }} }">
+            <div x-data="{ open: {{ (request()->routeIs('perencanaan.*') || request()->routeIs('mutu.standar.*')) ? 'true' : 'false' }} }">
                 <button @click="open = !open"
                         class="nav-item w-full justify-between">
                     <div class="flex items-center gap-2.5">
@@ -191,6 +263,7 @@
                     @foreach([
                         ['route' => 'perencanaan.rip.index',    'pattern' => 'perencanaan.rip.*',    'label' => 'RIP',     'perm' => 'rip.view'],
                         ['route' => 'perencanaan.renstra.index','pattern' => 'perencanaan.renstra.*','label' => 'Renstra', 'perm' => 'renstra.view'],
+                        ['route' => 'mutu.standar.index',       'pattern' => 'mutu.standar.*',       'label' => 'Standar Mutu', 'perm' => 'standar_mutu.view'],
                         ['route' => 'perencanaan.renop.index',  'pattern' => 'perencanaan.renop.*',  'label' => 'Renop',   'perm' => 'renop.view'],
                         ['route' => 'perencanaan.roadmap',      'pattern' => 'perencanaan.roadmap',  'label' => 'Roadmap', 'perm' => 'renstra.view'],
                     ] as $item)
@@ -206,9 +279,8 @@
 
             @endcan
 
-            @canany(['standar_mutu.view','sasaran_mutu.view'])
-            <!-- Sasaran Mutu -->
             @can('sasaran_mutu.view')
+            <!-- Sasaran Mutu -->
             <a href="{{ route('mutu.sasaran.index') }}"
                class="nav-item {{ request()->routeIs('mutu.sasaran.*') ? 'active' : '' }}">
                 <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
@@ -218,11 +290,9 @@
             </a>
             @endcan
 
-            @endcan
-
             @canany(['monev.view','survei.view','tracer.view'])
             <!-- Monev -->
-            <div x-data="{ open: {{ request()->routeIs('monev.*') || request()->routeIs('survei.*') || request()->routeIs('tracer.*') ? 'true' : 'false' }} }">
+            <div x-data="{ open: {{ request()->routeIs('monev.*') || request()->routeIs('survei.*') || request()->routeIs('tracer.*') || request()->routeIs('dampak-tridarma.*') ? 'true' : 'false' }} }">
                 <button @click="open = !open" class="nav-item w-full justify-between">
                     <div class="flex items-center gap-2.5">
                         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
@@ -244,6 +314,9 @@
                     </a>
                     <a href="{{ route('monev.monitoring') }}" class="nav-sub {{ request()->routeIs('monev.monitoring') ? 'active' : '' }}">
                         Monitoring Pengisian
+                    </a>
+                    <a href="{{ route('dampak-tridarma.index') }}" class="nav-sub {{ request()->routeIs('dampak-tridarma.*') ? 'active' : '' }}">
+                        Dampak Tridarma
                     </a>
                     @endcan
                     @can('survei.view')
@@ -302,6 +375,13 @@
                         {{ auth()->user()->canManageAmi() ? 'Temuan & RTL' : (auth()->user()->can('ami.audit') ? 'Temuan Audit' : 'Tindak Lanjut (RTL)') }}
                         @endif
                     </a>
+                    {{-- Ketua tim auditor: menulis Kesimpulan/Narasi Audit unit yang ia pimpin (LPM punya menu Laporan AMI penuh). --}}
+                    @if($ctxMode !== 'unit' && ! auth()->user()->can('ami.view') && auth()->user()->isKetuaAuditor())
+                    <a href="{{ route('ami.laporan.narasi') }}"
+                       class="nav-sub {{ request()->routeIs('ami.laporan.narasi') ? 'active' : '' }}">
+                        Kesimpulan Audit
+                    </a>
+                    @endif
                     @if($ctxMode !== 'unit')
                     @can('ami.view')
                     <a href="{{ route('ami.laporan.index') }}"
@@ -411,6 +491,12 @@
                        class="nav-sub {{ request()->routeIs('akreditasi.master.*') ? 'active' : '' }}">
                         Master Akreditasi Prodi
                     </a>
+                    @can('akreditasi.manage')
+                    <a href="{{ route('akreditasi.matriks') }}"
+                       class="nav-sub {{ request()->routeIs('akreditasi.matriks') ? 'active' : '' }}">
+                        Matriks Penilaian LAM
+                    </a>
+                    @endcan
                     <a href="{{ route('akreditasi.institusi.index') }}"
                        class="nav-sub {{ request()->routeIs('akreditasi.institusi.index') ? 'active' : '' }}">
                         Akreditasi Institusi
@@ -584,23 +670,23 @@
     </aside>
 
     <!-- ====== MAIN ====== -->
-    <div class="transition-all duration-300" :class="sidebarOpen ? 'ml-64' : 'ml-0'">
+    <div class="transition-all duration-300" :class="(desktop && sidebarOpen) ? 'ml-64' : 'ml-0'">
 
         <!-- Topbar -->
         <header class="sticky top-0 z-30 bg-white" style="border-bottom:1px solid #E4E2DB;">
-            <div class="flex items-center justify-between px-6 py-3.5">
+            <div class="flex items-center justify-between px-4 sm:px-6 py-3.5">
 
                 <!-- Left: toggle + breadcrumb -->
-                <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
                     <button @click="sidebarOpen = !sidebarOpen"
-                            class="p-1.5 rounded-lg transition-colors hover:bg-gray-100"
-                            style="color:#5B6B7E;">
+                            class="p-1.5 rounded-lg transition-colors hover:bg-gray-100 flex-shrink-0"
+                            style="color:#5B6B7E;" aria-label="Buka/tutup menu">
                         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
                         </svg>
                     </button>
-                    <nav class="flex items-center gap-1.5 text-sm" style="color:#5B6B7E;">
-                        <a href="{{ route('dashboard') }}" class="hover:text-gray-900 transition-colors font-medium">SPMI</a>
+                    <nav class="flex items-center gap-1.5 text-sm min-w-0 overflow-hidden whitespace-nowrap" style="color:#5B6B7E;">
+                        <a href="{{ route('dashboard') }}" class="hover:text-gray-900 transition-colors font-medium flex-shrink-0">SPMI</a>
                         @yield('breadcrumb')
                     </nav>
                 </div>
@@ -633,12 +719,39 @@
         </header>
 
         <!-- Page Content -->
-        <main class="px-8 py-7 pb-16">
+        <main class="px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-16">
             {{ $slot }}
         </main>
     </div>
 
     @livewireScripts
     @stack('scripts')
+
+    {{-- Pertahankan posisi scroll sidebar antar-navigasi (reload penuh & wire:navigate) --}}
+    <script>
+        (function () {
+            var KEY = '__sbScroll';
+            var save = function () {
+                var nav = document.getElementById('sidebar-nav');
+                if (nav) sessionStorage.setItem(KEY, nav.scrollTop);
+            };
+            var restore = function () {
+                var nav = document.getElementById('sidebar-nav');
+                var v = sessionStorage.getItem(KEY);
+                if (nav && v !== null) nav.scrollTop = parseInt(v, 10);
+            };
+            // Simpan posisi setiap kali sidebar di-scroll (capture: tangkap scroll elemen dalam).
+            document.addEventListener('scroll', function (e) {
+                if (e.target && e.target.id === 'sidebar-nav') save();
+            }, true);
+            // Simpan juga tepat sebelum berpindah/menutup halaman.
+            window.addEventListener('beforeunload', save);
+            document.addEventListener('livewire:navigating', save);
+            // Pulihkan saat halaman dimuat (reload penuh) & setelah wire:navigate.
+            document.addEventListener('livewire:navigated', restore);
+            document.addEventListener('DOMContentLoaded', restore);
+            if (document.readyState !== 'loading') restore();
+        })();
+    </script>
 </body>
 </html>

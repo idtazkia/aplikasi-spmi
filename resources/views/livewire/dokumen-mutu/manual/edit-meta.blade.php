@@ -87,6 +87,30 @@
                 </div>
             </div>
 
+            {{-- Upload SK --}}
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden" style="border-left:4px solid #f07820">
+                <div class="px-5 py-3 border-b border-slate-100" style="background:#fff4ec">
+                    <h3 class="text-sm font-bold" style="color:#f07820">Upload SK (opsional)</h3>
+                </div>
+                <div class="px-5 py-4">
+                    @if($manual->document)
+                    <div class="mb-3 flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200 text-sm">
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        <span class="text-slate-700">SK saat ini: <span class="font-medium">{{ $manual->document->nama }}</span></span>
+                    </div>
+                    @endif
+                    <input wire:model="sk_file" type="file" accept=".pdf,.doc,.docx"
+                        class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                    <p class="mt-1 text-xs text-slate-400">PDF/Word, maks 25MB. Bila diunggah, akan menggantikan SK sebelumnya.</p>
+                    @error('sk_file') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+
+                    <div wire:loading wire:target="sk_file" class="mt-2 text-xs text-slate-500 flex items-center gap-1.5">
+                        <svg class="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
+                        Mengunggah...
+                    </div>
+                </div>
+            </div>
+
             {{-- Ruang Lingkup --}}
             <div class="bg-white rounded-xl border border-slate-200 overflow-hidden" style="border-left:4px solid #2451a8">
                 <div class="px-5 py-3 border-b border-slate-100" style="background:#f8faff">

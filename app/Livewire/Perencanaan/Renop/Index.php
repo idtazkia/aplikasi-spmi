@@ -110,8 +110,13 @@ class Index extends Component
             session()->flash('success', "Renop \"{$this->nama}\" berhasil diperbarui.");
         } else {
             $data['created_by'] = auth()->id();
-            Renop::create($data);
-            session()->flash('success', "Renop \"{$this->nama}\" berhasil ditambahkan.");
+            $renop = Renop::create($data);
+            // Otomatis tarik butir dari indikator Standar Mutu + Sasaran Strategis Renstra yang jadi tanggung jawab unit.
+            $jmlStandar = $renop->generateButirDariIndikator();
+            $jmlRenstra = $renop->generateButirDariSasaranStrategis();
+            $jml = $jmlStandar + $jmlRenstra;
+            session()->flash('success', "Renop \"{$this->nama}\" berhasil ditambahkan"
+                . ($jml > 0 ? " dengan {$jmlStandar} butir dari indikator Standar Mutu dan {$jmlRenstra} butir dari Sasaran Strategis Renstra." : "."));
         }
 
         $this->showModal = false;

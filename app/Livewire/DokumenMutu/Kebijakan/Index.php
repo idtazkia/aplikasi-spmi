@@ -4,14 +4,17 @@ namespace App\Livewire\DokumenMutu\Kebijakan;
 
 use App\Models\KebijakanSpmi;
 use App\Models\UnitKerja;
+use App\Services\DocumentService;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
 class Index extends Component
 {
     use WithPagination;
+    use WithFileUploads;
 
     public string $search       = '';
     public string $filterUnit   = '';
@@ -23,6 +26,7 @@ class Index extends Component
     public ?int   $newUnitKerjaId   = null;
     public ?string $newTanggalTerbit = null;
     public ?string $newTanggalBerlaku = null;
+    public $newSkFile = null;
 
     public bool $showDeleteModal = false;
     public ?int $deletingId      = null;
@@ -37,14 +41,14 @@ class Index extends Component
     {
         abort_unless(auth()->user()->can('dokumen.manage'), 403);
         $this->resetValidation();
-        $this->reset(['newJudul', 'newNoDokumen', 'newUnitKerjaId', 'newTanggalTerbit', 'newTanggalBerlaku']);
+        $this->reset(['newJudul', 'newNoDokumen', 'newUnitKerjaId', 'newTanggalTerbit', 'newTanggalBerlaku', 'newSkFile']);
         $this->newUnitKerjaId    = auth()->user()->unit_kerja_id;
         $this->newTanggalTerbit  = now()->format('Y-m-d');
         $this->newTanggalBerlaku = now()->format('Y-m-d');
         $this->showCreateModal = true;
     }
 
-    public function create(): void
+    public function create(DocumentService $service): void
     {
         $u = auth()->user();
         abort_unless($u->can('dokumen.manage'), 403);
@@ -57,6 +61,7 @@ class Index extends Component
             'newUnitKerjaId'     => 'required|exists:unit_kerjas,id',
             'newTanggalTerbit'   => 'required|date',
             'newTanggalBerlaku'  => 'required|date|after_or_equal:newTanggalTerbit',
+            'newSkFile'          => 'nullable|file|max:25600|mimes:pdf,doc,docx',
         ], [
             'newJudul.required'           => 'Judul wajib diisi.',
             'newNoDokumen.required'       => 'Nomor dokumen wajib diisi.',
@@ -64,6 +69,8 @@ class Index extends Component
             'newUnitKerjaId.required'     => 'Unit kerja wajib dipilih.',
             'newTanggalTerbit.required'   => 'Tanggal terbit wajib diisi.',
             'newTanggalBerlaku.required'  => 'Tanggal berlaku wajib diisi.',
+            'newSkFile.max'               => 'Ukuran file SK maksimal 25MB.',
+            'newSkFile.mimes'             => 'Format file SK harus PDF, Word (.doc/.docx).',
         ]);
 
         $k = KebijakanSpmi::create([
@@ -77,6 +84,17 @@ class Index extends Component
             'versi'           => '1.0',
             'created_by'      => auth()->id(),
         ]);
+
+        if ($this->newSkFile) {
+            $doc = $service->upload($this->newSkFile, [
+                'nama'          => 'SK ' . $this->newJudul,
+                'tipe'          => 'sk',
+                'no_dokumen'    => $this->newNoDokumen,
+                'unit_kerja_id' => $this->newUnitKerjaId,
+                'status'        => 'approved',
+            ], $k);
+            $k->update(['document_id' => $doc->id]);
+        }
 
         session()->flash('success', "Kebijakan \"{$this->newJudul}\" berhasil dibuat. Silakan edit untuk mengisi konten.");
         $this->showCreateModal = false;
@@ -112,6 +130,15 @@ class Index extends Component
         }
         $this->showDeleteModal = false;
         $this->deletingId = null;
+    }
+
+    /** Toggle tampil ke publik (halaman /dokumen-publik). */
+    public function togglePublik(int $id): void
+    {
+        $k = KebijakanSpmi::findOrFail($id);
+        abort_unless(auth()->user()->canManageDokumenUnit($k->unit_kerja_id), 403);
+        $k->update(['is_publik' => ! $k->is_publik]);
+        session()->flash('success', $k->is_publik ? 'Kebijakan ditampilkan ke publik.' : 'Kebijakan disembunyikan dari publik.');
     }
 
     public function render(): \Illuminate\View\View

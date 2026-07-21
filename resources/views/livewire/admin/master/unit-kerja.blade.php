@@ -38,7 +38,7 @@
 
     {{-- Tabel --}}
     <div class="bg-white rounded-xl overflow-hidden" style="border:1px solid #E4E2DB;">
-        <table class="w-full text-sm">
+        <table class="w-full text-sm spmi-cards">
             <thead>
                 <tr style="background:#FAFAF7;border-bottom:1px solid #EEECE4;">
                     <th class="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider" style="color:#8594A6;">Nama Unit</th>
@@ -66,16 +66,16 @@
                             <span class="font-medium" style="color:#0E1F33;">{{ $unit->nama_unit }}</span>
                             @if($unit->parent)<span class="block text-[11px]" style="color:#94a3b8;">↳ di bawah {{ $unit->parent->nama_unit }}</span>@endif
                         </td>
-                        <td class="px-4 py-2.5">@include('livewire.admin.master._tipe-badge', ['tipe' => $unit->tipe_unit])</td>
-                        <td class="px-4 py-2.5 font-mono text-xs" style="color:#94a3b8;">{{ $unit->kode ?? '—' }}</td>
-                        <td class="px-4 py-2.5">
+                        <td class="px-4 py-2.5" data-label="Tipe">@include('livewire.admin.master._tipe-badge', ['tipe' => $unit->tipe_unit])</td>
+                        <td class="px-4 py-2.5 font-mono text-xs" style="color:#94a3b8;" data-label="Kode">{{ $unit->kode ?? '—' }}</td>
+                        <td class="px-4 py-2.5" data-label="Status">
                             <button wire:click="toggleActive({{ $unit->id }})"
                                 class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors {{ $unit->is_active ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-slate-100 text-slate-500 hover:bg-slate-200' }}">
                                 <span class="w-1.5 h-1.5 rounded-full {{ $unit->is_active ? 'bg-green-500' : 'bg-slate-400' }}"></span>
                                 {{ $unit->is_active ? 'Aktif' : 'Nonaktif' }}
                             </button>
                         </td>
-                        <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                        <td class="px-4 py-2.5 text-right whitespace-nowrap" data-label="Aksi">
                             <button wire:click="openEdit({{ $unit->id }})" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors" title="Edit">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                             </button>

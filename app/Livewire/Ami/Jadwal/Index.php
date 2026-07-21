@@ -19,6 +19,7 @@ class Index extends Component
 
     public string $search       = '';
     public string $filterStatus = '';
+    public string $filterTahap  = '';     // '' | kepatuhan | kecukupan
     public string $viewMode     = 'list'; // list | calendar
 
     public bool $showDeleteModal = false;
@@ -34,7 +35,28 @@ class Index extends Component
 
     public function updatingSearch(): void { $this->resetPage(); }
     public function updatingFilterStatus(): void { $this->resetPage(); }
+    public function updatingFilterTahap(): void { $this->resetPage(); }
     public function updatingPeriode(): void { $this->resetPage(); }
+
+    /** Kartu statistik = filter status (toggle; 'all'/'' membersihkan). */
+    public function setStatusFilter(string $status): void
+    {
+        $this->filterStatus = ($status === '' || $this->filterStatus === $status) ? '' : $status;
+        $this->resetPage();
+    }
+
+    /** Chip tipe = filter tahap. */
+    public function setTahapFilter(string $tahap): void
+    {
+        $this->filterTahap = $tahap;
+        $this->resetPage();
+    }
+
+    public function resetFilters(): void
+    {
+        $this->reset(['search', 'filterStatus', 'filterTahap']);
+        $this->resetPage();
+    }
 
     public function confirmDelete(int $id): void
     {
@@ -68,16 +90,53 @@ class Index extends Component
         $u = auth()->user();
         $auditorId = $u->canPlanAmi() ? null : $u->auditor()->value('id');
 
-        $jadwals = AmiJadwal::with(['periode', 'auditiUnit', 'leadAuditor.user', 'auditors.user'])
+        // Query dasar (scope auditor + periode) — dipakai ulang untuk daftar, stat, & chip tipe.
+        $base = fn() => AmiJadwal::query()
             ->when($auditorId !== null, fn($q) => $q->where(fn($w) => $w
                 ->where('lead_auditor_id', $auditorId)
                 ->orWhereHas('auditors', fn($a) => $a->where('auditors.id', $auditorId))))
             ->when($this->periode, fn($q) => $q->where('ami_periode_id', $this->periode))
-            ->when($this->search, fn($q) => $q->whereHas('auditiUnit', fn($qq) => $qq->where('nama_unit', 'like', "%{$this->search}%")))
+            ->when($this->search, fn($q) => $q->whereHas('auditiUnit', fn($qq) => $qq->where('nama_unit', 'like', "%{$this->search}%")));
+
+        $jadwals = $base()
+            ->with(['periode', 'auditiUnit', 'leadAuditor.user', 'auditors.user',
+                    'checklists:id,ami_jadwal_id,standar_mutu_id,status_pemenuhan'])
             ->when($this->filterStatus, fn($q) => $q->where('status', $this->filterStatus))
+            ->when($this->filterTahap, fn($q) => $q->where('tahap', $this->filterTahap))
             ->orderBy('tanggal_pelaksanaan')
             ->orderBy('jam_mulai')
             ->paginate(15);
+
+        // Hitungan status (kartu statistik) — lintas-filter: ikut tahap, TIDAK ikut status.
+        $statusCounts = (clone ($base()))
+            ->when($this->filterTahap, fn($q) => $q->where('tahap', $this->filterTahap))
+            ->selectRaw('status, COUNT(*) c')->groupBy('status')->pluck('c', 'status');
+        $statCards = [
+            ['key' => '',            'label' => 'TOTAL JADWAL', 'value' => (int) $statusCounts->sum(), 'accent' => '#1E4699', 'valColor' => '#1F2C44'],
+            ['key' => 'selesai',     'label' => 'SELESAI',      'value' => (int) ($statusCounts['selesai'] ?? 0),     'accent' => '#18A24D', 'valColor' => '#137A3A'],
+            ['key' => 'berlangsung', 'label' => 'BERLANGSUNG',  'value' => (int) ($statusCounts['berlangsung'] ?? 0), 'accent' => '#F5821F', 'valColor' => '#C65A0C'],
+            ['key' => 'terjadwal',   'label' => 'TERJADWAL',    'value' => (int) ($statusCounts['terjadwal'] ?? 0),   'accent' => '#2A5BD7', 'valColor' => '#1D4ED8'],
+        ];
+
+        // Hitungan tahap (chip TIPE) — lintas-filter: ikut status, TIDAK ikut tahap.
+        $tahapCounts = (clone ($base()))
+            ->when($this->filterStatus, fn($q) => $q->where('status', $this->filterStatus))
+            ->selectRaw('tahap, COUNT(*) c')->groupBy('tahap')->pluck('c', 'tahap');
+        $tahapChips = [
+            ['key' => '',          'label' => 'Semua',     'count' => (int) $tahapCounts->sum()],
+            ['key' => 'kepatuhan', 'label' => 'Kepatuhan', 'count' => (int) ($tahapCounts['kepatuhan'] ?? 0)],
+            ['key' => 'kecukupan', 'label' => 'Kecukupan', 'count' => (int) ($tahapCounts['kecukupan'] ?? 0)],
+        ];
+
+        // Progres "% checklist dinilai" per baris halaman ini (dibatasi scope standar jadwal).
+        $progress = [];
+        foreach ($jadwals as $j) {
+            $scope = $j->scope_standar_ids ?? [];
+            $items = empty($scope) ? $j->checklists : $j->checklists->whereIn('standar_mutu_id', $scope);
+            $total = $items->count();
+            $dinilai = $items->where('status_pemenuhan', '!=', 'belum_dinilai')->count();
+            $progress[$j->id] = ['total' => $total, 'pct' => $total > 0 ? (int) round($dinilai / $total * 100) : 0];
+        }
 
         $allJadwalsInPeriode = collect();
         if ($this->viewMode === 'calendar' && $this->periode) {
@@ -92,7 +151,8 @@ class Index extends Component
         $selectedPeriode = $this->periode ? AmiPeriode::find($this->periode) : null;
 
         return view('livewire.ami.jadwal.index', compact(
-            'jadwals', 'allJadwalsInPeriode', 'periodes', 'selectedPeriode'
+            'jadwals', 'allJadwalsInPeriode', 'periodes', 'selectedPeriode',
+            'statCards', 'tahapChips', 'progress'
         ));
     }
 }

@@ -15,7 +15,7 @@ class Rtm extends Model
     protected $table = 'rtms';
 
     protected $fillable = [
-        'tahun_akademik_id', 'nama', 'tanggal', 'jam_mulai', 'jam_selesai',
+        'tahun_akademik_id', 'unit_kerja_id', 'nama', 'tanggal', 'jam_mulai', 'jam_selesai',
         'tempat', 'deskripsi', 'agenda', 'notulen', 'input_review',
         'notulen_document_id', 'dokumentasi_document_id',
         'status', 'pemimpin_rapat_id', 'created_by',
@@ -29,12 +29,23 @@ class Rtm extends Model
 
     public function getActivitylogOptions(): LogOptions
     {
-        return LogOptions::defaults()->logOnly(['nama', 'tanggal', 'status'])->logOnlyDirty();
+        return LogOptions::defaults()->logOnly(['nama', 'tanggal', 'status', 'unit_kerja_id'])->logOnlyDirty();
     }
 
     public function tahunAkademik()
     {
         return $this->belongsTo(TahunAkademik::class);
+    }
+
+    public function unitKerja()
+    {
+        return $this->belongsTo(UnitKerja::class);
+    }
+
+    /** Level RTM ini: Universitas (unit_kerja_id null) atau nama unit. */
+    public function levelLabel(): string
+    {
+        return $this->unit_kerja_id === null ? 'Universitas' : ($this->unitKerja?->nama_unit ?? '-');
     }
 
     public function pemimpinRapat()

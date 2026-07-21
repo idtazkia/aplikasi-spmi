@@ -75,13 +75,21 @@
     </div>
 
     {{-- ── Roadmap Fase ── --}}
-    @if ($fases->count())
     <div class="mb-6">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-            <div style="width:4px;height:18px;border-radius:2px;background:#2451a8"></div>
-            <h2 style="font-size:13px;font-weight:700;color:#5B6B7E;text-transform:uppercase;letter-spacing:.08em">Roadmap Pengembangan</h2>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:8px">
+                <div style="width:4px;height:18px;border-radius:2px;background:#2451a8"></div>
+                <h2 style="font-size:13px;font-weight:700;color:#5B6B7E;text-transform:uppercase;letter-spacing:.08em">Roadmap Pengembangan</h2>
+            </div>
+            @can('rip.manage')
+            <button wire:click="openFaseCreate" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold" style="background:#f07820">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Tambah Fase
+            </button>
+            @endcan
         </div>
 
+        @if ($fases->count())
         {{-- Timeline strip --}}
         <div class="relative mb-5">
             {{-- connector line --}}
@@ -164,57 +172,106 @@
                   </div>
                 </div>
               </div>
+              @can('rip.manage')
+              <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                <button wire:click="openFaseEdit({{ $fase->id }})" title="Edit fase"
+                    style="display:grid;place-items:center;width:30px;height:30px;border-radius:8px;border:1px solid {{ $aktif ? 'rgba(255,255,255,0.25)' : '#E4E2DB' }};background:{{ $aktif ? 'rgba(255,255,255,0.12)' : '#fff' }};color:{{ $aktif ? '#fff' : '#5B6B7E' }}">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                </button>
+                <button wire:click="confirmDeleteFase({{ $fase->id }})" title="Hapus fase"
+                    style="display:grid;place-items:center;width:30px;height:30px;border-radius:8px;border:1px solid {{ $aktif ? 'rgba(255,255,255,0.25)' : '#F3D0D0' }};background:{{ $aktif ? 'rgba(255,255,255,0.12)' : '#fff' }};color:{{ $aktif ? '#fff' : '#B3261E' }}">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+              @endcan
             </div>
 
-            {{-- card body: 2-col --}}
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0">
-
-              {{-- Arah Strategis --}}
-              <div style="padding:16px 20px;border-right:1px solid #EEECE4">
+            {{-- card body: Arah Strategis (dgn Target bersarang) + Target Fase --}}
+            <div style="padding:16px 20px">
                 <div style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8594A6;margin-bottom:12px;display:flex;align-items:center;gap:6px">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A3978" stroke-width="2.5"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-                    Arah Strategis
+                    Arah Strategis &amp; Target
                 </div>
-                <ol style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px">
-                  @foreach ($fase->arah_strategis ?? [] as $i => $arah)
-                  <li style="display:flex;align-items:flex-start;gap:9px">
-                    <span style="flex-shrink:0;width:20px;height:20px;border-radius:6px;background:#EAF0F7;color:#1A3978;font-size:10px;font-weight:800;display:grid;place-items:center;margin-top:1px;border:1px solid #d0e0f0">{{ $i + 1 }}</span>
-                    <span style="font-size:12.5px;color:#334155;line-height:1.55">{{ $arah }}</span>
-                  </li>
-                  @endforeach
-                  @if (empty($fase->arah_strategis))
-                  <li style="font-size:12px;color:#C4C4C4;font-style:italic">Belum ada arah strategis</li>
-                  @endif
-                </ol>
-              </div>
+                @forelse ($fase->arah_strategis ?? [] as $i => $itm)
+                  @php
+                    $arahText = is_array($itm) ? ($itm['arah'] ?? '') : $itm;
+                    $targets  = is_array($itm) ? array_filter((array)($itm['target'] ?? [])) : [];
+                    $justis   = is_array($itm) ? (array)($itm['justifikasi'] ?? []) : [];
+                  @endphp
+                  <div style="margin-bottom:{{ $loop->last ? '0' : '14px' }}">
+                    <div style="display:flex;align-items:flex-start;gap:9px">
+                      <span style="flex-shrink:0;width:20px;height:20px;border-radius:6px;background:#EAF0F7;color:#1A3978;font-size:10px;font-weight:800;display:grid;place-items:center;margin-top:1px;border:1px solid #d0e0f0">{{ $i + 1 }}</span>
+                      <span style="font-size:12.5px;font-weight:600;color:#0E1F33;line-height:1.55">{{ $arahText }}</span>
+                    </div>
+                    @if (!empty($targets))
+                    <ul style="list-style:none;padding:0;margin:7px 0 0 29px;display:flex;flex-direction:column;gap:5px">
+                      @foreach ($targets as $t)
+                      <li style="display:flex;align-items:flex-start;gap:7px">
+                        <svg style="flex-shrink:0;margin-top:3px" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        <span style="font-size:12px;color:#475569;line-height:1.5">{{ $t }}</span>
+                      </li>
+                      @endforeach
+                    </ul>
+                    @endif
+                    @if (!empty($justis))
+                    <div style="margin:8px 0 0 29px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+                      <span style="font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#9AA7B8">Justifikasi:</span>
+                      @foreach ($justis as $ju)
+                        @php
+                          $rid = is_array($ju) ? ($ju['referensi_id'] ?? null) : $ju;
+                          $ref = $rid ? ($referensiMap[$rid] ?? null) : null;
+                          $cat = is_array($ju) ? trim((string)($ju['catatan'] ?? '')) : '';
+                        @endphp
+                        @if ($ref)
+                        <a href="{{ $ref->hrefTujuan() ?: '#' }}" @if($ref->hrefTujuan()) target="_blank" rel="noopener" @endif
+                           title="{{ $ref->jenisLabel() }}{{ $cat ? ' — '.$cat : '' }}"
+                           style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:#1A4F8A;background:#EEF4FB;border:1px solid #D6E4F5;border-radius:999px;padding:3px 9px;max-width:100%">
+                           <svg width="11" height="11" style="flex-shrink:0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ \Illuminate\Support\Str::limit($ref->judul, 40) }}</span>
+                        </a>
+                        @endif
+                      @endforeach
+                    </div>
+                    @endif
+                  </div>
+                @empty
+                  <p style="font-size:12px;color:#C4C4C4;font-style:italic">Belum ada arah strategis</p>
+                @endforelse
 
-              {{-- Indikator --}}
-              <div style="padding:16px 20px">
-                <div style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8594A6;margin-bottom:12px;display:flex;align-items:center;gap:6px">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A3978" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                    Target {{ $fase->tahun_akhir }}
+                @if (!empty($fase->indikator))
+                <div style="margin-top:16px;padding-top:14px;border-top:1px dashed #EEECE4">
+                  <div style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8594A6;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1A3978" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                      Target Fase {{ $fase->tahun_akhir }}
+                  </div>
+                  <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px">
+                    @foreach ($fase->indikator as $ind)
+                    <li style="display:flex;align-items:flex-start;gap:9px">
+                      <span style="flex-shrink:0;width:20px;height:20px;border-radius:6px;background:#EAF0F7;display:grid;place-items:center;margin-top:1px;border:1px solid #d0e0f0">
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#1A3978" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                      </span>
+                      <span style="font-size:12.5px;color:#334155;line-height:1.55">{{ $ind }}</span>
+                    </li>
+                    @endforeach
+                  </ul>
                 </div>
-                <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px">
-                  @foreach ($fase->indikator ?? [] as $ind)
-                  <li style="display:flex;align-items:flex-start;gap:9px">
-                    <span style="flex-shrink:0;width:20px;height:20px;border-radius:6px;background:#EAF0F7;display:grid;place-items:center;margin-top:1px;border:1px solid #d0e0f0">
-                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#1A3978" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                    </span>
-                    <span style="font-size:12.5px;color:#334155;line-height:1.55">{{ $ind }}</span>
-                  </li>
-                  @endforeach
-                  @if (empty($fase->indikator))
-                  <li style="font-size:12px;color:#C4C4C4;font-style:italic">Belum ada indikator</li>
-                  @endif
-                </ul>
-              </div>
-
+                @endif
             </div>
           </div>
         @endforeach
         </div>
+        @else
+        <div style="background:#fff;border:1px dashed #C4CBDA;border-radius:14px;padding:32px;text-align:center">
+            <p style="font-size:13px;color:#8594A6">Belum ada fase pengembangan.</p>
+            @can('rip.manage')
+            <button wire:click="openFaseCreate" class="inline-flex items-center gap-1.5 px-4 py-2 mt-3 rounded-lg text-white text-sm font-semibold" style="background:#f07820">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Tambah Fase Pertama
+            </button>
+            @endcan
+        </div>
+        @endif
     </div>
-    @endif
 
     {{-- ── Renstra ── --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 mt-8">
@@ -450,6 +507,173 @@
                     class="flex-1 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors">
                     Hapus
                 </button>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── Fase Modal (Fase, Arah Strategis, Target) ── --}}
+    <div x-data x-show="$wire.showFaseModal" x-transition.opacity
+         class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+        <div class="absolute inset-0 bg-black/50" @click="$wire.showFaseModal = false"></div>
+        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col" @click.stop>
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+                <h3 class="font-semibold text-slate-800">{{ $editingFaseId ? 'Edit Fase' : 'Tambah Fase' }}</h3>
+                <button @click="$wire.showFaseModal = false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form wire:submit="saveFase" class="px-6 py-5 space-y-4 overflow-y-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1.5">No. Fase <span class="text-red-500">*</span></label>
+                        <input wire:model="f_nomor" type="number" min="1" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('f_nomor') border-red-400 @enderror">
+                        @error('f_nomor') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-sm font-medium text-slate-700 mb-1.5">Nama Fase <span class="text-red-500">*</span></label>
+                        <input wire:model="f_nama" type="text" placeholder="cth. Fase I" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('f_nama') border-red-400 @enderror">
+                        @error('f_nama') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Tema</label>
+                    <input wire:model="f_tema" type="text" placeholder="cth. Digital Transformation and Islamic Foundation" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1.5">Tahun Awal <span class="text-red-500">*</span></label>
+                        <input wire:model="f_tahun_awal" type="number" placeholder="2025" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('f_tahun_awal') border-red-400 @enderror">
+                        @error('f_tahun_awal') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1.5">Tahun Akhir <span class="text-red-500">*</span></label>
+                        <input wire:model="f_tahun_akhir" type="number" placeholder="2029" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('f_tahun_akhir') border-red-400 @enderror">
+                        @error('f_tahun_akhir') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    {{-- Arah Strategis dengan Target bersarang (1 arah → banyak target) --}}
+                    <div class="rounded-lg border border-slate-200 p-3">
+                        <div class="flex items-start justify-between mb-3 gap-2">
+                            <div>
+                                <label class="text-sm font-semibold text-slate-700">Arah Strategis &amp; Target</label>
+                                <p class="text-xs text-slate-400">Tiap arah strategis bisa punya beberapa target.</p>
+                            </div>
+                            <button type="button" wire:click="addArah" class="text-xs font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap">+ Tambah Arah</button>
+                        </div>
+                        <div class="space-y-3">
+                            @forelse($f_arah as $i => $a)
+                            <div class="rounded-lg border border-slate-100 p-3" style="background:#f8fafc" wire:key="arah-{{ $i }}">
+                                <div class="flex items-start gap-2">
+                                    <span class="mt-1.5 w-5 h-5 flex-shrink-0 grid place-items-center rounded text-[11px] font-bold" style="background:#EAF0F7;color:#1A3978;border:1px solid #d0e0f0">{{ $i + 1 }}</span>
+                                    <textarea wire:model="f_arah.{{ $i }}.arah" rows="2" placeholder="Arah strategis…" class="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm resize-y bg-white"></textarea>
+                                    <button type="button" wire:click="removeArah({{ $i }})" title="Hapus arah ini" class="mt-1.5 p-1 text-red-500 hover:bg-red-100 rounded">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                    </button>
+                                </div>
+                                <div class="mt-2 ml-7 space-y-1.5">
+                                    <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Target arah ini</p>
+                                    @foreach(($a['target'] ?? []) as $j => $t)
+                                    <div class="flex items-center gap-2" wire:key="arah-{{ $i }}-t-{{ $j }}">
+                                        <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="#16a34a" stroke-width="2.5" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                                        <input wire:model="f_arah.{{ $i }}.target.{{ $j }}" type="text" placeholder="Target…" class="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
+                                        <button type="button" wire:click="removeTarget({{ $i }}, {{ $j }})" class="p-1 text-red-400 hover:bg-red-50 rounded">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                        </button>
+                                    </div>
+                                    @endforeach
+                                    <button type="button" wire:click="addTarget({{ $i }})" class="text-xs font-semibold text-blue-600 hover:text-blue-800">+ Tambah target</button>
+                                </div>
+
+                                {{-- Justifikasi (opsional) dari Master Referensi --}}
+                                <div class="mt-3 ml-7 pt-2.5 border-t border-dashed border-slate-200 space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <p class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Justifikasi <span class="normal-case font-normal text-slate-400">(opsional — dari Master Referensi)</span></p>
+                                        @if($referensiOptions->isNotEmpty())
+                                        <button type="button" wire:click="addJustifikasi({{ $i }})" class="text-xs font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap">+ Justifikasi</button>
+                                        @endif
+                                    </div>
+                                    @if($referensiOptions->isEmpty())
+                                    <p class="text-[11px] text-amber-600">Belum ada data di <span class="font-medium">Master Referensi</span>. Tambahkan dulu lewat menu Master Referensi untuk bisa memilih justifikasi.</p>
+                                    @else
+                                        @foreach(($a['justifikasi'] ?? []) as $k => $ju)
+                                        <div class="flex items-start gap-2" wire:key="arah-{{ $i }}-j-{{ $k }}">
+                                            <svg class="w-3.5 h-3.5 flex-shrink-0 mt-2.5" fill="none" stroke="#1A4F8A" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                                            <div class="flex-1 space-y-1 min-w-0">
+                                                <select wire:model="f_arah.{{ $i }}.justifikasi.{{ $k }}.referensi_id" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
+                                                    <option value="">— pilih referensi —</option>
+                                                    @foreach($referensiOptions as $ro)
+                                                    <option value="{{ $ro->id }}">{{ $ro->judul }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <input wire:model="f_arah.{{ $i }}.justifikasi.{{ $k }}.catatan" type="text" placeholder="Catatan (opsional)…" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white">
+                                            </div>
+                                            <button type="button" wire:click="removeJustifikasi({{ $i }}, {{ $k }})" title="Hapus justifikasi" class="mt-1.5 p-1 text-red-400 hover:bg-red-50 rounded">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                            </button>
+                                        </div>
+                                        @endforeach
+                                    @endif
+                                </div>
+                            </div>
+                            @empty
+                            <p class="text-xs text-slate-400 italic">Belum ada arah. Klik "+ Tambah Arah".</p>
+                            @endforelse
+                        </div>
+                    </div>
+
+                    {{-- Target Fase (menyeluruh, tidak terikat satu arah) --}}
+                    <div class="rounded-lg border border-slate-200 p-3">
+                        <div class="flex items-start justify-between mb-2 gap-2">
+                            <div>
+                                <label class="text-sm font-semibold text-slate-700">Target Fase {{ $f_tahun_akhir ?: '' }} <span class="text-slate-400 font-normal">(opsional)</span></label>
+                                <p class="text-xs text-slate-400">Capaian menyeluruh fase yang tidak terikat satu arah tertentu.</p>
+                            </div>
+                            <button type="button" wire:click="addIndikator" class="text-xs font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap">+ Tambah</button>
+                        </div>
+                        <div class="space-y-2">
+                            @forelse($f_indikator as $i => $ind)
+                            <div class="flex items-start gap-2" wire:key="ind-{{ $i }}">
+                                <span class="mt-2 text-xs font-bold text-slate-400 w-4">{{ $i + 1 }}</span>
+                                <textarea wire:model="f_indikator.{{ $i }}" rows="2" placeholder="Target menyeluruh fase…" class="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm resize-y"></textarea>
+                                <button type="button" wire:click="removeIndikator({{ $i }})" class="mt-1.5 p-1 text-red-500 hover:bg-red-50 rounded">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                            @empty
+                            <p class="text-xs text-slate-400 italic">Belum ada. Klik "+ Tambah".</p>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">
+                    <button type="button" @click="$wire.showFaseModal = false" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium text-white rounded-lg" style="background-color:#2451a8" wire:loading.attr="disabled" wire:target="saveFase">
+                        <span wire:loading.remove wire:target="saveFase">Simpan Fase</span>
+                        <span wire:loading wire:target="saveFase">Menyimpan…</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- Delete Fase Confirmation --}}
+    <div x-data x-show="$wire.showDeleteFaseModal" x-transition.opacity
+         class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+        <div class="absolute inset-0 bg-black/50" @click="$wire.showDeleteFaseModal = false"></div>
+        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-sm p-6" @click.stop>
+            <div class="flex items-center justify-center w-12 h-12 rounded-full bg-red-100 mx-auto mb-4">
+                <svg class="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </div>
+            <h3 class="text-center font-semibold text-slate-800 mb-2">Hapus Fase?</h3>
+            <p class="text-center text-sm text-slate-500 mb-6">
+                "<span class="font-medium text-slate-700">{{ $deletingFaseName }}</span>" beserta arah strategis &amp; target-nya akan dihapus permanen.
+            </p>
+            <div class="flex gap-3">
+                <button @click="$wire.showDeleteFaseModal = false" class="flex-1 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
+                <button wire:click="deleteFase" class="flex-1 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg">Hapus</button>
             </div>
         </div>
     </div>

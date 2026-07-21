@@ -4,6 +4,7 @@ namespace App\Livewire\Pengendalian\Rtm;
 
 use App\Models\Rtm;
 use App\Models\TahunAkademik;
+use App\Models\UnitKerja;
 use App\Models\User;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -14,6 +15,7 @@ class Form extends Component
     public ?Rtm $rtm = null;
 
     public ?int    $tahun_akademik_id = null;
+    public ?int    $unit_kerja_id     = null;
     public string  $nama              = '';
     public ?string $tanggal           = null;
     public ?string $jam_mulai         = null;
@@ -26,10 +28,13 @@ class Form extends Component
 
     public function mount(?Rtm $rtm = null): void
     {
-        abort_unless(auth()->user()->can('pengendalian.manage'), 403);
+        $user = auth()->user();
+
         if ($rtm) {
+            abort_unless($user->canManageRtmUnit($rtm->unit_kerja_id), 403);
             $this->rtm = $rtm;
             $this->tahun_akademik_id = $this->rtm->tahun_akademik_id;
+            $this->unit_kerja_id     = $this->rtm->unit_kerja_id;
             $this->nama              = $this->rtm->nama;
             $this->tanggal           = $this->rtm->tanggal?->format('Y-m-d');
             $this->jam_mulai         = $this->rtm->jam_mulai;
@@ -40,6 +45,9 @@ class Form extends Component
             $this->status            = $this->rtm->status;
             $this->agenda            = $this->rtm->agenda ?? [];
         } else {
+            // Institusi boleh pilih jenjang mana pun (default Universitas); unit lain otomatis unitnya sendiri.
+            $this->unit_kerja_id = $user->isInstitutionalManager() ? null : $user->unit_kerja_id;
+            abort_unless($user->canManageRtmUnit($this->unit_kerja_id), 403);
             $this->tahun_akademik_id = TahunAkademik::aktif()?->id;
             $this->tanggal = now()->format('Y-m-d');
         }
@@ -63,9 +71,15 @@ class Form extends Component
 
     public function save()
     {
-        abort_unless(auth()->user()->can('pengendalian.manage'), 403);
+        $user = auth()->user();
+        abort_unless($user->canManageRtmUnit($this->unit_kerja_id), 403);
+        if ($this->rtm) {
+            abort_unless($user->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
+        }
+
         $this->validate([
             'tahun_akademik_id' => 'required|exists:tahun_akademiks,id',
+            'unit_kerja_id'     => 'nullable|exists:unit_kerjas,id',
             'nama'              => 'required|string|max:255',
             'tanggal'           => 'required|date',
             'jam_mulai'         => 'nullable',
@@ -76,8 +90,14 @@ class Form extends Component
             'status'            => 'required|in:rencana,terlaksana,tindak_lanjut,selesai',
         ]);
 
+        // Non-institusi tak boleh memindah RTM ke luar lingkupnya lewat manipulasi form.
+        if (! $user->isInstitutionalManager()) {
+            $this->unit_kerja_id = $user->unit_kerja_id;
+        }
+
         $data = [
             'tahun_akademik_id' => $this->tahun_akademik_id,
+            'unit_kerja_id'     => $this->unit_kerja_id,
             'nama'              => $this->nama,
             'tanggal'           => $this->tanggal,
             'jam_mulai'         => $this->jam_mulai ?: null,
@@ -105,6 +125,13 @@ class Form extends Component
     {
         $tahunAkademiks = TahunAkademik::orderByDesc('tahun_mulai')->orderBy('semester')->get();
         $users = User::orderBy('nama_lengkap')->get();
-        return view('livewire.pengendalian.rtm.form', compact('tahunAkademiks', 'users'));
+
+        $user = auth()->user();
+        $isInstitutional = $user->isInstitutionalManager();
+        $unitKerjas = $isInstitutional
+            ? UnitKerja::where('is_active', true)->orderBy('nama_unit')->get()
+            : collect();
+
+        return view('livewire.pengendalian.rtm.form', compact('tahunAkademiks', 'users', 'unitKerjas', 'isInstitutional'));
     }
 }

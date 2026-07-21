@@ -40,5 +40,9 @@ class DatabaseSeeder extends Seeder
             StandarPernyataanPdfSeeder::class,    // pernyataan isi standar (bagian 5) RESMI dari PDF (override per standar; PDK.01 dari seeder ABCD lama)
             StandarRationaleSeeder::class,        // pernyataan_standar (header) = kalimat pembuka Rationale PDF (17 standar TAZ)
         ]);
+
+        // Koreksi ambang & satuan indikator akreditasi agar SESUAI matriks resmi LAM
+        // (keketatan, rasio dosen rentang, %doktor, dll). Dijalankan SETELAH matrix seeder.
+        \Illuminate\Support\Facades\Artisan::call('akreditasi:perbaiki-ambang');
     }
 }

@@ -5,10 +5,20 @@ use Illuminate\Support\Facades\Route;
 // Public survei (anonim, tidak perlu auth)
 Route::get('/s/{slug}', \App\Livewire\Survei\PublicForm::class)->name('survei.public');
 
+// Mode Dokumen Publik SPMI (Permen 39/2025) — verifikasi publik/LLDikti, tanpa login.
+Route::get('/dokumen-publik', [\App\Http\Controllers\PublicSpmiController::class, 'index'])->name('publik.spmi');
+Route::get('/dokumen-publik/{jenis}/{id}/unduh', [\App\Http\Controllers\PublicSpmiController::class, 'unduh'])
+    ->whereIn('jenis', ['kebijakan', 'manual', 'formulir'])->whereNumber('id')->name('publik.spmi.unduh');
+
 // Guest routes
 Route::middleware('guest')->group(function () {
     Route::get('/login', \App\Livewire\Auth\Login::class)->name('login');
     Route::get('/lupa-password', \App\Livewire\Auth\ForgotPassword::class)->name('password.request');
+    Route::get('/reset-password/{token}', \App\Livewire\Auth\ResetPassword::class)->name('password.reset');
+
+    // Login Google (Socialite)
+    Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleController::class, 'redirect'])->name('auth.google');
+    Route::get('/auth/google/callback', [\App\Http\Controllers\Auth\GoogleController::class, 'callback'])->name('auth.google.callback');
 });
 
 // Logout
@@ -39,15 +49,23 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Dokumen (DMS)
-    Route::prefix('dokumen')->name('dokumen.')->middleware('permission:dokumen.view')->group(function () {
+    // Pusat Arsip — dibuka SEMUA role terautentikasi; visibilitas dokumen di-scope per unit
+    // (unit sendiri + turunannya + yang dibagikan) di komponen/otorisasi. Upload tetap butuh dokumen.manage.
+    Route::prefix('dokumen')->name('dokumen.')->group(function () {
         Route::get('/', \App\Livewire\Dokumen\Library::class)->name('library');
         Route::get('/{document}/download', [\App\Http\Controllers\DocumentController::class, 'download'])->name('download');
         Route::get('/{document}/preview', [\App\Http\Controllers\DocumentController::class, 'preview'])->name('preview');
         Route::get('/versi/{version}/download', [\App\Http\Controllers\DocumentController::class, 'downloadVersion'])->name('download.version');
     });
 
+    // Master Referensi — rujukan (regulasi/jurnal/data) yang menjustifikasi Arah Strategis RIP.
+    // Lihat: rip.view; kelola: rip.manage (dicek di komponen).
+    Route::get('/master-referensi', \App\Livewire\Dokumen\Referensi::class)
+        ->middleware('permission:rip.view')->name('referensi.index');
+
     // Dokumen Mutu SPMI (Kebijakan, Manual, Formulir)
     Route::prefix('dokumen-mutu')->name('dokumen-mutu.')->middleware('permission:dokumen.view')->group(function () {
+        Route::get('/dokumen/{document}/download', [\App\Http\Controllers\ReportController::class, 'dokumenMutuDownload'])->name('dokumen.download');
         Route::get('/kebijakan', \App\Livewire\DokumenMutu\Kebijakan\Index::class)->name('kebijakan.index');
         Route::get('/kebijakan/{kebijakan}/edit', \App\Livewire\DokumenMutu\Kebijakan\Edit::class)->name('kebijakan.edit');
         Route::get('/kebijakan/{kebijakan}', \App\Livewire\DokumenMutu\Kebijakan\Show::class)->name('kebijakan.show');
@@ -73,6 +91,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Standar & Sasaran Mutu
     Route::prefix('mutu')->name('mutu.')->group(function () {
+        // Standar Mutu stabil (daftar datar) → detail per standar. Dimensi tahunan ada di target indikator.
         Route::get('/standar', \App\Livewire\Mutu\StandarIndex::class)->name('standar.index')->middleware('permission:standar_mutu.view');
         Route::get('/standar/export-pdf/{kategori}', [\App\Http\Controllers\ReportController::class, 'standarMutuPdf'])->name('standar.export-pdf')->middleware('permission:standar_mutu.view');
         Route::get('/standar/export-excel/{kategori}', [\App\Http\Controllers\ReportController::class, 'standarMutuExcel'])->name('standar.export-excel')->middleware('permission:standar_mutu.view');
@@ -84,6 +103,8 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('akreditasi')->name('akreditasi.')->middleware('permission:akreditasi.view')->group(function () {
         Route::get('/prediksi', \App\Livewire\Akreditasi\Prediksi::class)->name('prediksi');
         Route::get('/capaian', \App\Livewire\Akreditasi\Capaian::class)->name('capaian');
+        Route::get('/matriks', \App\Livewire\Akreditasi\Matriks\Editor::class)->name('matriks');
+        Route::get('/dokumen/{document}/download', [\App\Http\Controllers\ReportController::class, 'akreditasiDokumen'])->name('dokumen.download');
         Route::get('/master', \App\Livewire\Akreditasi\Master\Index::class)->name('master.index');
         Route::get('/master/create', \App\Livewire\Akreditasi\Master\Form::class)->name('master.create');
         Route::get('/master/{akreditasi}/edit', \App\Livewire\Akreditasi\Master\Form::class)->name('master.edit');
@@ -138,6 +159,11 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/jadwal/{jadwal}/form/daftar-hadir', [\App\Http\Controllers\ReportController::class, 'amiDaftarHadir'])->name('form.daftar-hadir');
             Route::get('/jadwal/{jadwal}/form/ptk', [\App\Http\Controllers\ReportController::class, 'amiPtkJadwal'])->name('form.ptk-jadwal');
             Route::get('/temuan/{temuan}/form/ptk', [\App\Http\Controllers\ReportController::class, 'amiPtk'])->name('form.ptk');
+            // Narasi/Kesimpulan Audit — pengelola (ami.view) & KETUA tim (ami.audit).
+            // Pembatasan halus (isKetuaAuditor + scope unit yang dipimpin) ditegakkan di komponen Narasi.
+            Route::get('/laporan/narasi', \App\Livewire\Ami\Laporan\Narasi::class)->name('laporan.narasi');
+            // Unduh SK / Korespondensi periode AMI — dapat diakses auditor (ami.audit) & pengelola.
+            Route::get('/periode/{periode}/dokumen/{document}/download', [\App\Http\Controllers\ReportController::class, 'amiPeriodeDokumen'])->name('periode.dokumen.download');
         });
 
         // Manajemen siklus AMI — hanya pengelola (ami.view): master auditor, periode, laporan.
@@ -152,6 +178,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/periode/{periode}/berita-acara/{mode}', [\App\Http\Controllers\ReportController::class, 'amiBeritaAcara'])->name('periode.berita-acara');
             Route::get('/periode/{periode}/sk', [\App\Http\Controllers\ReportController::class, 'amiSkTim'])->name('periode.sk');
             Route::get('/laporan', \App\Livewire\Ami\Laporan\Index::class)->name('laporan.index');
+            Route::get('/periode/{periode}/laporan-jilid', [\App\Http\Controllers\ReportController::class, 'amiLaporanJilid'])->name('laporan.jilid');
             Route::get('/periode/{periode}/form/log-temuan', [\App\Http\Controllers\ReportController::class, 'amiLogTemuan'])->name('form.log-temuan');
         });
     });
@@ -188,6 +215,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/pelaksanaan/create', \App\Livewire\Monev\Pelaksanaan\Form::class)->name('pelaksanaan.create')->middleware('permission:monev.manage');
         Route::get('/pelaksanaan/{pelaksanaan}/edit', \App\Livewire\Monev\Pelaksanaan\Form::class)->name('pelaksanaan.edit')->middleware('permission:monev.manage');
     });
+
+    // Dampak Tridarma (Permen 39/2025) — laporan dampak pendidikan/penelitian/PkM per tahun & unit.
+    Route::get('/dampak-tridarma', \App\Livewire\DampakTridarma\Index::class)->name('dampak-tridarma.index')->middleware('permission:monev.view');
 
     // Survei Kepuasan
     Route::prefix('survei')->name('survei.')->middleware('permission:survei.view')->group(function () {

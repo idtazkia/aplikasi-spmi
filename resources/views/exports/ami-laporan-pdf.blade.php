@@ -114,9 +114,9 @@
       };
     @endphp
     <tr>
-      <td class="kode">{{ $t->kode_temuan }}</td>
+      <td class="kode">{{ $t->nomorPtk() }}</td>
       <td><span class="badge {{ $badgeClass }}">{{ $t->kategoriLabel() }}</span></td>
-      <td>{{ $t->jadwal?->auditiUnit?->nama_unit ?? '-' }}</td>
+      <td>{{ $t->jadwal?->auditiUnit?->nama_unit ?? '-' }}<br><span style="font-size:8px;color:#64748b">PJ: {{ $t->penanggungJawab() }}</span></td>
       <td>{{ $t->standarMutu?->kode ?? '-' }}</td>
       <td>{{ \Illuminate\Support\Str::limit($t->deskripsi_temuan, 150) }}</td>
       <td><span class="badge {{ $statusBadge }}">{{ $t->statusLabel() }}</span></td>

@@ -5,7 +5,6 @@ namespace App\Livewire\Monev\Pelaksanaan;
 use App\Models\Document;
 use App\Models\MonevPelaksanaan;
 use App\Models\MonevPeriode;
-use App\Models\SasaranMutu;
 use App\Models\StandarMutu;
 use App\Models\UnitKerja;
 use App\Services\DocumentService;
@@ -22,7 +21,6 @@ class Form extends Component
 
     public ?int $monev_periode_id = null;
     public ?int $unit_kerja_id    = null;
-    public ?int $sasaran_mutu_id  = null;
     public ?int $standar_mutu_id  = null;
     public ?int $standar_indikator_id = null;
     public string $jenis_capaian  = 'kuantitatif';   // kuantitatif | dokumen | huruf
@@ -59,7 +57,6 @@ class Form extends Component
             $this->pelaksanaan = $pelaksanaan;
             $this->monev_periode_id  = $this->pelaksanaan->monev_periode_id;
             $this->unit_kerja_id     = $this->pelaksanaan->unit_kerja_id;
-            $this->sasaran_mutu_id   = $this->pelaksanaan->sasaran_mutu_id;
             $this->standar_mutu_id   = $this->pelaksanaan->standar_mutu_id;
             $this->standar_indikator_id = $this->pelaksanaan->standar_indikator_id;
             $this->jenis_capaian     = $this->pelaksanaan->jenis_capaian ?? 'kuantitatif';
@@ -135,18 +132,6 @@ class Form extends Component
                 $this->target = $ind->jenis_target === 'range'
                     ? ($ind->target_min !== null ? (float) $ind->target_min : null)
                     : ($ind->target !== null ? (float) $ind->target : null);
-            }
-        }
-    }
-
-    public function updatedSasaranMutuId($value): void
-    {
-        if ($value) {
-            $sm = SasaranMutu::find($value);
-            if ($sm) {
-                $this->indikator = $sm->judul;
-                $this->target = $sm->target_nilai ? (float) $sm->target_nilai : null;
-                $this->satuan = $sm->satuan ?? '';
             }
         }
     }
@@ -238,10 +223,26 @@ class Form extends Component
             return;
         }
 
+        // Tolak pengisian GANDA hanya saat MEMBUAT BARU atau MENGUBAH indikator ke indikator lain
+        // yang sudah terisi. Mengedit entri yang indikatornya TAK berubah tidak diblokir
+        // (agar entri lama tetap bisa diperbarui walau ada duplikat warisan).
+        $indikatorBerubah = ! $this->pelaksanaan?->exists
+            || (int) $this->pelaksanaan->standar_indikator_id !== (int) $this->standar_indikator_id;
+        if ($this->standar_indikator_id && $indikatorBerubah) {
+            $sudahAda = MonevPelaksanaan::where('monev_periode_id', $this->monev_periode_id)
+                ->where('unit_kerja_id', $this->unit_kerja_id)
+                ->where('standar_indikator_id', $this->standar_indikator_id)
+                ->when($this->pelaksanaan?->exists, fn ($q) => $q->where('id', '!=', $this->pelaksanaan->id))
+                ->exists();
+            if ($sudahAda) {
+                $this->addError('standar_indikator_id', 'Indikator ini sudah pernah diisi catatan capaiannya pada periode ini. Edit entri yang ada, bukan membuat baru.');
+                return;
+            }
+        }
+
         $this->validate([
             'monev_periode_id' => 'required|exists:monev_periodes,id',
             'unit_kerja_id'    => 'required|exists:unit_kerjas,id',
-            'sasaran_mutu_id'  => 'nullable|exists:sasaran_mutus,id',
             'standar_mutu_id'  => 'nullable|exists:standar_mutus,id',
             'standar_indikator_id' => 'nullable|exists:standar_indikators,id',
             'indikator'        => 'required|string|max:500',
@@ -275,7 +276,6 @@ class Form extends Component
         $data = [
             'monev_periode_id'  => $this->monev_periode_id,
             'unit_kerja_id'     => $this->unit_kerja_id,
-            'sasaran_mutu_id'   => $this->sasaran_mutu_id,
             'standar_mutu_id'   => $this->standar_mutu_id,
             'standar_indikator_id' => $this->standar_mutu_id ? $this->standar_indikator_id : null,
             'jenis_capaian'     => $this->jenis_capaian, // kuantitatif | dokumen | huruf
@@ -359,8 +359,7 @@ class Form extends Component
             $ids = array_map('intval', auth()->user()->accessibleUnitIds() ?? []);
             $unitKerjas = $unitKerjas->whereIn('id', $ids)->values();
         }
-        $sasaranMutus = SasaranMutu::with('renop')->orderBy('judul')->get();
-        // Standar yang punya ≥1 indikator dengan PIC EFEKTIF Pelaksanaan = unit pelapor.
+        // Standar Mutu stabil yang punya ≥1 indikator dengan PIC EFEKTIF Pelaksanaan = unit pelapor.
         $standars = StandarMutu::query()
             ->when($this->unit_kerja_id, fn($q) => $q->whereHas('indikators', fn($i) => $i->forPicUnit((int) $this->unit_kerja_id)))
             ->when(!$this->unit_kerja_id, fn($q) => $q->whereRaw('1=0'))
@@ -383,6 +382,16 @@ class Form extends Component
             ? \App\Models\Document::whereIn('id', $this->pilihan_dokumen_ids)->get()
             : collect();
 
-        return view('livewire.monev.pelaksanaan.form', compact('periodes', 'unitKerjas', 'sasaranMutus', 'standars', 'indikators', 'dokumenLibrary', 'pilihanDokumens'));
+        // Indikator yang SUDAH diisi (punya catatan capaian) di periode & unit yang sama —
+        // untuk diwarnai redup abu di daftar & ditolak agar tak ganda.
+        $indikatorTerisi = ($this->monev_periode_id && $this->unit_kerja_id)
+            ? MonevPelaksanaan::where('monev_periode_id', $this->monev_periode_id)
+                ->where('unit_kerja_id', $this->unit_kerja_id)
+                ->whereNotNull('standar_indikator_id')
+                ->when($this->pelaksanaan?->exists, fn ($q) => $q->where('id', '!=', $this->pelaksanaan->id))
+                ->pluck('standar_indikator_id')->map(fn ($v) => (int) $v)->all()
+            : [];
+
+        return view('livewire.monev.pelaksanaan.form', compact('periodes', 'unitKerjas', 'standars', 'indikators', 'dokumenLibrary', 'pilihanDokumens', 'indikatorTerisi'));
     }
 }

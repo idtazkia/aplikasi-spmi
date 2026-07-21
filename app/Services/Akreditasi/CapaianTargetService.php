@@ -33,6 +33,12 @@ class CapaianTargetService
 
         $fmt = function ($v, $satuan) {
             $n = (float) $v;
+            // Satuan uang: nilai tersimpan dalam rupiah penuh → tampil dalam juta.
+            if (in_array($satuan, ['juta', 'juta Rp', 'Rp'], true)) {
+                $jt = $n / 1_000_000;
+                $sj = $jt == floor($jt) ? (string) (int) $jt : number_format($jt, 1);
+                return 'Rp ' . $sj . ' jt';
+            }
             $s = $n == floor($n) ? (string) (int) $n : number_format($n, 2);
             return match ($satuan) {
                 '%'     => $s . '%',
@@ -41,14 +47,22 @@ class CapaianTargetService
             };
         };
 
+        $evaluator = app(\App\Services\LkpsFormulaEvaluator::class);
+
         $rows = []; $tercapai = 0; $computed = 0;
         foreach ($indikators as $ind) {
             $ambang = $ind->lkps_ambang;
+            $tipe = $ambang['tipe'] ?? 'tangga';
             $arah = $ambang['arah'] ?? 'naik';
-            $bands = collect($ambang['bands'] ?? [])->sortByDesc('skor')->values();
-            $target = $bands->first()['batas'] ?? null;
-            $skorMaks = $bands->first()['skor'] ?? 4;
-            $targetStr = ($arah === 'turun' ? '≤ ' : '≥ ') . $fmt($target, $ind->satuan);
+            $fmtU = fn ($v) => $fmt($v, $ind->satuan);
+            $targetStr = $evaluator->deskripsiTarget($ambang, $fmtU);
+            $skorMaks = $evaluator->skorMaks($ambang);
+            // Nilai acuan untuk teks rekomendasi (batas skor penuh)
+            $target = match ($tipe) {
+                'rentang' => (float) ($ambang['ideal_min'] ?? 0),
+                'linear'  => (float) ($ambang['batas'] ?? 0),
+                default   => (float) (collect($ambang['bands'] ?? [])->sortByDesc('skor')->first()['batas'] ?? 0),
+            };
 
             $a = $ach->get($ind->id);
             if (!$a || $a->skor === null) {
@@ -75,10 +89,15 @@ class CapaianTargetService
                 default            => ['Perlu Perbaikan', '#dc2626', '#fee2e2'],
             };
 
-            $rekom = $ok ? 'Pertahankan capaian.'
-                : ($arah === 'turun'
+            if ($ok) {
+                $rekom = 'Pertahankan capaian.';
+            } elseif ($tipe === 'rentang') {
+                $rekom = "Sesuaikan dari {$fmt($nilai, $ind->satuan)} ke rentang ideal {$targetStr}";
+            } else {
+                $rekom = $arah === 'turun'
                     ? "Turunkan dari {$fmt($nilai, $ind->satuan)} ke ≤ {$fmt($target, $ind->satuan)}"
-                    : "Tingkatkan dari {$fmt($nilai, $ind->satuan)} ke ≥ {$fmt($target, $ind->satuan)}");
+                    : "Tingkatkan dari {$fmt($nilai, $ind->satuan)} ke ≥ {$fmt($target, $ind->satuan)}";
+            }
 
             $rows[] = [
                 'kode' => $ind->kode, 'nama' => $ind->nama,

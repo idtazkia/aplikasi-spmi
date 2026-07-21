@@ -19,7 +19,7 @@ class ManualSpmi extends Model
         'tahapan_penetapan', 'tahapan_pelaksanaan', 'tahapan_evaluasi',
         'tahapan_pengendalian', 'tahapan_peningkatan', 'pihak_terlibat',
         'document_id', 'tanggal_terbit', 'tanggal_berlaku',
-        'status', 'versi', 'created_by', 'approved_by', 'approved_at',
+        'status', 'versi', 'is_publik', 'created_by', 'approved_by', 'approved_at',
     ];
 
     protected $casts = [
@@ -27,6 +27,7 @@ class ManualSpmi extends Model
         'tanggal_berlaku' => 'date',
         'approved_at'     => 'datetime',
         'pihak_terlibat'  => 'array',
+        'is_publik'       => 'boolean',
     ];
 
     public function getActivitylogOptions(): LogOptions

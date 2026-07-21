@@ -13,6 +13,11 @@ class StandarIndex extends Component
     public string $activeKategori = 'sn_dikti'; // sn_dikti|tambahan_pt|unit_kerja
     public string $search = '';
 
+    public function mount(): void
+    {
+        abort_unless(auth()->user()->can('standar_mutu.view'), 403);
+    }
+
     public bool $showCreateModal = false;
     public ?int $editingId       = null;
     public string $newKode        = '';
@@ -90,8 +95,8 @@ class StandarIndex extends Component
             'newPicPelaksanaan'   => 'array',
             'newPicPelaksanaan.*' => 'exists:unit_kerjas,id',
         ], [
-            'newNama.required'        => 'Nama standar wajib diisi.',
-            'newUnitKerjaId.required' => 'Unit kerja wajib dipilih.',
+            'newNama.required'         => 'Nama standar wajib diisi.',
+            'newUnitKerjaId.required'  => 'Unit kerja wajib dipilih.',
         ]);
 
         // Pengelola non-institusi selalu menambah standar atas nama unit KONTEKS AKTIF-nya.
@@ -177,6 +182,8 @@ class StandarIndex extends Component
             ? $unitKerjas
             : $unitKerjas->whereIn('id', array_map('intval', auth()->user()->accessibleUnitIds() ?? []))->values();
 
-        return view('livewire.mutu.standar-index', compact('standars', 'stats', 'unitKerjas', 'ownerUnitKerjas'));
+        return view('livewire.mutu.standar-index', compact(
+            'standars', 'stats', 'unitKerjas', 'ownerUnitKerjas'
+        ));
     }
 }

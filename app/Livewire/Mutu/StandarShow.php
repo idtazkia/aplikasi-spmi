@@ -40,6 +40,7 @@ class StandarShow extends Component
     public string $indFrekuensi     = 'tahunan';
     public array  $indPicUnits      = [];        // PIC Pelaksanaan khusus indikator (kosong = warisi standar)
     public ?int   $indPernyataanId  = null;      // Pernyataan ABCD induk indikator (opsional)
+    public array  $indReferensi     = [];        // [{jenis, rincian}, ...] referensi/landasan indikator
 
     // Dokumen referensi modal
     public bool $showDokumenModal = false;
@@ -159,7 +160,7 @@ class StandarShow extends Component
     public function openIndikatorCreate(): void
     {
         $this->resetValidation();
-        $this->reset(['editingIndikatorId', 'indKode', 'indNama', 'indSatuan', 'indTargetCapaian', 'indStrategi', 'indPicUnits', 'indPernyataanId']);
+        $this->reset(['editingIndikatorId', 'indKode', 'indNama', 'indSatuan', 'indTargetCapaian', 'indStrategi', 'indPicUnits', 'indPernyataanId', 'indReferensi']);
         $this->indKlasifikasi = 'iku';
         $this->indTipeSatuan = 'dokumen';
         $this->indJenisTarget = 'min';
@@ -186,7 +187,19 @@ class StandarShow extends Component
         $this->indFrekuensi     = $i->frekuensi ?: 'tahunan';
         $this->indPicUnits      = $i->picUnits()->pluck('unit_kerjas.id')->map(fn ($v) => (string) $v)->toArray();
         $this->indPernyataanId  = $i->standar_pernyataan_id;
+        $this->indReferensi     = $i->referensi ?? [];
         $this->showIndikatorModal = true;
+    }
+
+    public function addIndReferensi(): void
+    {
+        $this->indReferensi[] = ['jenis' => 'Permendiktisaintek', 'rincian' => ''];
+    }
+
+    public function removeIndReferensi(int $idx): void
+    {
+        unset($this->indReferensi[$idx]);
+        $this->indReferensi = array_values($this->indReferensi);
     }
 
     public function saveIndikator(): void
@@ -233,6 +246,7 @@ class StandarShow extends Component
             'target_min'    => null,
             'target_max'    => null,
             'strategi'      => $this->indStrategi ?: null,
+            'referensi'     => array_values(array_filter($this->indReferensi, fn ($r) => ! empty(trim($r['rincian'] ?? '')))) ?: null,
             'frekuensi'     => $this->indFrekuensi,
         ];
 

@@ -19,6 +19,7 @@ class Iku extends Model
         'formula',
         'satuan',
         'target',
+        'target_tahunan',
         'baseline',
         'frekuensi',
         'urutan',
@@ -28,8 +29,9 @@ class Iku extends Model
     protected function casts(): array
     {
         return [
-            'target'   => 'decimal:2',
-            'baseline' => 'decimal:2',
+            'target'         => 'decimal:2',
+            'baseline'       => 'decimal:2',
+            'target_tahunan' => 'array',
         ];
     }
 
