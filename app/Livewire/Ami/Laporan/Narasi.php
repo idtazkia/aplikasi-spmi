@@ -99,7 +99,9 @@ class Narasi extends Component
                 'created_by'       => auth()->id(),
             ]
         );
-        session()->flash('success', 'Narasi auditi tersimpan.');
+        $namaUnit = UnitKerja::whereKey($unitId)->value('nama_unit');
+        $this->dispatch('narasi-tersimpan', unit: $namaUnit);
+        session()->flash('success', "Narasi \"{$namaUnit}\" tersimpan.");
     }
 
     /**
@@ -206,6 +208,11 @@ class Narasi extends Component
         $bisaKesimpulanUmum = $this->bisaKesimpulanUmum();
         $saran = $this->hitungSaran();
 
-        return view('livewire.ami.laporan.narasi', compact('periodes', 'auditiList', 'temuanCount', 'bisaKesimpulanUmum', 'saran'));
+        $savedInfo = $this->periodeId
+            ? AmiLaporanAuditi::where('ami_periode_id', $this->periodeId)
+                ->whereIn('auditi_unit_id', $unitIds)->with('creator:id,nama_lengkap')->get()->keyBy('auditi_unit_id')
+            : collect();
+
+        return view('livewire.ami.laporan.narasi', compact('periodes', 'auditiList', 'temuanCount', 'bisaKesimpulanUmum', 'saran', 'savedInfo'));
     }
 }

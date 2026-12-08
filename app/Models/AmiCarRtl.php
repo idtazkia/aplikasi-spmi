@@ -68,9 +68,18 @@ class AmiCarRtl extends Model
         return $this->belongsTo(Auditor::class, 'verifikasi_auditor_id');
     }
 
+    /**
+     * Status yang ditampilkan ke pengguna: 'overdue' murni terhitung dari target_selesai
+     * yang sudah lewat (dan RTL belum closed) — bukan nilai yang tersimpan manual di kolom status.
+     */
+    public function effectiveStatus(): string
+    {
+        return $this->isOverdue() ? 'overdue' : $this->status;
+    }
+
     public function statusLabel(): string
     {
-        return match($this->status) {
+        return match($this->effectiveStatus()) {
             'open'        => 'Open',
             'in_progress' => 'Sedang Berjalan',
             'closed'      => 'Closed',
@@ -81,7 +90,7 @@ class AmiCarRtl extends Model
 
     public function statusColor(): array
     {
-        return match($this->status) {
+        return match($this->effectiveStatus()) {
             'open'        => ['#94a3b8', '#f1f5f9', '#64748b'],
             'in_progress' => ['#2451a8', '#edf2fb', '#1d4ed8'],
             'closed'      => ['#16a34a', '#dcfce7', '#15803d'],

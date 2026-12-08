@@ -47,6 +47,11 @@ class Show extends Component
     public array $assessData        = []; // meta + data MONEV untuk modal penilaian
     public string $filterPenilaian = 'semua'; // semua | belum | temuan — filter daftar butir checklist
     public string $cariButir = '';            // cari indikator/kode pada butir checklist
+    public array $selectedChecklistIds = [];  // hapus massal — hanya butir berstatus belum_dinilai
+
+    public function updatedActiveStandarId(): void { $this->selectedChecklistIds = []; }
+    public function updatedFilterPenilaian(): void { $this->selectedChecklistIds = []; }
+    public function updatedCariButir(): void { $this->selectedChecklistIds = []; }
 
     public function mount(AmiJadwal $jadwal): void
     {
@@ -323,6 +328,20 @@ class Show extends Component
         session()->flash('success', 'Checklist dihapus.');
     }
 
+    /** Hapus massal — hanya butir yang masih belum_dinilai (safety: filter ulang di server, bukan percaya UI). */
+    public function bulkDeleteChecklist(): void
+    {
+        abort_unless(auth()->user()->canConductAmi($this->jadwal), 403);
+        $ids = AmiChecklist::where('ami_jadwal_id', $this->jadwal->id)
+            ->whereIn('id', $this->selectedChecklistIds)
+            ->where('status_pemenuhan', 'belum_dinilai')
+            ->pluck('id');
+        $jml = $ids->count();
+        AmiChecklist::whereIn('id', $ids)->delete();
+        $this->selectedChecklistIds = [];
+        session()->flash('success', $jml > 0 ? "{$jml} butir checklist dihapus." : 'Tidak ada butir yang dihapus.');
+    }
+
     // ─── Penilaian (saat audit) ───
 
     public function openAssess(int $id): void
@@ -433,31 +452,34 @@ class Show extends Component
 
         $pesan = 'Penilaian disimpan.';
         if ($temuan = AmiTemuan::where('ami_checklist_id', $c->id)->first()) {
-            if (in_array($this->assessStatus, ['memenuhi', 'melampaui'], true)) {
-                // Item kini SESUAI → temuan tak lagi relevan.
-                $labelSesuai = $this->assessStatus === 'melampaui' ? 'melampaui' : 'memenuhi';
+            $statusKiniPositif = in_array($this->assessStatus, ['memenuhi', 'melampaui'], true);
+            $temuanAdalahPositif = $temuan->isPositif();
+
+            if ($this->assessStatus !== 'belum_dinilai' && $statusKiniPositif !== $temuanAdalahPositif) {
+                // Temuan tak lagi cocok dgn status barunya (negatif→positif atau sebaliknya).
+                $labelKini = $statusKiniPositif
+                    ? ($this->assessStatus === 'melampaui' ? 'melampaui' : 'memenuhi')
+                    : ($this->assessStatus === 'menyimpang' ? 'menyimpang' : 'belum memenuhi');
                 if ($temuan->carRtls()->exists()) {
                     // Ada RTL/tindak lanjut → jangan hapus, beri peringatan agar ditinjau manual.
-                    $pesan = "Penilaian disimpan. Perhatian: temuan {$temuan->kode_temuan} sudah memiliki RTL/tindak lanjut — tinjau/tutup manual bila item ini benar sudah {$labelSesuai}.";
+                    $pesan = "Penilaian disimpan. Perhatian: temuan {$temuan->nomorPtk()} sudah memiliki RTL/tindak lanjut — tinjau/tutup manual bila item ini benar sudah {$labelKini}.";
                 } else {
                     // Belum ada RTL → hapus otomatis (soft-delete, dapat dipulihkan).
-                    $kode = $temuan->kode_temuan;
+                    $kode = $temuan->nomorPtk();
                     $temuan->delete();
-                    $pesan = "Penilaian disimpan. Temuan {$kode} dihapus otomatis karena item kini {$labelSesuai}.";
+                    $pesan = "Penilaian disimpan. Temuan {$kode} dihapus otomatis karena item kini {$labelKini}.";
                 }
-            } else {
-                // Masih TIDAK sesuai / belum dinilai → sinkron HANYA blok header terstruktur; pertahankan narasi manual.
+            } elseif ($this->assessStatus !== 'belum_dinilai') {
+                // Masih konsisten (negatif↔negatif atau positif↔positif) → sinkron HANYA blok header terstruktur; pertahankan narasi manual.
                 $newHeader = $this->deskripsiTemuanDari($c->fresh());
                 $desk = (string) $temuan->deskripsi_temuan;
                 if ($oldHeader !== '' && str_starts_with($desk, $oldHeader)) {
                     $temuan->update(['deskripsi_temuan' => $newHeader . substr($desk, strlen($oldHeader))]);
                 }
                 // Bila auditor sudah mengubah header manual (tak cocok), sync dilewati agar tak menimpa.
-
+            } else {
                 // Item di-reset ke "Belum Dinilai" tapi temuan masih menggantung → ingatkan auditor.
-                if ($this->assessStatus === 'belum_dinilai') {
-                    $pesan = "Penilaian disimpan. Perhatian: temuan {$temuan->kode_temuan} masih tertaut pada item yang kini Belum Dinilai — tinjau bila perlu.";
-                }
+                $pesan = "Penilaian disimpan. Perhatian: temuan {$temuan->nomorPtk()} masih tertaut pada item yang kini Belum Dinilai — tinjau bila perlu.";
             }
         }
 
@@ -479,17 +501,21 @@ class Show extends Component
         return $deskripsi;
     }
 
-    /** Buat Temuan AMI dari checklist Tidak Sesuai/Sebagian — tertaut & pre-fill, lalu ke form Temuan untuk dilengkapi. */
+    /**
+     * Buat Temuan AMI dari checklist — tertaut & pre-fill, lalu ke form Temuan untuk dilengkapi.
+     * Status menyimpang/belum_memenuhi → temuan negatif (kts_minor/observasi, ada PTK/RTL).
+     * Status memenuhi/melampaui → Temuan Positif (praktik baik, tak butuh PTK/RTL).
+     */
     public function jadikanTemuan(int $checklistId)
     {
         abort_unless(auth()->user()->canConductAmi($this->jadwal) && auth()->user()->canCreateTemuan(), 403);
         $c = AmiChecklist::with(['standarMutu', 'standarIndikator'])->findOrFail($checklistId);
         abort_unless((int) $c->ami_jadwal_id === (int) $this->jadwal->id, 404);
-        abort_unless(in_array($c->status_pemenuhan, ['menyimpang', 'belum_memenuhi'], true), 422);
+        abort_unless(in_array($c->status_pemenuhan, ['menyimpang', 'belum_memenuhi', 'memenuhi', 'melampaui'], true), 422);
 
         // Cegah duplikat: bila sudah ada temuan untuk checklist ini, buka di tab baru.
         if ($ada = AmiTemuan::where('ami_checklist_id', $c->id)->first()) {
-            session()->flash('success', "Temuan {$ada->kode_temuan} sudah ada untuk checklist ini — dibuka di tab baru.");
+            session()->flash('success', "Temuan {$ada->nomorPtk()} sudah ada untuk checklist ini — dibuka di tab baru.");
             $this->dispatch('open-tab', url: route('ami.temuan.edit', $ada));
             return;
         }
@@ -497,20 +523,28 @@ class Show extends Component
         // Deskripsi temuan: catatan auditor + konteks pertanyaan/jawaban auditi (blok header terstruktur).
         $deskripsi = $this->deskripsiTemuanDari($c);
 
+        $kategori = match ($c->status_pemenuhan) {
+            'menyimpang' => 'kts_minor',
+            'belum_memenuhi' => 'observasi',
+            default => 'positif', // memenuhi / melampaui
+        };
+        $positif = $kategori === 'positif';
+
         $temuan = AmiTemuan::create([
             'ami_jadwal_id'        => $this->jadwal->id,
             'ami_checklist_id'     => $c->id,
             'standar_mutu_id'      => $c->standar_mutu_id,
             'kode_temuan'          => AmiTemuan::generateKode(),
-            'kategori'             => $c->status_pemenuhan === 'menyimpang' ? 'kts_minor' : 'observasi',
+            'kategori'             => $kategori,
             'deskripsi_temuan'     => $deskripsi,
-            'klausul_dilanggar'    => $c->klausulDilanggar(),
-            'rekomendasi'          => $c->rekomendasiAwal(),
-            'status_tindak_lanjut' => 'open',
+            'klausul_dilanggar'    => $positif ? null : $c->klausulDilanggar(),
+            'rekomendasi'          => $positif ? null : $c->rekomendasiAwal(),
+            'status_tindak_lanjut' => $positif ? 'closed' : 'open', // temuan positif tak butuh PTK/RTL
             'temukan_oleh'         => auth()->id(),
         ]);
 
-        session()->flash('success', "Temuan {$temuan->kode_temuan} dibuat dari checklist — detail dibuka di tab baru, halaman audit tetap terbuka.");
+        $label = $positif ? 'Temuan Positif' : 'Temuan';
+        session()->flash('success', "{$label} {$temuan->nomorPtk()} dibuat dari checklist — detail dibuka di tab baru, halaman audit tetap terbuka.");
         // Komponen re-render: baris checklist berubah jadi tautan \"Lihat Temuan\".
         $this->dispatch('open-tab', url: route('ami.temuan.edit', $temuan));
     }

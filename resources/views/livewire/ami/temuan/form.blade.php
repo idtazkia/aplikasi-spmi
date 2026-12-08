@@ -77,7 +77,7 @@
                                 class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('deadline_closing') border-red-400 @enderror">
                             @error('deadline_closing') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                             <p class="mt-1 text-[11px] text-slate-400">
-                                Saran otomatis dari kategori (Major 30 hari · Minor 60 · Observasi 90) sejak tanggal audit — bisa diubah manual.
+                                Saran otomatis dari kategori (Major 30 hari · Minor 60 · Observasi 90 · Positif tak butuh deadline) sejak tanggal audit — bisa diubah manual.
                             </p>
                         </div>
                     </div>
@@ -94,6 +94,7 @@
                             'kts_major' => ['#dc2626', '#fee2e2', 'Major', 'Ketidaksesuaian yang merugikan/serius'],
                             'kts_minor' => ['#f07820', '#fff4ec', 'Minor', 'Ketidaksesuaian persyaratan rekaman/validasi'],
                             'observasi' => ['#a16207', '#fef9c3', 'Observasi (OB)', 'Tidak melanggar aturan tapi berpotensi merusak sistem'],
+                            'positif'   => ['#16a34a', '#dcfce7', 'Temuan Positif', 'Capaian memenuhi/melampaui target — praktik baik, tak butuh PTK/RTL'],
                         ] as $val => $opt)
                         <label class="cursor-pointer block">
                             <input type="radio" wire:model.live="kategori" value="{{ $val }}" class="sr-only peer">
@@ -116,8 +117,9 @@
                     </div>
                     <div class="px-5 py-4">
                         <label class="block text-sm font-medium text-slate-700 mb-1.5">Deskripsi <span class="text-red-500">*</span></label>
-                        <textarea wire:model="deskripsi_temuan" rows="5" placeholder="Uraikan temuan secara spesifik dan obyektif..."
+                        <textarea wire:model="deskripsi_temuan" rows="5" placeholder="Uraikan KONDISI/FAKTA yang ditemukan secara spesifik dan obyektif (mis. dokumen/bukti apa yang tidak tersedia, prosedur apa yang tidak dijalankan). Cukup kondisinya saja — penyebab, dampak, dan rekomendasi sudah punya kolom sendiri di bawah, tidak perlu diulang di sini."
                             class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm resize-y @error('deskripsi_temuan') border-red-400 @enderror"></textarea>
+                        <p class="mt-1 text-xs text-slate-400">Cukup uraikan kondisi/fakta yang diobservasi. Penyebab, dampak, dan rekomendasi masing-masing sudah punya kolom terpisah.</p>
                         @error('deskripsi_temuan') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                     </div>
                 </div>

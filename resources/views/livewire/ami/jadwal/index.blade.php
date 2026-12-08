@@ -42,6 +42,24 @@
                 <button wire:click="setView('list')" class="px-4 py-2 rounded-lg text-[12.5px] font-extrabold" style="{{ $viewMode === 'list' ? 'background:#fff;color:#1F2C44;box-shadow:0 1px 3px rgba(23,40,74,0.12)' : 'background:transparent;color:#8592A8' }}">List</button>
                 <button wire:click="setView('calendar')" class="px-4 py-2 rounded-lg text-[12.5px] font-extrabold" style="{{ $viewMode === 'calendar' ? 'background:#fff;color:#1F2C44;box-shadow:0 1px 3px rgba(23,40,74,0.12)' : 'background:transparent;color:#8592A8' }}">Kalender</button>
             </div>
+            @php
+                $exportQuery = array_filter([
+                    'periode' => $periode,
+                    'status'  => $filterStatus,
+                    'tahap'   => $filterTahap,
+                    'search'  => $search,
+                ]);
+            @endphp
+            <a href="{{ route('ami.jadwal.export-pdf', $exportQuery) }}" target="_blank" rel="noopener"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca" title="Export PDF rekap jadwal sesuai filter saat ini">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                PDF
+            </a>
+            <a href="{{ route('ami.jadwal.export-excel', $exportQuery) }}"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0" title="Export Excel rekap jadwal sesuai filter saat ini">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                Excel
+            </a>
             @if($bisaKelola)
             <a href="{{ route('ami.jadwal.create', ['periode' => $periode]) }}" @class(['inline-flex items-center gap-1 text-white text-[13px] font-extrabold px-[18px] py-[11px] rounded-[11px] whitespace-nowrap', 'opacity-50 pointer-events-none' => !$periode])
                 style="background:#F5821F" onmouseover="this.style.background='#E1730F'" onmouseout="this.style.background='#F5821F'">
@@ -83,6 +101,19 @@
             </div>
         </button>
         @endforeach
+        @if($bisaLihatSemua)
+        @php $unitsBelumJadwalTotal = $unitsBelumJadwal->sum(fn($g) => $g->count()); @endphp
+        <button wire:click="$set('showUnitBelumModal', true)"
+            style="background:{{ $unitsBelumJadwalTotal > 0 ? '#FFF8F1' : '#fff' }};border:1.5px solid {{ $unitsBelumJadwalTotal > 0 ? '#F3CBA4' : '#E3E7F0' }};border-radius:13px;padding:13px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;text-align:left;width:100%"
+            onmouseover="this.style.borderColor='#F3CBA4'" onmouseout="this.style.borderColor='{{ $unitsBelumJadwalTotal > 0 ? '#F3CBA4' : '#E3E7F0' }}'"
+            title="Klik untuk lihat daftar unit">
+            <span style="width:8px;height:34px;border-radius:999px;background:{{ $unitsBelumJadwalTotal > 0 ? '#B85607' : '#8592A8' }};flex:none"></span>
+            <div style="display:flex;flex-direction:column;gap:1px;flex:1;min-width:0">
+                <span style="font-size:10.5px;font-weight:800;letter-spacing:0.07em;color:#8592A8">UNIT BELUM DIJADWALKAN</span>
+                <span style="font-size:24px;font-weight:800;line-height:1.1;color:{{ $unitsBelumJadwalTotal > 0 ? '#B85607' : '#137A3A' }}">{{ $unitsBelumJadwalTotal }}</span>
+            </div>
+        </button>
+        @endif
     </div>
 
     {{-- Toolbar: periode + cari + status + chip TIPE --}}
@@ -291,4 +322,36 @@
             </div>
         </div>
     </div>
+
+    {{-- Unit Belum Dijadwalkan Modal --}}
+    @if($bisaLihatSemua)
+    <div x-data x-show="$wire.showUnitBelumModal" x-transition.opacity
+         class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+        <div class="absolute inset-0 bg-black/50" @click="$wire.showUnitBelumModal = false"></div>
+        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto p-6" @click.stop>
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-slate-800">Unit Belum Dijadwalkan — {{ $selectedPeriode?->nama }}</h3>
+                <button @click="$wire.showUnitBelumModal = false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            @php $tipeLabels = ['fakultas'=>'Fakultas','program_studi'=>'Program Studi','lembaga'=>'Lembaga','unit_pendukung'=>'Unit Pendukung','wakil_rektor'=>'Wakil Rektor']; @endphp
+            @forelse($unitsBelumJadwal as $tipe => $units)
+            <div class="mb-4">
+                <p class="text-[10.5px] font-extrabold tracking-widest uppercase text-slate-400 mb-1.5">{{ $tipeLabels[$tipe] ?? ucfirst(str_replace('_',' ',$tipe)) }} · {{ $units->count() }}</p>
+                <div class="space-y-1">
+                    @foreach($units as $u)
+                    <div class="text-sm text-slate-700 px-3 py-1.5 rounded-lg bg-slate-50">{{ $u->nama_unit }}</div>
+                    @endforeach
+                </div>
+            </div>
+            @empty
+            <div class="text-center py-8 text-slate-400 text-sm">
+                <span class="text-2xl block mb-2">🎉</span>
+                Semua unit sudah dijadwalkan audit pada periode ini.
+            </div>
+            @endforelse
+        </div>
+    </div>
+    @endif
 </div>

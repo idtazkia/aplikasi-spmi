@@ -11,7 +11,12 @@
     </div>
 
     @if(session('success'))
-    <div class="mb-4 px-4 py-2.5 rounded-lg text-sm" style="background:#dcfce7;color:#166534;border:1px solid #bbf7d0;">{{ session('success') }}</div>
+    <div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 4000)" x-transition
+         class="fixed top-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium"
+         style="background:#16a34a;color:#fff;">
+        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+        {{ session('success') }}
+    </div>
     @endif
 
     {{-- Periode --}}
@@ -20,14 +25,19 @@
         <select wire:model.live="periodeId" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
             @foreach($periodes as $p)<option value="{{ $p->id }}">{{ $p->nama }}</option>@endforeach
         </select>
-        @if($periodeId && $bisaKesimpulanUmum)
+        @if($periodeId && ($bisaKesimpulanUmum || auth()->user()->isKetuaAuditor()))
         <a href="{{ route('ami.laporan.jilid', $periodeId) }}" target="_blank" rel="noopener"
            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-white text-sm font-semibold" style="background:#f07820">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
             Cetak Laporan Jilid
         </a>
+        <a href="{{ route('ami.laporan.jilid-docx', $periodeId) }}"
+           class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-white text-sm font-semibold" style="background:#2451a8" title="Unduh versi Word (.docx) yang bisa diedit">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Unduh Word (.docx)
+        </a>
         @endif
-        @if($bisaKesimpulanUmum)
+        @if($bisaKesimpulanUmum || auth()->user()->isKetuaAuditor())
         <a href="{{ route('ami.laporan.index') }}" class="ml-auto text-sm text-slate-500 hover:text-slate-700">← Kembali ke Laporan</a>
         @endif
     </div>
@@ -61,11 +71,18 @@
     <div class="space-y-4">
         @forelse($auditiList as $unit)
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden" wire:key="aud-{{ $unit->id }}">
-            <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between" style="background:#fafaf7">
-                <div class="flex items-center gap-2">
+            <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap" style="background:#fafaf7">
+                <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-sm font-bold text-slate-800">{{ $unit->nama_unit }}</span>
                     <span class="text-[11px] px-2 py-0.5 rounded-full" style="background:#eff4ff;color:#2451a8">{{ $temuanCount->get($unit->id, 0) }} temuan</span>
                 </div>
+                @php $si = $savedInfo->get($unit->id); @endphp
+                @if($si)
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background:#dcfce7;color:#166534" title="Disimpan {{ $si->updated_at?->translatedFormat('d M Y, H:i') }} oleh {{ $si->creator?->nama_lengkap ?? '—' }}">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    Tersimpan {{ $si->updated_at?->translatedFormat('d M Y, H:i') }} · {{ $si->creator?->nama_lengkap ?? '—' }}
+                </span>
+                @endif
             </div>
             <div class="px-5 py-4 space-y-3">
                 @php $sr = $saran[$unit->id] ?? ['temuan_positif' => '', 'kesimpulan_audit' => '']; @endphp

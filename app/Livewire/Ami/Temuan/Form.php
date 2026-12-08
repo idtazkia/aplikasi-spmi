@@ -78,7 +78,7 @@ class Form extends Component
         $this->validate([
             'ami_jadwal_id'        => 'required|exists:ami_jadwals,id',
             'standar_mutu_id'      => 'nullable|exists:standar_mutus,id',
-            'kategori'             => 'required|in:kts_major,kts_minor,observasi',
+            'kategori'             => 'required|in:kts_major,kts_minor,observasi,positif',
             'deskripsi_temuan'     => 'required|string|max:5000',
             'akar_masalah'         => 'nullable|string|max:2000',
             'dampak'               => 'nullable|string|max:2000',
@@ -114,8 +114,8 @@ class Form extends Component
         } else {
             $data['kode_temuan'] = AmiTemuan::generateKode();
             $data['temukan_oleh'] = auth()->id();
-            AmiTemuan::create($data);
-            session()->flash('success', "Temuan {$data['kode_temuan']} dibuat.");
+            $created = AmiTemuan::create($data);
+            session()->flash('success', "Temuan {$created->nomorPtk()} dibuat.");
         }
 
         return redirect()->route('ami.temuan.index');

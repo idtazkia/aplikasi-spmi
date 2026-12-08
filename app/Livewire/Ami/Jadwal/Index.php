@@ -26,6 +26,8 @@ class Index extends Component
     public ?int $deletingId      = null;
     public string $deletingName  = '';
 
+    public bool $showUnitBelumModal = false;
+
     public function mount(): void
     {
         if (! $this->periode) {
@@ -88,7 +90,8 @@ class Index extends Component
     {
         // Pengelola & Ketua tim melihat semua jadwal; anggota auditor hanya jadwal yang ditugaskan padanya.
         $u = auth()->user();
-        $auditorId = $u->canPlanAmi() ? null : $u->auditor()->value('id');
+        $bisaLihatSemua = $u->can('ami.view') || $u->isKetuaAuditor();
+        $auditorId = $bisaLihatSemua ? null : $u->auditor()->value('id');
 
         // Query dasar (scope auditor + periode) — dipakai ulang untuk daftar, stat, & chip tipe.
         $base = fn() => AmiJadwal::query()
@@ -142,6 +145,9 @@ class Index extends Component
         if ($this->viewMode === 'calendar' && $this->periode) {
             $allJadwalsInPeriode = AmiJadwal::with(['auditiUnit', 'leadAuditor.user'])
                 ->where('ami_periode_id', $this->periode)
+                ->when($auditorId !== null, fn($q) => $q->where(fn($w) => $w
+                    ->where('lead_auditor_id', $auditorId)
+                    ->orWhereHas('auditors', fn($a) => $a->where('auditors.id', $auditorId))))
                 ->when($this->filterStatus, fn($q) => $q->where('status', $this->filterStatus))
                 ->get()
                 ->groupBy(fn($j) => $j->tanggal_pelaksanaan->format('Y-m-d'));
@@ -150,9 +156,22 @@ class Index extends Component
         $periodes = AmiPeriode::orderByDesc('tanggal_mulai')->get();
         $selectedPeriode = $this->periode ? AmiPeriode::find($this->periode) : null;
 
+        // Unit Kerja aktif (non-Universitas) yang belum punya jadwal audit sama sekali di periode ini —
+        // hanya berguna/relevan bagi yang berwenang plotting/lihat semua (Ketua & pengelola).
+        $unitsBelumJadwal = collect();
+        if ($bisaLihatSemua && $this->periode) {
+            $auditiIds = AmiJadwal::where('ami_periode_id', $this->periode)->pluck('auditi_unit_id');
+            $unitsBelumJadwal = \App\Models\UnitKerja::where('is_active', true)
+                ->where('tipe_unit', '!=', 'universitas')
+                ->whereNotIn('id', $auditiIds)
+                ->orderBy('tipe_unit')->orderBy('nama_unit')
+                ->get()
+                ->groupBy('tipe_unit');
+        }
+
         return view('livewire.ami.jadwal.index', compact(
             'jadwals', 'allJadwalsInPeriode', 'periodes', 'selectedPeriode',
-            'statCards', 'tahapChips', 'progress'
+            'statCards', 'tahapChips', 'progress', 'unitsBelumJadwal', 'bisaLihatSemua'
         ));
     }
 }

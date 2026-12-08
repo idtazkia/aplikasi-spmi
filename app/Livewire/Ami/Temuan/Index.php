@@ -28,6 +28,7 @@ class Index extends Component
     public string $search          = '';
     public string $filterKategori  = '';
     public string $filterStatus    = '';
+    public string $filterUnit      = '';
 
     // RTL modal
     public bool $showRtlModal = false;
@@ -57,9 +58,17 @@ class Index extends Component
     public ?int $deletingId      = null;
     public string $deletingName  = '';
 
+    public function mount(): void
+    {
+        if (! $this->periode) {
+            $this->periode = AmiPeriode::where('status', 'aktif')->orderByDesc('tanggal_mulai')->value('id');
+        }
+    }
+
     public function updatingSearch(): void { $this->resetPage(); }
     public function updatingFilterKategori(): void { $this->resetPage(); }
     public function updatingFilterStatus(): void { $this->resetPage(); }
+    public function updatingFilterUnit(): void { $this->resetPage(); }
     public function updatingPeriode(): void { $this->resetPage(); }
 
     // ─── RTL ───
@@ -112,17 +121,23 @@ class Index extends Component
             'rtl_rencana'    => 'required|string|max:5000',
             'rtl_pic_user_id' => 'required|exists:users,id',
             'rtl_target'     => 'required|date|after_or_equal:today',
-            'rtl_status'     => 'required|in:open,in_progress,closed,overdue',
+            'rtl_status'     => 'required|in:open,in_progress',
             'rtl_files'      => 'nullable|array',
             'rtl_files.*'    => 'file|max:25600|mimes:pdf,doc,docx,xls,xlsx,png,jpg,jpeg',
         ], [], ['rtl_files.*' => 'dokumen pendukung']);
+
+        // Closed/overdue TIDAK boleh diisi manual dari form ini — closed hanya lewat cascade
+        // saveVerifikasi(), overdue murni terhitung (lihat AmiCarRtl::isOverdue()). Kalau RTL yang
+        // diedit sudah dalam status itu (data lama), pertahankan apa adanya, jangan ikut tertimpa.
+        $existingStatus = $this->editingRtlId ? AmiCarRtl::find($this->editingRtlId)?->status : null;
+        $statusToSave = in_array($existingStatus, ['closed', 'overdue'], true) ? $existingStatus : $this->rtl_status;
 
         $data = [
             'ami_temuan_id'         => $this->rtlTemuanId,
             'rencana_tindak_lanjut' => $this->rtl_rencana,
             'pic_user_id'           => $this->rtl_pic_user_id,
             'target_selesai'        => $this->rtl_target,
-            'status'                => $this->rtl_status,
+            'status'                => $statusToSave,
         ];
 
         $temuan = AmiTemuan::with('jadwal')->find($this->rtlTemuanId);
@@ -140,7 +155,7 @@ class Index extends Component
         // Dokumen pendukung (bisa lebih dari satu) — polimorfik ke record RTL.
         foreach ($this->rtl_files as $file) {
             $service->upload($file, [
-                'nama'          => 'Dokumen RTL - ' . ($temuan?->kode_temuan ?? $rtl->id),
+                'nama'          => 'Dokumen RTL - ' . ($temuan?->nomorPtk() ?: $rtl->id),
                 'tipe'          => 'dokumen_rtl',
                 'unit_kerja_id' => $temuan?->jadwal?->auditi_unit_id,
                 'status'        => 'approved',
@@ -226,7 +241,7 @@ class Index extends Component
         // Dokumen pendukung verifikasi (opsional, bisa lebih dari satu) — polimorfik ke record RTL.
         foreach ($this->verify_files as $file) {
             $service->upload($file, [
-                'nama'          => 'Verifikasi RTL - ' . ($rtl->temuan?->kode_temuan ?? $rtl->id),
+                'nama'          => 'Verifikasi RTL - ' . ($rtl->temuan?->nomorPtk() ?: $rtl->id),
                 'tipe'          => 'verifikasi_rtl',
                 'unit_kerja_id' => $rtl->temuan?->jadwal?->auditi_unit_id,
                 'status'        => 'approved',
@@ -286,7 +301,7 @@ class Index extends Component
         $firstDocId = null;
         foreach ($this->realize_files as $file) {
             $doc = $service->upload($file, [
-                'nama'          => 'Bukti RTL - ' . ($rtl->temuan?->kode_temuan ?? $rtl->id),
+                'nama'          => 'Bukti RTL - ' . ($rtl->temuan?->nomorPtk() ?: $rtl->id),
                 'tipe'          => 'bukti',
                 'unit_kerja_id' => $rtl->temuan?->jadwal?->auditi_unit_id,
                 'status'        => 'approved',
@@ -312,7 +327,7 @@ class Index extends Component
         abort_unless(auth()->user()->canManageAmi(), 403); // hapus temuan = tugas auditor/LPM
         $t = AmiTemuan::findOrFail($id);
         $this->deletingId   = $id;
-        $this->deletingName = $t->kode_temuan;
+        $this->deletingName = $t->nomorPtk();
         $this->showDeleteModal = true;
     }
 
@@ -386,19 +401,28 @@ class Index extends Component
     public function render(): \Illuminate\View\View
     {
         $temuans = $this->temuanQuery()
-            ->with(['jadwal.auditiUnit', 'jadwal.periode.tahunAkademik', 'standarMutu', 'penemu', 'carRtls.pic', 'carRtls.verifikasiAuditor.user', 'carRtls.buktiPenyelesaian', 'carRtls.dokumenVerifikasi'])
+            ->with(['jadwal.auditiUnit', 'jadwal.periode.tahunAkademik', 'standarMutu', 'penemu', 'carRtls.pic', 'carRtls.verifikasiAuditor.user', 'carRtls.buktiPenyelesaian', 'carRtls.dokumenVerifikasi', 'carRtls.dokumens'])
             ->when($this->search, fn($q) => $q->where(function ($qq) {
                 $qq->where('kode_temuan', 'like', "%{$this->search}%")
                    ->orWhere('deskripsi_temuan', 'like', "%{$this->search}%");
             }))
             ->when($this->filterKategori, fn($q) => $q->where('kategori', $this->filterKategori))
-            ->when($this->filterStatus, fn($q) => $q->where('status_tindak_lanjut', $this->filterStatus))
+            ->when($this->filterStatus === 'menunggu_verifikasi', fn($q) => $q->whereHas('carRtls', fn($r) => $r->whereNotNull('tanggal_realisasi')->where('verifikasi_status', 'belum_diverifikasi')))
+            ->when($this->filterStatus && $this->filterStatus !== 'menunggu_verifikasi', fn($q) => $q->where('status_tindak_lanjut', $this->filterStatus))
+            ->when($this->filterUnit, fn($q) => $q->whereHas('jadwal', fn($j) => $j->where('auditi_unit_id', $this->filterUnit)))
             ->orderByDesc('created_at')
             ->paginate(15);
 
         $periodes = AmiPeriode::orderByDesc('tanggal_mulai')->get();
         $users = User::orderBy('nama_lengkap')->get();
         $auditors = Auditor::with('user')->where('aktif', true)->get();
+
+        // Dropdown filter unit dibatasi ke lingkup pengguna (pengelola/ketua tim: semua unit auditi).
+        $u = auth()->user();
+        $unitScopeIds = ($u->canManageAmi() || $u->isKetuaAuditor()) ? null : ($u->accessibleUnitIds() ?? []);
+        $unitKerjas = \App\Models\UnitKerja::whereIn('id', \App\Models\AmiJadwal::whereNotNull('auditi_unit_id')->distinct()->pluck('auditi_unit_id'))
+            ->when($unitScopeIds !== null, fn($q) => $q->whereIn('id', $unitScopeIds))
+            ->orderBy('nama_unit')->get();
 
         // Statistik mengikuti lingkup yang sama dengan daftar.
         $stats = [
@@ -407,6 +431,7 @@ class Index extends Component
             'kts_minor' => $this->temuanQuery()->where('kategori', 'kts_minor')->count(),
             'open'      => $this->temuanQuery()->where('status_tindak_lanjut', 'open')->count(),
             'closed'    => $this->temuanQuery()->where('status_tindak_lanjut', 'closed')->count(),
+            'perlu_verifikasi' => $this->temuanQuery()->whereHas('carRtls', fn($r) => $r->whereNotNull('tanggal_realisasi')->where('verifikasi_status', 'belum_diverifikasi'))->count(),
         ];
 
         $rtlDocLibrary = $this->rtlDocLibrary();
@@ -416,6 +441,6 @@ class Index extends Component
         $verifDocLibrary = $this->verifDocLibrary();
         $verifDocPilihan = $this->verifDocPilihan();
 
-        return view('livewire.ami.temuan.index', compact('temuans', 'periodes', 'users', 'auditors', 'stats', 'rtlDocLibrary', 'rtlDocPilihan', 'buktiDocLibrary', 'buktiDocPilihan', 'verifDocLibrary', 'verifDocPilihan'));
+        return view('livewire.ami.temuan.index', compact('temuans', 'periodes', 'users', 'auditors', 'stats', 'unitKerjas', 'rtlDocLibrary', 'rtlDocPilihan', 'buktiDocLibrary', 'buktiDocPilihan', 'verifDocLibrary', 'verifDocPilihan'));
     }
 }

@@ -26,6 +26,7 @@
   .badge-obs { background: #fef9c3; color: #a16207; }
   .badge-aoc { background: #cffafe; color: #0891b2; }
   .badge-ofi { background: #dcfce7; color: #15803d; }
+  .badge-positif { background: #dcfce7; color: #15803d; }
   .badge-status-open { background: #f1f5f9; color: #64748b; }
   .badge-status-progress { background: #edf2fb; color: #1d4ed8; }
   .badge-status-closed { background: #dcfce7; color: #15803d; }
@@ -71,6 +72,7 @@
   <tr><td class="label">Observasi</td><td class="value">{{ $statistik['temuan']['observasi'] }}</td></tr>
   <tr><td class="label">Area of Concern (AOC)</td><td class="value">{{ $statistik['temuan']['aoc'] }}</td></tr>
   <tr><td class="label">Opportunity for Improvement (OFI)</td><td class="value">{{ $statistik['temuan']['ofi'] }}</td></tr>
+  <tr><td class="label">Temuan Positif</td><td class="value">{{ $statistik['temuan']['positif'] }}</td></tr>
 </table>
 
 <h3>C. Status Tindak Lanjut</h3>
@@ -104,6 +106,7 @@
         'observasi' => 'badge-obs',
         'aoc' => 'badge-aoc',
         'ofi' => 'badge-ofi',
+        'positif' => 'badge-positif',
         default => '',
       };
       $statusBadge = match($t->status_tindak_lanjut) {

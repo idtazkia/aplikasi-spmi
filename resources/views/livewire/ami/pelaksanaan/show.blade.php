@@ -556,6 +556,29 @@
                         </div>
                     </div>
                 </div>
+                @php
+                    $belumIdsVisible = $activeChecklists->where('status_pemenuhan', 'belum_dinilai')->pluck('id')->values()->all();
+                    $allVisibleSelected = count($belumIdsVisible) > 0 && empty(array_diff($belumIdsVisible, $selectedChecklistIds));
+                @endphp
+                @if($bisaJalankan && count($belumIdsVisible) > 0)
+                <div class="px-5 py-2.5 border-b border-slate-100 flex items-center gap-3 flex-wrap" style="background:#fafbfe">
+                    <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                        @if($allVisibleSelected)
+                        <input type="checkbox" checked wire:click="$set('selectedChecklistIds', [])" class="rounded border-slate-300">
+                        @else
+                        <input type="checkbox" wire:click="$set('selectedChecklistIds', @js($belumIdsVisible))" class="rounded border-slate-300">
+                        @endif
+                        Pilih semua belum dinilai ({{ count($belumIdsVisible) }})
+                    </label>
+                    @if(count($selectedChecklistIds) > 0)
+                    <button wire:click="bulkDeleteChecklist" wire:confirm="Hapus {{ count($selectedChecklistIds) }} butir checklist terpilih? Hanya butir yang belum dinilai yang akan terhapus."
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#dc2626">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        Hapus Terpilih ({{ count($selectedChecklistIds) }})
+                    </button>
+                    @endif
+                </div>
+                @endif
                 @endif
                 <div class="px-5 py-4 space-y-3">
                     @forelse($activeChecklists as $c)
@@ -570,6 +593,10 @@
                          class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm" style="border-left:4px solid {{ $col[0] }}">
                         {{-- ── Header ringkas (klik untuk buka/tutup) ── --}}
                         <div @click="open=!open" class="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50/70">
+                            @if($bisaJalankan && !$sudahDinilai)
+                            <input type="checkbox" value="{{ $c->id }}" wire:model.live="selectedChecklistIds" @click.stop
+                                class="w-4 h-4 mt-1.5 rounded border-slate-300 flex-shrink-0">
+                            @endif
                             <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0 mt-0.5" style="background:{{ $col[0] }}">{{ $loop->iteration }}</span>
                             <div class="flex-1 min-w-0 space-y-1">
                                 <p class="text-sm font-semibold text-slate-800 leading-snug">{{ $c->pertanyaan }}</p>
@@ -600,7 +627,13 @@
                             </div>
                             <div class="flex flex-col items-end gap-1.5 flex-shrink-0">
                                 <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap" style="background:{{ $col[1] }};color:{{ $col[2] }}">{{ $c->statusLabel() }}</span>
-                                @if($tmn)<span class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap" style="color:#b85607;border:1px solid #f3cba4">PTK {{ $tmn->kode_temuan }}</span>@endif
+                                @if($tmn)
+                                    @if($tmn->isPositif())
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap" style="color:#15803d;border:1px solid #bbf7d0">Temuan Positif</span>
+                                    @else
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap" style="color:#b85607;border:1px solid #f3cba4">PTK {{ $tmn->nomorPtk() }}</span>
+                                    @endif
+                                @endif
                                 <svg class="w-4 h-4 text-slate-400 transition-transform" :class="open && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </div>
                         </div>
@@ -673,11 +706,20 @@
                                             @if($c->penilai)Dinilai oleh <strong class="text-slate-600">{{ $c->penilai->nama_lengkap }}</strong> · {{ $c->dinilai_at?->diffForHumans() }}@else Belum dinilai @endif
                                             @if($c->buktiDokumen) · <a href="{{ route('dokumen.download', $c->buktiDokumen) }}" class="font-semibold hover:underline" style="color:#2451a8">Bukti ↗</a>@endif
                                         </span>
-                                        @if(in_array($c->status_pemenuhan, ['menyimpang', 'belum_memenuhi'], true))
+                                        @if(in_array($c->status_pemenuhan, ['menyimpang', 'belum_memenuhi', 'memenuhi', 'melampaui'], true))
+                                            @php $statusPositif = in_array($c->status_pemenuhan, ['memenuhi', 'melampaui'], true); @endphp
                                             @if($tmn)
-                                            <a href="{{ route('ami.temuan.edit', $tmn) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca">Lihat PTK {{ $tmn->kode_temuan }}</a>
+                                                @if($tmn->isPositif())
+                                                <a href="{{ route('ami.temuan.edit', $tmn) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0">Lihat Temuan Positif</a>
+                                                @else
+                                                <a href="{{ route('ami.temuan.edit', $tmn) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca">Lihat PTK {{ $tmn->nomorPtk() }}</a>
+                                                @endif
                                             @elseif($bisaJalankan)
-                                            <button wire:click="jadikanTemuan({{ $c->id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#dc2626">Jadikan Temuan</button>
+                                                @if($statusPositif)
+                                                <button wire:click="jadikanTemuan({{ $c->id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#16a34a">Jadikan Temuan Positif</button>
+                                                @else
+                                                <button wire:click="jadikanTemuan({{ $c->id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#dc2626">Jadikan Temuan</button>
+                                                @endif
                                             @endif
                                         @endif
                                         @if($bisaJalankan)

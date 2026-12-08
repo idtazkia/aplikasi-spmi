@@ -16,7 +16,8 @@
     .center { text-align: center; }
     .just { text-align: justify; }
     table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; }
-    .tbl th, .tbl td { border: 1px solid #555; padding: 5px 6px; vertical-align: top; font-size: 10.5px; }
+    .tbl { table-layout: fixed; }
+    .tbl th, .tbl td { border: 1px solid #555; padding: 5px 6px; vertical-align: top; font-size: 10.5px; word-wrap: break-word; overflow-wrap: break-word; }
     .tbl th { background: #e9eef6; font-family: 'DejaVu Sans', Arial, sans-serif; text-align: center; }
     .num { text-align: center; }
     .tick { text-align: center; font-family: 'DejaVu Sans', Arial, sans-serif; font-weight: bold; }
@@ -160,6 +161,7 @@
         <span class="kts-box">Minor: <strong>{{ $rekap['minor'] }}</strong></span>
         <span class="kts-box">Mayor: <strong>{{ $rekap['mayor'] }}</strong></span>
         <span class="kts-box">Total Temuan: <strong>{{ $rekap['total'] }}</strong></span>
+        <span class="kts-box" style="border-color:#bbf7d0;background:#f0fdf4;color:#15803d;">Temuan Positif: <strong>{{ $rekap['positif'] }}</strong></span>
     </div>
     <div class="just">
         @if(trim((string) $periode->kesimpulan_umum) !== '')
@@ -179,16 +181,20 @@
     @foreach($auditiUnits as $u)
     @php
         $items = ($temuanByUnit[$u->id] ?? collect())->values();
+        $itemsPositif = ($temuanPositifByUnit[$u->id] ?? collect())->values();
         $nr = $narasi->get($u->id);
-        $positif = collect(preg_split('/\r\n|\r|\n/', (string) ($nr?->temuan_positif)))->map(fn ($x) => trim($x))->filter();
+        $positifNarasi = collect(preg_split('/\r\n|\r|\n/', (string) ($nr?->temuan_positif)))->map(fn ($x) => trim($x))->filter();
     @endphp
     <div style="margin-top:14px; page-break-inside: avoid;">
         <div class="unit-title">2.{{ $loop->iteration }}. {{ strtoupper($u->nama_unit) }}</div>
         <script type="text/php">if(isset($pdf)){$GLOBALS['ami_toc']['auditi_{{ $u->id }}']=$pdf->get_page_number();}</script>
 
         <div class="sub-title" style="margin-top:4px;">1. Temuan Positif</div>
-        @if($positif->isNotEmpty())
-        <ol class="mini">@foreach($positif as $p)<li>{{ $p }}</li>@endforeach</ol>
+        @if($itemsPositif->isNotEmpty() || $positifNarasi->isNotEmpty())
+        <ol class="mini">
+            @foreach($itemsPositif as $tp)<li>{{ $tp->checklist?->temuan_auditor ?: $tp->deskripsi_temuan }}</li>@endforeach
+            @foreach($positifNarasi as $p)<li>{{ $p }}</li>@endforeach
+        </ol>
         @else
         <div class="muted" style="margin:2px 0 8px;">—</div>
         @endif
@@ -218,7 +224,7 @@
                 <td class="num">{{ $loop->iteration }}</td>
                 <td class="num" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:9px;">{{ $t->nomorPtk() }}</td>
                 <td>{{ $t->standarMutu?->kode }}@if($t->standarMutu?->nama)<br><span class="muted">{{ $t->standarMutu->nama }}</span>@endif</td>
-                <td class="just">{{ $t->deskripsi_temuan }}</td>
+                <td class="just">{{ $t->checklist?->temuan_auditor ?: $t->deskripsi_temuan }}</td>
                 <td class="num tick">{!! $ob ? '&#10003;' : '' !!}</td>
                 <td class="num tick">{!! $minor ? '&#10003;' : '' !!}</td>
                 <td class="num tick">{!! $mayor ? '&#10003;' : '' !!}</td>

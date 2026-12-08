@@ -118,7 +118,7 @@ class Show extends Component
         // Dokumen pendukung (bisa lebih dari satu) — polimorfik ke record RTL.
         foreach ($this->rtl_files as $file) {
             $service->upload($file, [
-                'nama'          => 'Dokumen RTL - ' . ($this->temuan->kode_temuan ?? $rtl->id),
+                'nama'          => 'Dokumen RTL - ' . ($this->temuan->nomorPtk() ?: $rtl->id),
                 'tipe'          => 'dokumen_rtl',
                 'unit_kerja_id' => $this->temuan->jadwal?->auditi_unit_id,
                 'status'        => 'approved',
@@ -190,7 +190,7 @@ class Show extends Component
         $firstDocId = null;
         foreach ($this->realize_files as $file) {
             $doc = $service->upload($file, [
-                'nama'          => 'Bukti RTL - ' . ($this->temuan->kode_temuan ?? $rtl->id),
+                'nama'          => 'Bukti RTL - ' . ($this->temuan->nomorPtk() ?: $rtl->id),
                 'tipe'          => 'bukti',
                 'unit_kerja_id' => $this->temuan->jadwal?->auditi_unit_id,
                 'status'        => 'approved',

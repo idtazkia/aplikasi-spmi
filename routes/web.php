@@ -145,6 +145,8 @@ Route::middleware(['auth'])->group(function () {
         // Pembatasan halus (Ketua vs Anggota vs penugasan jadwal) ditegakkan di komponen.
         Route::middleware('permission:ami.view|ami.audit')->group(function () {
             Route::get('/jadwal', \App\Livewire\Ami\Jadwal\Index::class)->name('jadwal.index');
+            Route::get('/jadwal/export-pdf', [\App\Http\Controllers\ReportController::class, 'amiJadwalRekapPdf'])->name('jadwal.export-pdf');
+            Route::get('/jadwal/export-excel', [\App\Http\Controllers\ReportController::class, 'amiJadwalRekapExcel'])->name('jadwal.export-excel');
             Route::get('/jadwal/create', \App\Livewire\Ami\Jadwal\Form::class)->name('jadwal.create');
             Route::get('/jadwal/{jadwal}/edit', \App\Livewire\Ami\Jadwal\Form::class)->name('jadwal.edit');
             Route::get('/pelaksanaan/{jadwal}', \App\Livewire\Ami\Pelaksanaan\Show::class)->name('pelaksanaan.show');
@@ -162,8 +164,15 @@ Route::middleware(['auth'])->group(function () {
             // Narasi/Kesimpulan Audit — pengelola (ami.view) & KETUA tim (ami.audit).
             // Pembatasan halus (isKetuaAuditor + scope unit yang dipimpin) ditegakkan di komponen Narasi.
             Route::get('/laporan/narasi', \App\Livewire\Ami\Laporan\Narasi::class)->name('laporan.narasi');
+            // Cetak Laporan Jilid — sama seperti Narasi: pengelola (ami.view) & KETUA tim (ami.audit).
+            // Pembatasan halus (isKetuaAuditor) ditegakkan di ReportController::amiLaporanJilid.
+            Route::get('/periode/{periode}/laporan-jilid', [\App\Http\Controllers\ReportController::class, 'amiLaporanJilid'])->name('laporan.jilid');
+            Route::get('/periode/{periode}/laporan-jilid-docx', [\App\Http\Controllers\ReportController::class, 'amiLaporanJilidDocx'])->name('laporan.jilid-docx');
             // Unduh SK / Korespondensi periode AMI — dapat diakses auditor (ami.audit) & pengelola.
             Route::get('/periode/{periode}/dokumen/{document}/download', [\App\Http\Controllers\ReportController::class, 'amiPeriodeDokumen'])->name('periode.dokumen.download');
+            // Daftar Laporan AMI — pengelola & KETUA tim boleh lihat/unduh; generate/hapus tetap pengelola saja
+            // (ditegakkan di komponen Index & blade @can('ami.view')).
+            Route::get('/laporan', \App\Livewire\Ami\Laporan\Index::class)->name('laporan.index');
         });
 
         // Manajemen siklus AMI — hanya pengelola (ami.view): master auditor, periode, laporan.
@@ -270,6 +279,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/monev/{periode}/excel', [\App\Http\Controllers\ReportController::class, 'monevExcel'])->name('monev.excel');
         Route::get('/ami/{periode}/pdf',     [\App\Http\Controllers\ReportController::class, 'amiPdf'])->name('ami.pdf');
         Route::get('/ami/{periode}/excel',   [\App\Http\Controllers\ReportController::class, 'amiExcel'])->name('ami.excel');
+        Route::get('/ami/{periode}/form/monitoring-rtl', [\App\Http\Controllers\ReportController::class, 'amiMonitoringRtl'])->name('ami.form.monitoring-rtl');
+        Route::get('/ami/{periode}/form/monitoring-rtl-taz', [\App\Http\Controllers\ReportController::class, 'amiMonitoringRtlTaz'])->name('ami.form.monitoring-rtl-taz');
         Route::get('/ikm/{template}/pdf',    [\App\Http\Controllers\ReportController::class, 'ikmPdf'])->name('ikm.pdf');
         Route::get('/ikm/{template}/excel',  [\App\Http\Controllers\ReportController::class, 'ikmExcel'])->name('ikm.excel');
         Route::get('/tracer/pdf',            [\App\Http\Controllers\ReportController::class, 'tracerPdf'])->name('tracer.pdf');

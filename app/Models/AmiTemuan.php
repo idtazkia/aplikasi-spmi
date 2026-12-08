@@ -26,14 +26,21 @@ class AmiTemuan extends Model
         'deadline_closing' => 'date',
     ];
 
-    /** Saran lama hari closing per kategori temuan (auditor bisa menimpa manual). */
+    /** Saran lama hari closing per kategori temuan (auditor bisa menimpa manual). Positif = tak butuh RTL/closing. */
     public const DEFAULT_DEADLINE_DAYS = [
         'kts_major' => 30,
         'kts_minor' => 60,
         'observasi' => 90,
         'aoc'       => 90,
         'ofi'       => 90,
+        'positif'   => 0,
     ];
+
+    /** Temuan positif tak butuh tindak lanjut/PTK — bukan penyimpangan yg perlu dikoreksi. */
+    public function isPositif(): bool
+    {
+        return $this->kategori === 'positif';
+    }
 
     public static function defaultDeadlineDays(?string $kategori): int
     {
@@ -124,6 +131,7 @@ class AmiTemuan extends Model
             'observasi' => 'Observasi',
             'aoc'       => 'Area of Concern',
             'ofi'       => 'Opportunity for Improvement',
+            'positif'   => 'Temuan Positif',
             default     => '-',
         };
     }
@@ -136,13 +144,20 @@ class AmiTemuan extends Model
             'observasi' => ['#a16207', '#fef9c3', '#a16207'],
             'aoc'       => ['#0891b2', '#cffafe', '#0891b2'],
             'ofi'       => ['#16a34a', '#dcfce7', '#15803d'],
+            'positif'   => ['#16a34a', '#dcfce7', '#15803d'],
             default     => ['#64748b', '#f1f5f9', '#64748b'],
         };
     }
 
+    /** Status yang ditampilkan: 'overdue' murni terhitung dari deadline_closing yang lewat, bukan nilai tersimpan manual. */
+    public function effectiveStatus(): string
+    {
+        return $this->isOverdueClosing() ? 'overdue' : $this->status_tindak_lanjut;
+    }
+
     public function statusLabel(): string
     {
-        return match($this->status_tindak_lanjut) {
+        return match($this->effectiveStatus()) {
             'open'        => 'Open',
             'in_progress' => 'Sedang Berjalan',
             'closed'      => 'Closed',

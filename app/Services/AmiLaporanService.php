@@ -33,12 +33,14 @@ class AmiLaporanService
                 'dibatalkan'  => $jadwals->where('status', 'dibatalkan')->count(),
             ],
             'temuan' => [
-                'total'      => $temuans->count(),
+                // Total = temuan negatif/audit (butuh RTL) saja; temuan positif dihitung terpisah.
+                'total'      => $temuans->where('kategori', '!=', 'positif')->count(),
                 'kts_major'  => $temuans->where('kategori', 'kts_major')->count(),
                 'kts_minor'  => $temuans->where('kategori', 'kts_minor')->count(),
                 'observasi'  => $temuans->where('kategori', 'observasi')->count(),
                 'aoc'        => $temuans->where('kategori', 'aoc')->count(),
                 'ofi'        => $temuans->where('kategori', 'ofi')->count(),
+                'positif'    => $temuans->where('kategori', 'positif')->count(),
                 'open'       => $temuans->where('status_tindak_lanjut', 'open')->count(),
                 'in_progress'=> $temuans->where('status_tindak_lanjut', 'in_progress')->count(),
                 'closed'     => $temuans->where('status_tindak_lanjut', 'closed')->count(),
@@ -128,7 +130,7 @@ class AmiLaporanService
         $writer->addRow(Row::fromValuesWithStyle(['Kode', 'Kategori', 'Auditi', 'Standar', 'Deskripsi Temuan', 'Akar Masalah', 'Rekomendasi', 'Status RTL'], $headerStyle));
         foreach ($temuans as $t) {
             $writer->addRow(Row::fromValues([
-                $t->kode_temuan,
+                $t->nomorPtk(),
                 $t->kategoriLabel(),
                 $t->jadwal?->auditiUnit?->nama_unit ?? '-',
                 $t->standarMutu?->kode ?? '-',
@@ -145,7 +147,7 @@ class AmiLaporanService
         foreach ($temuans as $t) {
             foreach ($t->carRtls as $rtl) {
                 $writer->addRow(Row::fromValues([
-                    $t->kode_temuan,
+                    $t->nomorPtk(),
                     $rtl->rencana_tindak_lanjut,
                     $rtl->pic?->nama_lengkap ?? '-',
                     $rtl->target_selesai?->format('d M Y') ?? '-',
