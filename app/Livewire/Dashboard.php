@@ -91,6 +91,15 @@ class Dashboard extends Component
             'iku_total'    => $totalIku,
         ];
 
+        // Unit yang WAJIB punya Renop tahun berjalan (PIC Sasaran Strategis di Renstra aktif) tapi belum membuatnya.
+        $tahunAktif = TahunAkademik::aktif();
+        $unitWajibRenopIds = \App\Models\SasaranStrategis::whereHas('renstra', fn ($q) => $q->where('status', 'aktif'))
+            ->with('picUnits:id')->get()->pluck('picUnits')->flatten()->pluck('id')->unique()->values();
+        $unitPunyaRenopIds = $tahunAktif
+            ? Renop::where('tahun_akademik_id', $tahunAktif->id)->whereIn('unit_kerja_id', $unitWajibRenopIds)->pluck('unit_kerja_id')->unique()
+            : collect();
+        $unitBelumRenopCount = $unitWajibRenopIds->diff($unitPunyaRenopIds)->count();
+
         // ── Grafik institusi ──
         $monevPeriodeAktif = MonevPeriode::where('status', 'aktif')->orderByDesc('tanggal_mulai')->first();
         $monevInstRows = $monevPeriodeAktif
@@ -143,7 +152,7 @@ class Dashboard extends Component
         return view('livewire.dashboard', compact(
             'tahunAkademik', 'activePeriode', 'dokumenCount', 'ripAktif', 'faseAktif',
             'renstraAktif', 'renopAktif', 'roadmapStats', 'totalRoadmap',
-            'totalSasaranMutu', 'overdueCount', 'stats',
+            'totalSasaranMutu', 'overdueCount', 'stats', 'unitBelumRenopCount',
             'monevPeriodeAktif', 'monevInstChart', 'temuanInstChart',
             'trenLabels', 'trenTercapai', 'trenRata', 'ppeppStatus',
         ));
@@ -237,6 +246,16 @@ class Dashboard extends Component
         $rtlOpen = $rtlUnit->where('status', '!=', 'closed')->count();
         $rtlOverdue = $rtlUnit->filter(fn ($r) => $r->isOverdue())->count();
 
+        // Renop unit tahun berjalan — unit yg jadi PIC Sasaran Strategis (Renstra aktif) wajib punya Renop.
+        $tahunAktif = TahunAkademik::aktif();
+        $unitWajibRenop = $unit && \App\Models\SasaranStrategis::whereHas('renstra', fn ($q) => $q->where('status', 'aktif'))
+            ->whereHas('picUnits', fn ($q) => $q->where('unit_kerjas.id', $unit->id))->exists();
+        $renopUnit = ($unit && $tahunAktif)
+            ? Renop::where('unit_kerja_id', $unit->id)->where('tahun_akademik_id', $tahunAktif->id)->with('sasaranMutus')->first()
+            : null;
+        $renopPerluBuat = $unitWajibRenop && ! $renopUnit;
+        $renopButirKosong = $renopUnit ? $renopUnit->sasaranMutus->whereNull('target_nilai')->count() : 0;
+
         // Akreditasi prodi (bila unit = prodi).
         $prodi = $unit ? ProgramStudi::with('akreditasiAktif.instrument', 'instrument')->where('unit_kerja_id', $unit->id)->first() : null;
 
@@ -280,6 +299,7 @@ class Dashboard extends Component
             'unit', 'monevPeriode', 'indikatorWajib', 'monevTerisi',
             'temuanUnit', 'temuanOpen', 'rtlUnit', 'rtlOpen', 'rtlOverdue',
             'prodi', 'stats', 'monevChart', 'monevBelumIsi', 'temuanKategori', 'rtlChart',
+            'renopUnit', 'renopPerluBuat', 'renopButirKosong', 'tahunAktif',
         ));
     }
 
@@ -287,7 +307,7 @@ class Dashboard extends Component
     private function dashboardPribadi($u): \Illuminate\View\View
     {
         // RTL di mana saya menjadi PIC.
-        $rtlSaya = AmiCarRtl::with('temuan.jadwal.auditiUnit')
+        $rtlSaya = AmiCarRtl::with('temuan.jadwal.auditiUnit', 'temuan.jadwal.periode.tahunAkademik')
             ->where('pic_user_id', $u->id)->latest('id')->get();
         $rtlOpen = $rtlSaya->where('status', '!=', 'closed')->count();
         $rtlOverdue = $rtlSaya->filter(fn ($r) => $r->isOverdue())->count();

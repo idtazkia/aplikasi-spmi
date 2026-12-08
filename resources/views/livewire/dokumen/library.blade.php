@@ -352,6 +352,9 @@
                     <label class="block text-sm font-medium text-slate-700 mb-1.5">
                         File Dokumen {!! $editingId ? '<span class="text-xs text-slate-400 font-normal">(opsional — upload baru akan menjadi versi baru)</span>' : '<span class="text-red-500">*</span>' !!}
                     </label>
+                    @if($currentFileName)
+                    <p class="mb-1.5 text-xs text-slate-500">File saat ini: <span class="font-medium text-slate-700">📎 {{ $currentFileName }}</span></p>
+                    @endif
                     <input wire:model="file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg"
                         class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 @error('file') border-red-400 @enderror">
                     <p class="mt-1 text-xs text-slate-400">Maksimal 25 MB. Format: PDF, Word, Excel, PowerPoint, atau gambar.</p>

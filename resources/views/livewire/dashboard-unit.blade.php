@@ -50,6 +50,27 @@
            onmouseover="this.style.background='#E1730F'" onmouseout="this.style.background='#F5821F'">Isi MONEV Periode Ini →</a>
     </div>
 
+    {{-- ===== Perlu perhatian: Renop unit ===== --}}
+    @if($renopPerluBuat || $renopButirKosong > 0)
+    <div style="background:#FFF8F1;border:1px solid #F3CBA4;border-radius:13px;padding:13px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <span style="font-size:12px;font-weight:800;letter-spacing:0.06em;color:#B85607;flex:none">⚡ PERLU PERHATIAN</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;flex:1">
+            @if($renopPerluBuat)
+            <a href="{{ route('perencanaan.renop.index') }}" style="display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid #F3CBA4;border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:700;color:#7A4A12;text-decoration:none"
+               onmouseover="this.style.background='#FDEBDA'" onmouseout="this.style.background='#fff'">
+                Unit Anda belum punya Renop tahun {{ $tahunAktif?->nama ?? 'berjalan' }} →
+            </a>
+            @endif
+            @if($renopButirKosong > 0)
+            <a href="{{ route('perencanaan.renop.show', $renopUnit) }}" style="display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid #F3CBA4;border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:700;color:#7A4A12;text-decoration:none"
+               onmouseover="this.style.background='#FDEBDA'" onmouseout="this.style.background='#fff'">
+                <b style="color:#B3261E">{{ $renopButirKosong }}</b> butir Renop belum diisi target →
+            </a>
+            @endif
+        </div>
+    </div>
+    @endif
+
     {{-- ===== KPI cards ===== --}}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px">
         @foreach($kpis as $i => $k)

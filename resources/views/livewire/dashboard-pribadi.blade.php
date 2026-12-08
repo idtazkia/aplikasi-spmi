@@ -47,7 +47,7 @@
                 <div class="min-w-0">
                     <div class="text-sm text-slate-700 truncate">{{ \Illuminate\Support\Str::limit($r->rencana_tindak_lanjut, 60) }}</div>
                     <div class="text-xs text-slate-400 truncate">
-                        {{ $r->temuan?->kode_temuan ?? '' }} · {{ $r->temuan?->jadwal?->auditiUnit?->nama_unit ?? '' }} ·
+                        {{ $r->temuan?->nomorPtk() ?? '' }} · {{ $r->temuan?->jadwal?->auditiUnit?->nama_unit ?? '' }} ·
                         <span class="{{ $r->isOverdue() ? 'text-red-600 font-semibold' : '' }}">Target {{ $r->target_selesai?->translatedFormat('d M Y') ?? '-' }}@if($r->isOverdue()) (overdue)@endif</span>
                     </div>
                 </div>

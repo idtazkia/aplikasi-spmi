@@ -31,7 +31,9 @@ class ContextController extends Controller
                 ->log('Ganti konteks ke ' . $unit->nama_unit);
         }
 
-        return redirect()->route('dashboard');
+        // Lanjut ke tautan tujuan semula (mis. dari email undangan RTM) bila ada, sebelum
+        // sempat dialihkan ke halaman pilih konteks ini.
+        return redirect()->intended(route('dashboard'));
     }
 
     /** Tetapkan konteks AUDITOR (mode audit) → ke dashboard auditor. */
@@ -48,7 +50,8 @@ class ContextController extends Controller
                 ->log('Beralih ke mode Auditor');
         }
 
-        // Landing ke DASHBOARD auditor (bukan langsung jadwal audit).
-        return redirect()->route('dashboard');
+        // Landing ke DASHBOARD auditor (bukan langsung jadwal audit) — kecuali ada tautan
+        // tujuan semula yang tertunda (mis. dari email undangan RTM).
+        return redirect()->intended(route('dashboard'));
     }
 }

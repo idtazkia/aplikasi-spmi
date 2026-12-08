@@ -15,6 +15,9 @@
     $kategoriLabel = ['sn_dikti' => 'Standar Nasional Dikti', 'tambahan_pt' => 'Standar Tambahan Perguruan Tinggi', 'unit_kerja' => 'Standar Unit Kerja'];
 @endphp
 <title>Dokumen SPMI — {{ $namaPT }}</title>
+<link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}">
+<link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
 <style>
     :root { --blue:#2451a8; --dark:#0E1F33; --orange:#f07820; --cream:#E4E2DB; --muted:#5B6B7E; }
     * { box-sizing: border-box; }

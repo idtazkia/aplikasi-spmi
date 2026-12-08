@@ -35,6 +35,7 @@ class Library extends Component
     public ?string $tanggal_kadaluarsa = null;
     public bool   $is_public          = false;
     public $file = null;
+    public ?string $currentFileName   = null;
 
     // Sumber dokumen: 'file' (unggah berkas) atau 'link' (tautan/URL)
     public string $sumber = 'file';
@@ -72,6 +73,7 @@ class Library extends Component
         'sk'        => 'SK',
         'notulen'   => 'Notulen',
         'laporan'   => 'Laporan',
+        'sertifikat' => 'Sertifikat',
     ];
 
     public function updatingSearch(): void
@@ -133,7 +135,7 @@ class Library extends Component
         $this->reset([
             'editingId', 'nama', 'no_dokumen', 'deskripsi', 'unit_kerja_id',
             'tanggal_terbit', 'tanggal_berlaku', 'tanggal_kadaluarsa', 'is_public', 'file',
-            'share_all', 'share_unit_ids', 'url',
+            'share_all', 'share_unit_ids', 'url', 'currentFileName',
         ]);
         $this->sumber = 'file';
         $this->tipe = 'umum';
@@ -161,6 +163,7 @@ class Library extends Component
         $this->share_all          = (bool) $d->shared_all;
         $this->share_unit_ids     = $d->sharedUnits()->pluck('unit_kerjas.id')->map(fn ($i) => (int) $i)->all();
         $this->file               = null;
+        $this->currentFileName    = $d->isLink() ? null : $d->namaFileTampil();
         $this->showUploadModal    = true;
     }
 

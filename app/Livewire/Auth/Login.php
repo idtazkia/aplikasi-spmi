@@ -39,10 +39,12 @@ class Login extends Component
 
         session()->regenerate();
 
-        // Pengguna dengan >1 konteks (multi-unit dan/atau auditor) → pilih konteks dulu.
+        // Pengguna dengan >1 konteks (multi-unit dan/atau auditor) → pilih konteks dulu (tautan
+        // 'url.intended' — mis. dari email undangan RTM — tetap tersimpan di session sampai
+        // ContextController selesai menetapkan konteks, baru dipakai dari sana).
         $tujuan = auth()->user()->hasMultipleContexts()
             ? route('context.choose')
-            : route('dashboard');
+            : session()->pull('url.intended', route('dashboard'));
         $this->redirect($tujuan, navigate: true);
     }
 

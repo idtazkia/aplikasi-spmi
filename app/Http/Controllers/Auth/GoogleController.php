@@ -58,9 +58,12 @@ class GoogleController extends Controller
         Auth::login($user, true);
         session()->regenerate();
 
+        // Konteks tunggal → lanjut ke tautan tujuan semula (mis. dari email undangan RTM) bila
+        // ada; multi-konteks → pilih konteks dulu, 'url.intended' tetap tersimpan sampai dipakai
+        // ContextController setelah konteks ditetapkan.
         $tujuan = $user->hasMultipleContexts()
             ? route('context.choose')
-            : route('dashboard');
+            : session()->pull('url.intended', route('dashboard'));
 
         return redirect()->to($tujuan);
     }
