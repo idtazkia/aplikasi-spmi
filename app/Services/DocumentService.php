@@ -30,7 +30,7 @@ class DocumentService
             'hash'          => null,
             'kategori_type' => $kategori ? get_class($kategori) : null,
             'kategori_id'   => $kategori?->id,
-            'created_by'    => auth()->id(),
+            'created_by'    => auth()->id() ?? 1,
         ]));
     }
 
@@ -60,7 +60,7 @@ class DocumentService
                 'hash'          => $hash,
                 'kategori_type' => $kategori ? get_class($kategori) : null,
                 'kategori_id'   => $kategori?->id,
-                'created_by'    => auth()->id(),
+                'created_by'    => auth()->id() ?? 1,
             ]));
         });
     }
@@ -80,7 +80,7 @@ class DocumentService
                 'mime_type'   => $doc->mime_type,
                 'hash'        => $doc->hash,
                 'changelog'   => $changelog,
-                'created_by'  => auth()->id(),
+                'created_by'  => auth()->id() ?? 1,
             ]);
 
             // Baca metadata SEBELUM store() — store() me-MOVE file temp bila disk sama (lihat upload()).

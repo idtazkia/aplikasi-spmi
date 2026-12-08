@@ -68,7 +68,7 @@ class RolePermissionSeeder extends Seeder
             'standar_mutu.view', 'standar_mutu.manage',
             'sasaran_mutu.view', 'sasaran_mutu.realisasi',
             'monev.view', 'monev.manage', 'ami.tindak_lanjut',
-            'laporan.view',
+            'laporan.view', 'laporan.export',
         ];
 
         $roles = [
