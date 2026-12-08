@@ -176,7 +176,7 @@ class CalendarService
 
     protected function rtlTargetEvents(CarbonInterface $from, CarbonInterface $to): array
     {
-        return AmiCarRtl::with('temuan')
+        return AmiCarRtl::with('temuan.jadwal.periode.tahunAkademik', 'temuan.jadwal.auditiUnit')
             ->whereNotNull('target_selesai')
             ->whereBetween('target_selesai', [$from, $to])
             ->get()
@@ -185,7 +185,7 @@ class CalendarService
                 $color = $isOverdue ? '#dc2626' : self::SOURCES['rtl_target']['color'];
                 return [
                     'id'              => 'rtl-' . $r->id,
-                    'title'           => ($isOverdue ? '⚠️ ' : '🛠 ') . 'RTL: ' . ($r->temuan?->kode_temuan ?? '-'),
+                    'title'           => ($isOverdue ? '⚠️ ' : '🛠 ') . 'RTL: ' . ($r->temuan?->nomorPtk() ?? '-'),
                     'start'           => $r->target_selesai->format('Y-m-d'),
                     'allDay'          => true,
                     'backgroundColor' => $color,

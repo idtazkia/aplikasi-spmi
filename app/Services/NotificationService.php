@@ -58,7 +58,7 @@ class NotificationService
     public function generateRtlOverdueNotifications(): int
     {
         $count = 0;
-        $rtls = AmiCarRtl::with('temuan', 'pic')
+        $rtls = AmiCarRtl::with('temuan.jadwal.periode.tahunAkademik', 'temuan.jadwal.auditiUnit', 'pic')
             ->where('status', '!=', 'closed')
             ->where('target_selesai', '<', now())
             ->get();
@@ -69,7 +69,7 @@ class NotificationService
             $this->notify(
                 $rtl->pic,
                 'rtl_overdue',
-                'RTL Overdue: ' . ($rtl->temuan?->kode_temuan ?? '-'),
+                'RTL Overdue: ' . ($rtl->temuan?->nomorPtk() ?? '-'),
                 "Rencana tindak lanjut Anda sudah lewat " . abs($days) . " hari dari target ({$rtl->target_selesai->format('d M Y')}). Segera selesaikan.",
                 'critical',
                 route('ami.temuan.index'),
