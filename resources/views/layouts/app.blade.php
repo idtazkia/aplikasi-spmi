@@ -405,7 +405,10 @@
             @endcan
 
             @if($ctxMode !== 'auditor')
-            @can('pengendalian.view')
+            {{-- Menu Pengendalian sendiri TERBUKA utk semua user login, krn submenu RTM di
+                 dalamnya adaptif (lihat Rtm/Index.php) — peserta biasa tanpa pengendalian.view
+                 tetap perlu masuk ke sini utk lihat RTM tempat dirinya jadi peserta. Submenu
+                 lain (CI, Benchmarking, Revisi Standar) tetap digembok pengendalian.view. --}}
             <!-- Pengendalian -->
             <div x-data="{ open: {{ request()->routeIs('pengendalian.*') ? 'true' : 'false' }} }">
                 <button @click="open = !open"
@@ -426,6 +429,7 @@
                        class="nav-sub {{ request()->routeIs('pengendalian.rtm.*') ? 'active' : '' }}">
                         RTM
                     </a>
+                    @can('pengendalian.view')
                     <a href="{{ route('pengendalian.ci.index') }}"
                        class="nav-sub {{ request()->routeIs('pengendalian.ci.*') ? 'active' : '' }}">
                         Continuous Improvement
@@ -438,10 +442,9 @@
                        class="nav-sub {{ request()->routeIs('pengendalian.revisi-standar.*') ? 'active' : '' }}">
                         Revisi Standar
                     </a>
+                    @endcan
                 </div>
             </div>
-
-            @endcan
 
             @can('akreditasi.view')
             <!-- Akreditasi -->

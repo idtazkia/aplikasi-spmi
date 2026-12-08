@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Pengendalian\Rtm;
 
+use App\Models\AppNotification;
+use App\Models\Document;
 use App\Models\Iku;
 use App\Models\IkuRealization;
 use App\Models\Renop;
@@ -10,14 +12,51 @@ use App\Models\RtmKeputusan;
 use App\Models\RtmPeserta;
 use App\Models\UnitKerja;
 use App\Models\User;
+use App\Notifications\RtmUndanganNotification;
+use App\Services\DocumentService;
+use App\Services\NotificationService;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
 class Show extends Component
 {
+    use WithFileUploads;
+
+    private const TAB_VALID = ['overview', 'kinerja', 'peserta', 'bahan', 'notulen', 'keputusan'];
+    // html/htm diizinkan, TAPI wajib dipaksa attachment (bukan inline) di level nginx —
+    // lihat location ~* \.(html|htm)$ di vhost, supaya tak jadi vektor XSS same-origin.
+    private const BAHAN_MIMES = 'pdf,doc,docx,xls,xlsx,ppt,pptx,png,jpg,jpeg,html,htm';
+
     public Rtm $rtm;
-    public string $activeTab = 'overview'; // overview|kinerja|peserta|notulen|keputusan
+    // Tersinkron ke query string (?tab=...) agar bisa ditautkan langsung ke tab tertentu,
+    // mis. tombol "Buka RTM" di email undangan → ?tab=bahan.
+    #[Url(as: 'tab')]
+    public string $activeTab = 'overview';
+    public bool $isPeserta = false;
+
+    // Bahan rapat milik peserta sendiri — pola "+ Tambah File" (bukan native multi-select),
+    // supaya bisa nambah file dari folder berbeda satu-satu. Array datar (numeric keys) —
+    // JANGAN diubah jadi keyed-by-string, pipeline upload Livewire tak andal utk itu.
+    public array $bahanPesertaFiles = [];
+    public bool $showUploadBahanSaya = false;
+
+    // Template/bahan dari penyelenggara RTM — sama polanya, khusus pengelola.
+    public array $bahanTemplateFiles = [];
+    public bool $showUploadTemplate = false;
+
+    // Dokumentasi kegiatan (foto/berkas dokumentasi) — khusus penyelenggara/pengelola.
+    public array $dokumentasiFiles = [];
+    public bool $showUploadDokumentasi = false;
+
+    // Absen hard copy (scan/foto lembar tanda tangan manual) — khusus penyelenggara/pengelola.
+    public array $absenFiles = [];
+    public bool $showUploadAbsen = false;
 
     // Peserta modal (singkat — keep as modal)
     public bool $showPesertaModal = false;
@@ -53,15 +92,326 @@ class Show extends Component
     public bool $showDeleteKeputusanModal = false;
     public ?int $deletingKeputusanId = null;
 
+    // Kirim ulang notifikasi (ceklis peserta di tab Peserta)
+    public array $selectedPesertaNotif = [];
+
     public function mount(Rtm $rtm): void
     {
         $this->rtm = $rtm->load(['tahunAkademik', 'pemimpinRapat']);
+        $this->isPeserta = $this->rtm->pesertas()->where('user_id', auth()->id())->exists();
+        // Dibuka pengelola (pengendalian.view) MAUPUN peserta terdaftar di RTM ini — tanpa
+        // permission tsb, peserta lain (dosen/staf/pimpinan_unit yang diundang) sebelumnya
+        // tak bisa membuka URL RTM sama sekali walau sudah dijadwalkan & dikirim linknya.
+        abort_unless(auth()->user()->can('pengendalian.view') || $this->isPeserta, 403);
         $this->notulen = $this->rtm->notulen ?? '';
+        $this->backfillAgendaIds();
+        // Saring nilai ?tab= dari luar (mis. tautan email) — jangan percaya begitu saja.
+        if (! in_array($this->activeTab, self::TAB_VALID, true)) {
+            $this->activeTab = 'overview';
+        }
+    }
+
+    /**
+     * Agenda lama (dibuat sebelum fitur bahan-per-agenda) belum punya 'id' stabil per item —
+     * isi sekali & simpan, agar upload bahan bisa langsung dipakai tanpa perlu edit ulang RTM dulu.
+     */
+    private function backfillAgendaIds(): void
+    {
+        $agenda = $this->rtm->agenda ?? [];
+        if (empty($agenda)) return;
+        $berubah = false;
+        foreach ($agenda as $i => $a) {
+            if (empty($a['id'])) {
+                $agenda[$i]['id'] = (string) Str::uuid();
+                $berubah = true;
+            }
+        }
+        if ($berubah) {
+            $this->rtm->update(['agenda' => $agenda]);
+            $this->rtm->refresh();
+        }
     }
 
     public function setTab(string $tab): void
     {
         $this->activeTab = $tab;
+        $this->selectedPesertaNotif = [];
+    }
+
+    /** Kirim ulang notifikasi undangan (in-app + email) ke peserta yang diceklis. */
+    public function kirimUlangNotifikasi(NotificationService $notif): void
+    {
+        abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
+
+        $ids = array_values(array_unique(array_map('intval', $this->selectedPesertaNotif)));
+        $pesertas = RtmPeserta::whereIn('id', $ids)
+            ->where('rtm_id', $this->rtm->id)
+            ->whereNotNull('user_id')
+            ->get();
+
+        if ($pesertas->isEmpty()) {
+            session()->flash('error', 'Pilih minimal satu peserta yang terhubung ke akun user.');
+            return;
+        }
+
+        $terkirim = 0;
+        foreach ($pesertas as $p) {
+            if ($this->kirimNotifikasiPeserta($notif, $p, force: true)) $terkirim++;
+        }
+
+        $this->selectedPesertaNotif = [];
+        session()->flash('success', $terkirim > 0
+            ? "Notifikasi undangan dikirim ulang ke {$terkirim} peserta."
+            : 'Tidak ada peserta terpilih yang memiliki email — notifikasi in-app tetap dikirim ulang.');
+    }
+
+
+    // ── Bahan rapat milik peserta sendiri (Document, tipe=bahan_rtm_peserta) ──
+
+    public function openUploadBahanSaya(): void
+    {
+        abort_unless($this->isPeserta, 403);
+        $this->showUploadBahanSaya = true;
+        $this->reset('bahanPesertaFiles');
+        $this->resetValidation();
+    }
+
+    /** Buang satu file yang sudah dipilih (belum disimpan) dari daftar "+ Tambah File". */
+    public function removeBahanPesertaFile(int $idx): void
+    {
+        unset($this->bahanPesertaFiles[$idx]);
+        $this->bahanPesertaFiles = array_values($this->bahanPesertaFiles);
+    }
+
+    /** Unit yang direpresentasikan user ini di RTM ini (dari data peserta, jatuh ke unit profil). */
+    private function unitSayaDiRtm(): ?int
+    {
+        $unitPeserta = $this->rtm->pesertas()->where('user_id', auth()->id())->value('unit_kerja_id');
+        return $unitPeserta ?? auth()->user()->unit_kerja_id;
+    }
+
+    public function saveBahanSaya(DocumentService $service): void
+    {
+        // Sengaja TIDAK menerima id peserta dari klien — selalu pakai auth()->id(), agar
+        // seseorang tak bisa mengunggah atas nama peserta lain lewat manipulasi request.
+        abort_unless($this->isPeserta, 403);
+
+        try {
+            $this->validate([
+                'bahanPesertaFiles'   => 'required|array|min:1',
+                'bahanPesertaFiles.*' => 'file|max:25600|mimes:' . self::BAHAN_MIMES,
+            ], [], ['bahanPesertaFiles.*' => 'bahan rapat']);
+
+            $unitId = $this->unitSayaDiRtm();
+            foreach ($this->bahanPesertaFiles as $file) {
+                $service->upload($file, [
+                    'nama'          => 'Bahan RTM - ' . pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
+                    'tipe'          => 'bahan_rtm_peserta',
+                    'unit_kerja_id' => $unitId,
+                    'status'        => 'approved',
+                ], $this->rtm);
+            }
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e; // biarkan Livewire tampilkan error field seperti biasa
+        } catch (\Throwable $e) {
+            // Berkas sementara sesekali gagal terbaca (mis. beban I/O server) — minta user coba
+            // lagi alih-alih menampilkan error 500 mentah.
+            Log::warning('Gagal simpan bahan rapat peserta RTM', ['rtm_id' => $this->rtm->id, 'user_id' => auth()->id(), 'error' => $e->getMessage()]);
+            session()->flash('error', 'Gagal mengunggah berkas (koneksi/berkas bermasalah), silakan coba lagi.');
+            return;
+        }
+
+        $this->reset('bahanPesertaFiles', 'showUploadBahanSaya');
+        session()->flash('success', 'Bahan rapat Anda diunggah.');
+    }
+
+    public function deleteBahanPeserta(int $docId): void
+    {
+        $doc = Document::where('id', $docId)
+            ->where('kategori_type', Rtm::class)->where('kategori_id', $this->rtm->id)
+            ->where('tipe', 'bahan_rtm_peserta')->firstOrFail();
+        // Pengelola boleh hapus bahan siapa pun; peserta hanya boleh hapus unggahannya sendiri.
+        abort_unless(
+            auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id) || (int) $doc->created_by === (int) auth()->id(),
+            403
+        );
+        Storage::disk('public')->delete($doc->file_path);
+        $doc->delete();
+        session()->flash('success', 'Bahan rapat dihapus.');
+    }
+
+    // ── Template/bahan dari penyelenggara RTM (Document, tipe=bahan_rtm_template, shared_all) ──
+
+    public function openUploadTemplate(): void
+    {
+        abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
+        $this->showUploadTemplate = true;
+        $this->reset('bahanTemplateFiles');
+        $this->resetValidation();
+    }
+
+    public function removeBahanTemplateFile(int $idx): void
+    {
+        unset($this->bahanTemplateFiles[$idx]);
+        $this->bahanTemplateFiles = array_values($this->bahanTemplateFiles);
+    }
+
+    public function saveBahanTemplate(DocumentService $service): void
+    {
+        abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
+
+        try {
+            $this->validate([
+                'bahanTemplateFiles'   => 'required|array|min:1',
+                'bahanTemplateFiles.*' => 'file|max:25600|mimes:' . self::BAHAN_MIMES,
+            ], [], ['bahanTemplateFiles.*' => 'template']);
+
+            foreach ($this->bahanTemplateFiles as $file) {
+                $service->upload($file, [
+                    'nama'          => 'Template RTM - ' . pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
+                    'tipe'          => 'bahan_rtm_template',
+                    'unit_kerja_id' => $this->rtm->unit_kerja_id,
+                    'status'        => 'approved',
+                    'shared_all'    => true,
+                ], $this->rtm);
+            }
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::warning('Gagal simpan template bahan RTM', ['rtm_id' => $this->rtm->id, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Gagal mengunggah berkas (koneksi/berkas bermasalah), silakan coba lagi.');
+            return;
+        }
+
+        $this->reset('bahanTemplateFiles', 'showUploadTemplate');
+        session()->flash('success', 'Template bahan rapat diunggah.');
+    }
+
+    public function deleteBahanTemplate(int $docId): void
+    {
+        abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
+        $doc = Document::where('id', $docId)
+            ->where('kategori_type', Rtm::class)->where('kategori_id', $this->rtm->id)
+            ->where('tipe', 'bahan_rtm_template')->firstOrFail();
+        Storage::disk('public')->delete($doc->file_path);
+        $doc->delete();
+        session()->flash('success', 'Template dihapus.');
+    }
+
+    // ── Dokumentasi Kegiatan (Document, tipe=dokumentasi_rtm, shared_all) — oleh penyelenggara RTM ──
+
+    public function openUploadDokumentasi(): void
+    {
+        abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
+        $this->showUploadDokumentasi = true;
+        $this->reset('dokumentasiFiles');
+        $this->resetValidation();
+    }
+
+    public function removeDokumentasiFile(int $idx): void
+    {
+        unset($this->dokumentasiFiles[$idx]);
+        $this->dokumentasiFiles = array_values($this->dokumentasiFiles);
+    }
+
+    public function saveDokumentasi(DocumentService $service): void
+    {
+        abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
+
+        try {
+            $this->validate([
+                'dokumentasiFiles'   => 'required|array|min:1',
+                'dokumentasiFiles.*' => 'file|max:25600|mimes:' . self::BAHAN_MIMES,
+            ], [], ['dokumentasiFiles.*' => 'dokumentasi']);
+
+            foreach ($this->dokumentasiFiles as $file) {
+                $service->upload($file, [
+                    'nama'          => 'Dokumentasi RTM - ' . pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
+                    'tipe'          => 'dokumentasi_rtm',
+                    'unit_kerja_id' => $this->rtm->unit_kerja_id,
+                    'status'        => 'approved',
+                    'shared_all'    => true,
+                ], $this->rtm);
+            }
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::warning('Gagal simpan dokumentasi RTM', ['rtm_id' => $this->rtm->id, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Gagal mengunggah berkas (koneksi/berkas bermasalah), silakan coba lagi.');
+            return;
+        }
+
+        $this->reset('dokumentasiFiles', 'showUploadDokumentasi');
+        session()->flash('success', 'Dokumentasi kegiatan diunggah.');
+    }
+
+    public function deleteDokumentasi(int $docId): void
+    {
+        abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
+        $doc = Document::where('id', $docId)
+            ->where('kategori_type', Rtm::class)->where('kategori_id', $this->rtm->id)
+            ->where('tipe', 'dokumentasi_rtm')->firstOrFail();
+        Storage::disk('public')->delete($doc->file_path);
+        $doc->delete();
+        session()->flash('success', 'Dokumentasi dihapus.');
+    }
+
+    // ── Absen Hard Copy (Document, tipe=absen_rtm, shared_all) — scan/foto lembar tanda tangan manual ──
+
+    public function openUploadAbsen(): void
+    {
+        abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
+        $this->showUploadAbsen = true;
+        $this->reset('absenFiles');
+        $this->resetValidation();
+    }
+
+    public function removeAbsenFile(int $idx): void
+    {
+        unset($this->absenFiles[$idx]);
+        $this->absenFiles = array_values($this->absenFiles);
+    }
+
+    public function saveAbsen(DocumentService $service): void
+    {
+        abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
+
+        try {
+            $this->validate([
+                'absenFiles'   => 'required|array|min:1',
+                'absenFiles.*' => 'file|max:25600|mimes:' . self::BAHAN_MIMES,
+            ], [], ['absenFiles.*' => 'absen hard copy']);
+
+            foreach ($this->absenFiles as $file) {
+                $service->upload($file, [
+                    'nama'          => 'Absen Hard Copy RTM - ' . pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
+                    'tipe'          => 'absen_rtm',
+                    'unit_kerja_id' => $this->rtm->unit_kerja_id,
+                    'status'        => 'approved',
+                    'shared_all'    => true,
+                ], $this->rtm);
+            }
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::warning('Gagal simpan absen hard copy RTM', ['rtm_id' => $this->rtm->id, 'error' => $e->getMessage()]);
+            session()->flash('error', 'Gagal mengunggah berkas (koneksi/berkas bermasalah), silakan coba lagi.');
+            return;
+        }
+
+        $this->reset('absenFiles', 'showUploadAbsen');
+        session()->flash('success', 'Absen hard copy diunggah.');
+    }
+
+    public function deleteAbsen(int $docId): void
+    {
+        abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
+        $doc = Document::where('id', $docId)
+            ->where('kategori_type', Rtm::class)->where('kategori_id', $this->rtm->id)
+            ->where('tipe', 'absen_rtm')->firstOrFail();
+        Storage::disk('public')->delete($doc->file_path);
+        $doc->delete();
+        session()->flash('success', 'Absen hard copy dihapus.');
     }
 
     // ── Peserta ──
@@ -89,7 +439,7 @@ class Show extends Component
         $this->showPesertaModal = true;
     }
 
-    public function savePeserta(): void
+    public function savePeserta(NotificationService $notif): void
     {
         abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
         $this->validate([
@@ -113,7 +463,8 @@ class Show extends Component
             session()->flash('success', 'Peserta diperbarui.');
         } else {
             $data['rtm_id'] = $this->rtm->id;
-            RtmPeserta::create($data);
+            $peserta = RtmPeserta::create($data);
+            $this->notifikasiUndanganPeserta($notif, $peserta);
             session()->flash('success', 'Peserta ditambah.');
         }
 
@@ -170,7 +521,7 @@ class Show extends Component
         $this->showManajemenModal = true;
     }
 
-    public function saveManajemen(): void
+    public function saveManajemen(NotificationService $notif): void
     {
         abort_unless(auth()->user()->canManageRtmUnit($this->rtm->unit_kerja_id), 403);
 
@@ -193,7 +544,7 @@ class Show extends Component
         foreach ($selected as $uid) {
             if (! $roster->has($uid) || in_array($uid, $existing, true)) continue;
             $o = $roster->get($uid);
-            RtmPeserta::create([
+            $peserta = RtmPeserta::create([
                 'rtm_id'           => $this->rtm->id,
                 'user_id'          => $uid,
                 'nama'             => $o['nama'],
@@ -201,10 +552,65 @@ class Show extends Component
                 'unit_kerja_id'    => $o['unit_id'],
                 'status_kehadiran' => 'hadir',
             ]);
+            $this->notifikasiUndanganPeserta($notif, $peserta);
         }
 
         session()->flash('success', 'Daftar hadir manajemen diperbarui.');
         $this->showManajemenModal = false;
+    }
+
+    /** Kirim notifikasi undangan RTM ke peserta yang baru ditambahkan (bila terkait akun user). */
+    private function notifikasiUndanganPeserta(NotificationService $notif, RtmPeserta $peserta): void
+    {
+        if (! $peserta->user_id || (int) $peserta->user_id === (int) auth()->id()) return;
+        $this->kirimNotifikasiPeserta($notif, $peserta);
+    }
+
+    /**
+     * Kirim notifikasi undangan (in-app + email) ke satu peserta. $force=true dipakai utk
+     * "Kirim Notifikasi Ulang" manual — melewati jendela anti-duplikat 7 hari NotificationService
+     * agar notifikasi in-app juga dibuat segar, bukan cuma email yang terkirim ulang.
+     * @return bool true bila email berhasil dikirim (dipakai utk hitung ringkasan hasil kirim ulang).
+     */
+    private function kirimNotifikasiPeserta(NotificationService $notif, RtmPeserta $peserta, bool $force = false): bool
+    {
+        if (! $peserta->user_id) return false;
+        $user = User::find($peserta->user_id);
+        if (! $user) return false;
+
+        if ($force) {
+            AppNotification::where('user_id', $user->id)
+                ->where('tipe', 'rtm_undangan')
+                ->where('related_type', Rtm::class)
+                ->where('related_id', $this->rtm->id)
+                ->delete();
+        }
+
+        $tanggal = $this->rtm->tanggal?->translatedFormat('d F Y') ?? '-';
+        $waktu = $this->rtm->jam_mulai ? ' pukul ' . substr($this->rtm->jam_mulai, 0, 5) : '';
+        $tempat = $this->rtm->tempat ? " di {$this->rtm->tempat}" : '';
+
+        $notif->notify(
+            $user,
+            'rtm_undangan',
+            'Undangan RTM: ' . $this->rtm->nama,
+            "Anda diundang sebagai peserta \"{$this->rtm->nama}\" pada {$tanggal}{$waktu}{$tempat}. Buka untuk melihat agenda & unggah bahan rapat.",
+            'info',
+            route('pengendalian.rtm.show', $this->rtm) . '?tab=bahan',
+            'Buka RTM',
+            $this->rtm,
+        );
+
+        // Email undangan — dikirim sinkron (bukan queue: tak ada worker utk app ini).
+        // Gagal kirim email tak boleh menggagalkan penyimpanan peserta / aksi kirim ulang.
+        if (! $user->email) return false;
+        try {
+            $user->notify(new RtmUndanganNotification($this->rtm));
+            return true;
+        } catch (\Throwable $e) {
+            Log::warning('Gagal kirim email undangan RTM', ['user_id' => $user->id, 'rtm_id' => $this->rtm->id, 'error' => $e->getMessage()]);
+            return false;
+        }
     }
 
     public function confirmDeletePeserta(int $id): void
@@ -403,6 +809,7 @@ class Show extends Component
         $this->rtm->load([
             'pesertas.user', 'pesertas.unitKerja',
             'keputusans.picUnit', 'keputusans.picUser', 'keputusans.buktiDokumen',
+            'notaDinas.creator', 'bahanPeserta.creator', 'bahanPeserta.unitKerja', 'bahanTemplate.creator',
         ]);
 
         $users = User::orderBy('nama_lengkap')->get();
@@ -428,12 +835,33 @@ class Show extends Component
             'keputusan_total' => $this->rtm->keputusans->count(),
             'keputusan_closed' => $this->rtm->keputusans->where('status_tindak_lanjut', 'closed')->count(),
             'keputusan_overdue' => $this->rtm->keputusans->filter(fn($k) => $k->isOverdue())->count(),
+            'bahan_total' => $this->rtm->bahanPeserta->count() + $this->rtm->bahanTemplate->count(),
         ];
 
         // Tinjauan Kinerja (IKU Renstra + status Renop) — hanya dibangun saat tab dibuka.
         $ikuRingkasan = $this->activeTab === 'kinerja' ? $this->ringkasanIku() : collect();
         $renopRingkasan = $this->activeTab === 'kinerja' ? $this->ringkasanRenop() : collect();
 
-        return view('livewire.pengendalian.rtm.show', compact('users', 'unitKerjas', 'stats', 'manajemen', 'ikuRingkasan', 'renopRingkasan'));
+        // Peserta yang terhubung ke akun user — hanya mereka yang bisa dikirimi notifikasi ulang.
+        $pesertaBerAkunIds = $this->rtm->pesertas->whereNotNull('user_id')->pluck('id')->all();
+
+        // Bahan rapat milik masing-masing peserta, dikelompokkan per pengunggah (created_by) utk tab Peserta.
+        $bahanByUser = $this->rtm->bahanPeserta->groupBy('created_by');
+
+        // Bahan dari unit di bawah saya (hierarki organisasi) — hanya dibangun saat tab dibuka,
+        // dan hanya bermakna kalau user ini benar punya bawahan (reportableUnitIds > unitnya sendiri).
+        $bahanBawahan = collect();
+        if ($this->activeTab === 'bahan') {
+            $reportable = auth()->user()->reportableUnitIds();
+            if ($reportable !== null && count($reportable) > 1) {
+                $bahanBawahan = $this->rtm->bahanPeserta()
+                    ->visibleTo(auth()->user())
+                    ->where('created_by', '!=', auth()->id())
+                    ->with('creator', 'unitKerja')
+                    ->get();
+            }
+        }
+
+        return view('livewire.pengendalian.rtm.show', compact('users', 'unitKerjas', 'stats', 'manajemen', 'ikuRingkasan', 'renopRingkasan', 'pesertaBerAkunIds', 'bahanByUser', 'bahanBawahan'));
     }
 }

@@ -9,7 +9,7 @@
         <td class="lbl">Tahun Akademik</td><td>{{ $rtm->tahunAkademik?->nama ?? '—' }}</td>
     </tr>
     <tr>
-        <td class="lbl">Tanggal RTM</td><td>{{ $rtm->tanggal?->translatedFormat('d F Y') ?? '—' }}</td>
+        <td class="lbl">Tanggal RTM</td><td>{{ $rtm->tanggal ? $rtm->rentangTanggalLabel() : '—' }}</td>
         <td class="lbl">Pemimpin Rapat</td><td>{{ $rtm->pemimpinRapat?->nama_lengkap ?? '—' }}</td>
     </tr>
 </table>
@@ -23,12 +23,12 @@
     <tbody>
     @forelse($rtm->keputusans->sortBy('nomor') as $i => $k)
         @php
-            $st = $k->status_tindak_lanjut;
+            $st = $k->effectiveStatus();
             $m  = $st === 'closed';                    // Memenuhi — RTL terpenuhi/selesai
             $ml = false;                               // Melampaui — kolom cadangan (jarang untuk RTL)
             $bm = in_array($st, ['open', 'in_progress']); // Belum Memenuhi — belum/masih proses
             $my = $st === 'overdue';                   // Menyimpang — melewati tenggat (menyimpang dari rencana)
-            $status = $st === 'closed' ? 'CLOSE' : ($st === 'overdue' ? 'TOLERAN' : 'OPEN');
+            $status = $k->statusLabel();
             $unitKode = $k->picUnit?->kode ?? $k->picUnit?->nama_unit ?? 'UNIT';
             $kode = ($rtm->tahunAkademik?->nama ?? 'TA') . '-RTM-' . $unitKode . '-' . ($k->nomor ?: $i + 1);
         @endphp
@@ -51,7 +51,7 @@
 <p class="small muted">
     Keterangan: <strong>*M</strong> = Memenuhi · <strong>*ML</strong> = Melampaui ·
     <strong>*BM</strong> = Belum Memenuhi (termasuk masih proses) · <strong>*MY</strong> = Menyimpang (lewat tenggat).
-    Status: OPEN / TOLERAN / CLOSE.
+    Status: Open / Sedang Berjalan / Closed / Overdue.
     Kode: (Tahun Akademik)-(RTM)-(unit)-(no urut).
 </p>
 

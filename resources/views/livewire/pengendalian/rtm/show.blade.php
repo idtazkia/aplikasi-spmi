@@ -39,8 +39,15 @@
                 <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-blue-200">
                     <span class="flex items-center gap-1">
                         <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                        {{ $rtm->tanggal?->translatedFormat('d F Y') }}
-                        @if($rtm->jam_mulai) · {{ substr($rtm->jam_mulai, 0, 5) }}@if($rtm->jam_selesai) – {{ substr($rtm->jam_selesai, 0, 5) }}@endif @endif
+                        {{ $rtm->rentangTanggalLabel() }}
+                        @if($rtm->isMultiHari())
+                        <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/15 border border-white/20">{{ $rtm->jumlahHariRapat() }} hari</span>
+                        @endif
+                        @if($jamSeragam = $rtm->jamSeragamLabel())
+                        · {{ $jamSeragam }}
+                        @elseif($rtm->isMultiHari())
+                        · <span class="italic">jam beda tiap hari, lihat rincian di bawah</span>
+                        @endif
                     </span>
                     @if($rtm->tempat)
                     <span class="flex items-center gap-1">
@@ -67,7 +74,7 @@
                 </a>
                 @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
                 <a href="{{ route('pengendalian.rtm.edit', $rtm) }}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white" style="background:#f07820">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5"/></svg>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                     Edit RTM
                 </a>
                 @endif
@@ -110,6 +117,7 @@
         'overview'  => ['label' => 'Overview', 'count' => null],
         'kinerja'   => ['label' => 'Tinjauan Kinerja', 'count' => null],
         'peserta'   => ['label' => 'Peserta', 'count' => $stats['peserta_total']],
+        'bahan'     => ['label' => 'Bahan Rapat', 'count' => $stats['bahan_total']],
         'notulen'   => ['label' => 'Notulen', 'count' => null],
         'keputusan' => ['label' => 'Keputusan & RTL', 'count' => $stats['keputusan_total']],
     ];
@@ -129,26 +137,142 @@
 
     {{-- Tab: Overview (Agenda + deskripsi) --}}
     @if($activeTab === 'overview')
+    {{-- Surat/Nota Dinas undangan RTM (dilampirkan ke email undangan peserta) — tampilan saja;
+         unggah/hapus dilakukan di halaman Edit RTM. --}}
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden mb-5" style="border-left:4px solid #16a34a">
+        <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2" style="background:#f0fdf4">
+            <h3 class="text-sm font-bold" style="color:#15803d">Surat / Nota Dinas</h3>
+            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
+            <a href="{{ route('pengendalian.rtm.edit', $rtm) }}" class="text-xs font-medium" style="color:#15803d">Kelola di Edit RTM →</a>
+            @endif
+        </div>
+        <div class="px-5 py-4">
+            <div class="divide-y divide-slate-100">
+                @forelse($rtm->notaDinas as $doc)
+                <div class="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <a href="{{ $doc->fileUrl() }}" target="_blank" rel="noopener" class="flex items-center gap-2 min-w-0 flex-1 text-sm text-blue-700 hover:underline">
+                        <svg class="w-4 h-4 flex-shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        <span class="truncate">{{ $doc->namaFileTampil() }}</span>
+                    </a>
+                    <span class="text-xs text-slate-400 flex-shrink-0">{{ $doc->fileSizeFormatted() }}</span>
+                </div>
+                @empty
+                <p class="text-sm text-slate-400 italic py-1">Belum ada surat/nota dinas yang diunggah.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+
+    {{-- Dokumentasi Kegiatan — foto/berkas dokumentasi, diunggah penyelenggara RTM --}}
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden mb-5" style="border-left:4px solid #0891b2">
+        <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2" style="background:#ecfeff">
+            <div>
+                <h3 class="text-sm font-bold" style="color:#0e7490">Dokumentasi Kegiatan</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Foto/berkas dokumentasi pelaksanaan RTM — terlihat semua peserta.</p>
+            </div>
+            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id) && !$showUploadDokumentasi)
+            <button type="button" wire:click="openUploadDokumentasi" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex-shrink-0" style="background:#0891b2">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Unggah Dokumentasi
+            </button>
+            @endif
+        </div>
+        <div class="px-5 py-4">
+            @if($showUploadDokumentasi)
+            <div class="mb-3 p-3 rounded-lg border border-dashed border-slate-300 bg-slate-50">
+                @if(count($dokumentasiFiles) > 0)
+                <div class="mb-2 space-y-1">
+                    @foreach($dokumentasiFiles as $idx => $f)
+                    <div class="flex items-center justify-between gap-2 text-xs bg-white rounded px-2 py-1 border border-slate-200">
+                        <span class="truncate flex-1">{{ $f->getClientOriginalName() }}</span>
+                        <button type="button" wire:click="removeDokumentasiFile({{ $idx }})" class="text-slate-400 hover:text-red-600 flex-shrink-0" title="Buang">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                    @endforeach
+                </div>
+                @endif
+                <div x-data class="flex items-center gap-2 flex-wrap">
+                    <input type="file" x-ref="fileDokumentasi" wire:model="dokumentasiFiles" multiple class="hidden">
+                    <button type="button" @click="$refs.fileDokumentasi.click()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-cyan-300 text-cyan-700 bg-white hover:bg-cyan-50">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        Tambah File
+                    </button>
+                    <button wire:click="saveDokumentasi" wire:loading.attr="disabled" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#0891b2">Simpan</button>
+                    <button type="button" wire:click="$set('showUploadDokumentasi', false)" class="text-xs text-slate-400 hover:text-slate-600">Batal</button>
+                </div>
+                <div wire:loading wire:target="dokumentasiFiles,saveDokumentasi" class="mt-1.5 text-xs text-slate-400">Mengunggah…</div>
+                @error('dokumentasiFiles') <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p> @enderror
+                @error('dokumentasiFiles.*') <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p> @enderror
+            </div>
+            @endif
+
+            <div class="divide-y divide-slate-100">
+                @forelse($rtm->dokumentasiRtm as $dk)
+                <div class="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0" wire:key="dokumentasi-{{ $dk->id }}">
+                    <a href="{{ $dk->fileUrl() }}" target="_blank" rel="noopener" class="flex items-center gap-2 min-w-0 flex-1 text-sm text-blue-700 hover:underline">
+                        <svg class="w-4 h-4 flex-shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M14 8h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <span class="truncate">{{ $dk->namaFileTampil() }}</span>
+                    </a>
+                    <span class="text-xs text-slate-400 flex-shrink-0">{{ $dk->fileSizeFormatted() }}</span>
+                    @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
+                    <button wire:click="deleteDokumentasi({{ $dk->id }})" wire:confirm="Hapus dokumentasi ini?" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0" title="Hapus">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                    @endif
+                </div>
+                @empty
+                <p class="text-sm text-slate-400 italic py-1">Belum ada dokumentasi yang diunggah.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 overflow-hidden" style="border-left:4px solid #f07820">
             <div class="px-5 py-3 border-b border-slate-100" style="background:#fff4ec">
                 <h3 class="text-sm font-bold" style="color:#f07820">Agenda Rapat</h3>
             </div>
             <div class="px-5 py-4">
-                @forelse($rtm->agenda ?? [] as $idx => $a)
-                <div class="flex items-start gap-3 mb-3 last:mb-0">
-                    <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:#f07820">{{ $a['nomor'] ?? ($idx + 1) }}</div>
-                    <div class="flex-1">
-                        <p class="text-sm font-semibold text-slate-800">{{ $a['topik'] ?? '' }}</p>
-                        <div class="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
-                            @if(!empty($a['presenter'])) <span>Presenter: {{ $a['presenter'] }}</span> @endif
-                            @if(!empty($a['durasi_menit'])) <span>{{ $a['durasi_menit'] }} menit</span> @endif
+                @if(empty($rtm->agenda))
+                <p class="text-sm text-slate-400 italic">Belum ada agenda. Edit RTM untuk menambahkan.</p>
+                @elseif($rtm->isMultiHari())
+                    @foreach($rtm->agendaPerHari()->sortKeys() as $tgl => $items)
+                    <div class="mb-4 last:mb-0">
+                        <p class="text-xs font-bold uppercase tracking-wide mb-2" style="color:#f07820">
+                            {{ \Illuminate\Support\Carbon::parse($tgl)->translatedFormat('l, d F Y') }}
+                            @if($jamHari = $rtm->jamLabelUntukTanggal($tgl))
+                            <span class="font-normal normal-case text-slate-400">· {{ $jamHari }}</span>
+                            @endif
+                        </p>
+                        @foreach($items as $a)
+                        <div class="flex items-start gap-3 mb-3 last:mb-0">
+                            <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:#f07820">{{ $a['nomor'] }}</div>
+                            <div class="flex-1">
+                                <p class="text-sm font-semibold text-slate-800">{{ $a['topik'] ?? '' }}</p>
+                                <div class="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
+                                    @if(!empty($a['presenter'])) <span>Presenter: {{ $a['presenter'] }}</span> @endif
+                                    @if(!empty($a['durasi_menit'])) <span>{{ $a['durasi_menit'] }} menit</span> @endif
+                                </div>
+                            </div>
+                        </div>
+                        @endforeach
+                    </div>
+                    @endforeach
+                @else
+                    @foreach($rtm->agenda as $idx => $a)
+                    <div class="flex items-start gap-3 mb-3 last:mb-0">
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:#f07820">{{ $a['nomor'] ?? ($idx + 1) }}</div>
+                        <div class="flex-1">
+                            <p class="text-sm font-semibold text-slate-800">{{ $a['topik'] ?? '' }}</p>
+                            <div class="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
+                                @if(!empty($a['presenter'])) <span>Presenter: {{ $a['presenter'] }}</span> @endif
+                                @if(!empty($a['durasi_menit'])) <span>{{ $a['durasi_menit'] }} menit</span> @endif
+                            </div>
                         </div>
                     </div>
-                </div>
-                @empty
-                <p class="text-sm text-slate-400 italic">Belum ada agenda. Edit RTM untuk menambahkan.</p>
-                @endforelse
+                    @endforeach
+                @endif
             </div>
         </div>
 
@@ -303,17 +427,109 @@
             </div>
             @endif
         </div>
+
+        {{-- Absen Hard Copy — alternatif ceklis digital: scan/foto lembar tanda tangan manual --}}
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden mb-4" style="border-left:4px solid #b45309">
+            <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2" style="background:#fffbeb">
+                <div>
+                    <h3 class="text-sm font-bold" style="color:#92400e">Absen Hard Copy</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Kalau kehadiran dicatat pakai kertas — unggah scan/foto lembar tanda tangannya di sini.</p>
+                </div>
+                @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id) && !$showUploadAbsen)
+                <button type="button" wire:click="openUploadAbsen" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex-shrink-0" style="background:#b45309">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Unggah Absen
+                </button>
+                @endif
+            </div>
+            <div class="px-5 py-4">
+                @if($showUploadAbsen)
+                <div class="mb-3 p-3 rounded-lg border border-dashed border-slate-300 bg-slate-50">
+                    @if(count($absenFiles) > 0)
+                    <div class="mb-2 space-y-1">
+                        @foreach($absenFiles as $idx => $f)
+                        <div class="flex items-center justify-between gap-2 text-xs bg-white rounded px-2 py-1 border border-slate-200">
+                            <span class="truncate flex-1">{{ $f->getClientOriginalName() }}</span>
+                            <button type="button" wire:click="removeAbsenFile({{ $idx }})" class="text-slate-400 hover:text-red-600 flex-shrink-0" title="Buang">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                        @endforeach
+                    </div>
+                    @endif
+                    <div x-data class="flex items-center gap-2 flex-wrap">
+                        <input type="file" x-ref="fileAbsen" wire:model="absenFiles" multiple class="hidden">
+                        <button type="button" @click="$refs.fileAbsen.click()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-300 text-amber-700 bg-white hover:bg-amber-50">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                            Tambah File
+                        </button>
+                        <button wire:click="saveAbsen" wire:loading.attr="disabled" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#b45309">Simpan</button>
+                        <button type="button" wire:click="$set('showUploadAbsen', false)" class="text-xs text-slate-400 hover:text-slate-600">Batal</button>
+                    </div>
+                    <div wire:loading wire:target="absenFiles,saveAbsen" class="mt-1.5 text-xs text-slate-400">Mengunggah…</div>
+                    @error('absenFiles') <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p> @enderror
+                    @error('absenFiles.*') <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p> @enderror
+                </div>
+                @endif
+
+                <div class="divide-y divide-slate-100">
+                    @forelse($rtm->absenRtm as $ab)
+                    <div class="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0" wire:key="absen-{{ $ab->id }}">
+                        <a href="{{ $ab->fileUrl() }}" target="_blank" rel="noopener" class="flex items-center gap-2 min-w-0 flex-1 text-sm text-blue-700 hover:underline">
+                            <svg class="w-4 h-4 flex-shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            <span class="truncate">{{ $ab->namaFileTampil() }}</span>
+                        </a>
+                        <span class="text-xs text-slate-400 flex-shrink-0">{{ $ab->fileSizeFormatted() }}</span>
+                        @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
+                        <button wire:click="deleteAbsen({{ $ab->id }})" wire:confirm="Hapus absen ini?" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0" title="Hapus">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                        @endif
+                    </div>
+                    @empty
+                    <p class="text-sm text-slate-400 italic py-1">Belum ada absen hard copy yang diunggah.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+
+        @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id) && count($pesertaBerAkunIds) > 0)
+        @php $allPesertaSelected = count($pesertaBerAkunIds) > 0 && empty(array_diff($pesertaBerAkunIds, $selectedPesertaNotif)); @endphp
+        <div class="flex items-center justify-between gap-2 flex-wrap mb-2 px-1">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-500 cursor-pointer select-none">
+                @if($allPesertaSelected)
+                <input type="checkbox" checked wire:click="$set('selectedPesertaNotif', [])" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                @else
+                <input type="checkbox" wire:click="$set('selectedPesertaNotif', @js($pesertaBerAkunIds))" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                @endif
+                Pilih semua yang terhubung akun ({{ count($pesertaBerAkunIds) }})
+            </label>
+            @if(count($selectedPesertaNotif) > 0)
+            <button wire:click="kirimUlangNotifikasi" wire:loading.attr="disabled" wire:target="kirimUlangNotifikasi"
+                wire:confirm="Kirim ulang notifikasi undangan (in-app + email) ke {{ count($selectedPesertaNotif) }} peserta terpilih?"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold disabled:opacity-60" style="background:#2451a8">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <span wire:loading.remove wire:target="kirimUlangNotifikasi">Kirim Notifikasi Ulang ({{ count($selectedPesertaNotif) }})</span>
+                <span wire:loading wire:target="kirimUlangNotifikasi">Mengirim…</span>
+            </button>
+            @endif
+        </div>
+        @endif
+
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="text-left" style="background:#dbeafe">
-                            <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600 w-12">No</th>
-                            <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600">Nama</th>
-                            <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600">Jabatan</th>
+                            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id) && count($pesertaBerAkunIds) > 0)
+                            <th class="px-3 py-2.5 w-9"></th>
+                            @endif
+                            <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600 w-10">No</th>
+                            <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600">Peserta</th>
                             <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600">Unit Kerja</th>
+                            <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600 w-48">Bahan Rapat</th>
                             <th class="px-3 py-2.5 font-semibold text-xs uppercase tracking-wide text-slate-600 w-32">Kehadiran</th>
-                            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))<th class="px-3 py-2.5 w-20"></th>@endif
+                            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))<th class="px-3 py-2.5 w-20 text-right">Aksi</th>@endif
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -325,22 +541,57 @@
                                 'izin'        => ['#f07820', '#fff4ec'],
                                 default       => ['#94a3b8', '#f1f5f9'],
                             };
+                            $initial = mb_strtoupper(mb_substr(trim($p->nama), 0, 1) ?: '?');
                         @endphp
                         <tr class="hover:bg-slate-50/60" wire:key="peserta-{{ $p->id }}">
-                            <td class="px-3 py-2.5 align-top text-slate-500">{{ $i + 1 }}</td>
-                            <td class="px-3 py-2.5 align-top font-medium text-slate-800">{{ $p->nama }}</td>
-                            <td class="px-3 py-2.5 align-top text-slate-600">{{ $p->jabatan ?: '—' }}</td>
-                            <td class="px-3 py-2.5 align-top text-slate-600">{{ $p->unitKerja?->nama_unit ?? '—' }}</td>
-                            <td class="px-3 py-2.5 align-top">
+                            @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id) && count($pesertaBerAkunIds) > 0)
+                            <td class="px-3 py-3 align-top">
+                                @if($p->user_id)
+                                <input type="checkbox" value="{{ $p->id }}" wire:model.live="selectedPesertaNotif" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                @endif
+                            </td>
+                            @endif
+                            <td class="px-3 py-3 align-top text-slate-500">{{ $i + 1 }}</td>
+                            <td class="px-3 py-3 align-top">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style="background:{{ $p->user_id ? '#2451a8' : '#94a3b8' }}">{{ $initial }}</div>
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="font-medium text-slate-800">{{ $p->nama }}</span>
+                                            @if($p->user_id)
+                                            <svg class="w-3.5 h-3.5 text-blue-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Terhubung ke akun user — bisa menerima notifikasi"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 010 5.656l-3 3a4 4 0 01-5.656-5.656l1.5-1.5M10.172 13.828a4 4 0 010-5.656l3-3a4 4 0 015.656 5.656l-1.5 1.5"/></svg>
+                                            @endif
+                                        </div>
+                                        <div class="text-xs text-slate-400">{{ $p->jabatan ?: '—' }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-3 py-3 align-top text-slate-600">{{ $p->unitKerja?->nama_unit ?? '—' }}</td>
+                            <td class="px-3 py-3 align-top">
+                                @php $myBahan = $p->user_id ? ($bahanByUser[$p->user_id] ?? collect()) : collect(); @endphp
+                                @if($myBahan->isNotEmpty())
+                                <div class="space-y-1">
+                                    @foreach($myBahan as $bh)
+                                    <a href="{{ $bh->fileUrl() }}" target="_blank" rel="noopener" class="flex items-center gap-1 text-xs text-blue-700 hover:underline min-w-0" wire:key="bahan-{{ $bh->id }}">
+                                        <svg class="w-3 h-3 flex-shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                        <span class="truncate max-w-[160px]">{{ $bh->namaFileTampil() }}</span>
+                                    </a>
+                                    @endforeach
+                                </div>
+                                @else
+                                <span class="text-xs text-slate-300">—</span>
+                                @endif
+                            </td>
+                            <td class="px-3 py-3 align-top">
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style="background:{{ $kc[1] }};color:{{ $kc[0] }}">{{ $p->statusLabel() }}</span>
                             </td>
                             @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
-                            <td class="px-3 py-2.5 align-top">
-                                <div class="flex items-center gap-1">
-                                    <button wire:click="openPesertaEdit({{ $p->id }})" class="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50" title="Edit">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5"/></svg>
+                            <td class="px-3 py-3 align-top">
+                                <div class="flex items-center justify-end gap-1">
+                                    <button wire:click="openPesertaEdit({{ $p->id }})" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50" title="Edit">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     </button>
-                                    <button wire:click="confirmDeletePeserta({{ $p->id }})" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50" title="Hapus">
+                                    <button wire:click="confirmDeletePeserta({{ $p->id }})" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="Hapus">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                                     </button>
                                 </div>
@@ -348,12 +599,204 @@
                             @endif
                         </tr>
                         @empty
-                        <tr><td colspan="6" class="px-3 py-8 text-center text-sm text-slate-400">Belum ada peserta.</td></tr>
+                        <tr><td colspan="7" class="px-3 py-8 text-center text-sm text-slate-400">Belum ada peserta.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
         </div>
+    </div>
+    @endif
+
+    {{-- Tab: Bahan Rapat --}}
+    @if($activeTab === 'bahan')
+    <div class="space-y-5">
+        {{-- Template/bahan dari penyelenggara — terlihat semua orang, unggah khusus pengelola --}}
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden" style="border-left:4px solid #7c3aed">
+            <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2" style="background:#f5f3ff">
+                <div>
+                    <h3 class="text-sm font-bold" style="color:#6d28d9">Template / Bahan dari Penyelenggara</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Disediakan pengelola RTM — terlihat semua peserta.</p>
+                </div>
+                @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id) && !$showUploadTemplate)
+                <button type="button" wire:click="openUploadTemplate" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex-shrink-0" style="background:#7c3aed">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Unggah Template
+                </button>
+                @endif
+            </div>
+            <div class="px-5 py-4">
+                @if($showUploadTemplate)
+                <div class="mb-3 p-3 rounded-lg border border-dashed border-slate-300 bg-slate-50">
+                    @if(count($bahanTemplateFiles) > 0)
+                    <div class="mb-2 space-y-1">
+                        @foreach($bahanTemplateFiles as $idx => $f)
+                        <div class="flex items-center justify-between gap-2 text-xs bg-white rounded px-2 py-1 border border-slate-200">
+                            <span class="truncate flex-1">{{ $f->getClientOriginalName() }}</span>
+                            <button type="button" wire:click="removeBahanTemplateFile({{ $idx }})" class="text-slate-400 hover:text-red-600 flex-shrink-0" title="Buang">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                        @endforeach
+                    </div>
+                    @endif
+                    <div x-data class="flex items-center gap-2 flex-wrap">
+                        <input type="file" x-ref="fileTemplate" wire:model="bahanTemplateFiles" multiple class="hidden">
+                        <button type="button" @click="$refs.fileTemplate.click()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-purple-300 text-purple-700 bg-white hover:bg-purple-50">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                            Tambah File
+                        </button>
+                        <button wire:click="saveBahanTemplate" wire:loading.attr="disabled" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#7c3aed">Simpan</button>
+                        <button type="button" wire:click="$set('showUploadTemplate', false)" class="text-xs text-slate-400 hover:text-slate-600">Batal</button>
+                    </div>
+                    <div wire:loading wire:target="bahanTemplateFiles,saveBahanTemplate" class="mt-1.5 text-xs text-slate-400">Mengunggah…</div>
+                    @error('bahanTemplateFiles') <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p> @enderror
+                    @error('bahanTemplateFiles.*') <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p> @enderror
+                </div>
+                @endif
+
+                <div class="divide-y divide-slate-100">
+                    @forelse($rtm->bahanTemplate as $bh)
+                    <div class="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0" wire:key="template-{{ $bh->id }}">
+                        <a href="{{ $bh->fileUrl() }}" target="_blank" rel="noopener" class="flex items-center gap-2 min-w-0 flex-1 text-sm text-blue-700 hover:underline">
+                            <svg class="w-4 h-4 flex-shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            <span class="truncate">{{ $bh->namaFileTampil() }}</span>
+                        </a>
+                        <span class="text-xs text-slate-400 flex-shrink-0">{{ $bh->fileSizeFormatted() }}</span>
+                        @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
+                        <button wire:click="deleteBahanTemplate({{ $bh->id }})" wire:confirm="Hapus template ini?" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0" title="Hapus">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                        @endif
+                    </div>
+                    @empty
+                    <p class="text-sm text-slate-400 italic py-1">Belum ada template dari penyelenggara.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+
+        {{-- Bahan rapat saya sendiri --}}
+        @if($isPeserta)
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden" style="border-left:4px solid #16a34a">
+            <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2" style="background:#f0fdf4">
+                <h3 class="text-sm font-bold" style="color:#15803d">Bahan Rapat Saya</h3>
+                @if(!$showUploadBahanSaya)
+                <button type="button" wire:click="openUploadBahanSaya" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#16a34a">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Unggah Bahan
+                </button>
+                @endif
+            </div>
+            <div class="px-5 py-4">
+                @if($showUploadBahanSaya)
+                <div class="mb-3 p-3 rounded-lg border border-dashed border-slate-300 bg-slate-50">
+                    @if(count($bahanPesertaFiles) > 0)
+                    <div class="mb-2 space-y-1">
+                        @foreach($bahanPesertaFiles as $idx => $f)
+                        <div class="flex items-center justify-between gap-2 text-xs bg-white rounded px-2 py-1 border border-slate-200">
+                            <span class="truncate flex-1">{{ $f->getClientOriginalName() }}</span>
+                            <button type="button" wire:click="removeBahanPesertaFile({{ $idx }})" class="text-slate-400 hover:text-red-600 flex-shrink-0" title="Buang">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                        @endforeach
+                    </div>
+                    @endif
+                    <div x-data class="flex items-center gap-2 flex-wrap">
+                        <input type="file" x-ref="fileSaya" wire:model="bahanPesertaFiles" multiple class="hidden">
+                        <button type="button" @click="$refs.fileSaya.click()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-green-300 text-green-700 bg-white hover:bg-green-50">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                            Tambah File
+                        </button>
+                        <button wire:click="saveBahanSaya" wire:loading.attr="disabled" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white" style="background:#16a34a">Simpan</button>
+                        <button type="button" wire:click="$set('showUploadBahanSaya', false)" class="text-xs text-slate-400 hover:text-slate-600">Batal</button>
+                    </div>
+                    <div wire:loading wire:target="bahanPesertaFiles,saveBahanSaya" class="mt-1.5 text-xs text-slate-400">Mengunggah…</div>
+                    @error('bahanPesertaFiles') <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p> @enderror
+                    @error('bahanPesertaFiles.*') <p class="mt-1.5 text-xs text-red-500">{{ $message }}</p> @enderror
+                </div>
+                @endif
+
+                @php $bahanSaya = $bahanByUser[auth()->id()] ?? collect(); @endphp
+                <div class="divide-y divide-slate-100">
+                    @forelse($bahanSaya as $bh)
+                    <div class="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0" wire:key="bahansaya-{{ $bh->id }}">
+                        <a href="{{ $bh->fileUrl() }}" target="_blank" rel="noopener" class="flex items-center gap-2 min-w-0 flex-1 text-sm text-blue-700 hover:underline">
+                            <svg class="w-4 h-4 flex-shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                            <span class="truncate">{{ $bh->namaFileTampil() }}</span>
+                        </a>
+                        <span class="text-xs text-slate-400 flex-shrink-0">{{ $bh->fileSizeFormatted() }}</span>
+                        <button wire:click="deleteBahanPeserta({{ $bh->id }})" wire:confirm="Hapus berkas ini?" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0" title="Hapus">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
+                    @empty
+                    <p class="text-sm text-slate-400 italic py-1">Anda belum mengunggah bahan rapat.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+        @endif
+
+        {{-- Bahan dari unit di bawah saya (hierarki organisasi, otomatis — tanpa perlu di-share manual) --}}
+        @if($bahanBawahan->isNotEmpty())
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden" style="border-left:4px solid #f07820">
+            <div class="px-5 py-3 border-b border-slate-100" style="background:#fff4ec">
+                <h3 class="text-sm font-bold" style="color:#c2410c">Bahan dari Unit di Bawah Saya</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Otomatis terlihat mengikuti struktur organisasi (tanpa perlu dibagikan manual).</p>
+            </div>
+            <div class="px-5 py-4">
+                <div class="divide-y divide-slate-100">
+                    @foreach($bahanBawahan as $bh)
+                    <div class="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0" wire:key="bawahan-{{ $bh->id }}">
+                        <a href="{{ $bh->fileUrl() }}" target="_blank" rel="noopener" class="flex items-center gap-2 min-w-0 flex-1 text-sm text-blue-700 hover:underline">
+                            <svg class="w-4 h-4 flex-shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                            <span class="truncate">{{ $bh->namaFileTampil() }}</span>
+                        </a>
+                        <span class="text-xs text-slate-500 flex-shrink-0 w-44 truncate text-right">{{ $bh->creator?->nama_lengkap ?? '—' }} · {{ $bh->unitKerja?->nama_unit ?? '—' }}</span>
+                        <span class="text-xs text-slate-400 flex-shrink-0">{{ $bh->fileSizeFormatted() }}</span>
+                    </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+        @endif
+
+        {{-- Semua bahan peserta (oversight penuh pengelola RTM) --}}
+        @if(auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden" style="border-left:4px solid #2451a8">
+            <div class="px-5 py-3 border-b border-slate-100" style="background:#f8fafc">
+                <h3 class="text-sm font-bold" style="color:#2451a8">Semua Bahan Rapat Peserta</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Terlihat oleh pengelola RTM — mencakup unggahan seluruh peserta.</p>
+            </div>
+            <div class="px-5 py-4">
+                @if($rtm->bahanPeserta->isEmpty())
+                <p class="text-sm text-slate-400 italic py-1">Belum ada bahan rapat yang diunggah peserta.</p>
+                @else
+                <div class="divide-y divide-slate-100">
+                    @foreach($rtm->bahanPeserta as $bh)
+                    <div class="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0" wire:key="bahansemua-{{ $bh->id }}">
+                        <a href="{{ $bh->fileUrl() }}" target="_blank" rel="noopener" class="flex items-center gap-2 min-w-0 flex-1 text-sm text-blue-700 hover:underline">
+                            <svg class="w-4 h-4 flex-shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                            <span class="truncate">{{ $bh->namaFileTampil() }}</span>
+                        </a>
+                        <span class="text-xs text-slate-500 flex-shrink-0 w-36 truncate text-right">{{ $bh->creator?->nama_lengkap ?? '—' }}</span>
+                        <span class="text-xs text-slate-400 flex-shrink-0">{{ $bh->fileSizeFormatted() }}</span>
+                        <button wire:click="deleteBahanPeserta({{ $bh->id }})" wire:confirm="Hapus berkas ini?" class="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0" title="Hapus">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
+                    @endforeach
+                </div>
+                @endif
+            </div>
+        </div>
+        @endif
+
+        @if(!$isPeserta && !auth()->user()->canManageRtmUnit($rtm->unit_kerja_id))
+        <p class="text-sm text-slate-400 italic">Anda tidak terdaftar sebagai peserta di RTM ini.</p>
+        @endif
     </div>
     @endif
 

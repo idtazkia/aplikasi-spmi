@@ -36,6 +36,7 @@
         @endif
     </div>
 
+    @if($bisaKelola)
     {{-- Stats --}}
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-5">
         <div class="stat"><span class="stat-bar" style="background:#1A4F8A"></span><div class="stat-l">Total RTM</div><div class="stat-v">{{ $stats['total'] }}</div><div class="stat-s">seluruh periode</div></div>
@@ -74,6 +75,9 @@
             </select>
         </div>
     </div>
+    @else
+    <p class="text-sm text-slate-500 mb-5">Menampilkan RTM tempat Anda terdaftar sebagai peserta.</p>
+    @endif
 
     {{-- List --}}
     <div class="space-y-3">
@@ -98,10 +102,14 @@
                             <a href="{{ route('pengendalian.rtm.show', $r) }}" class="font-semibold text-sm text-slate-800 hover:underline truncate">{{ $r->nama }}</a>
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style="background:{{ $col[1] }};color:{{ $col[2] }}">{{ $r->statusLabel() }}</span>
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">{{ $r->levelLabel() }}</span>
+                            @if($r->isMultiHari())
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-orange-50 text-orange-600">{{ $r->jumlahHariRapat() }} hari</span>
+                            @endif
                         </div>
                         <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 mb-2">
+                            @if($r->isMultiHari())<span>{{ $r->rentangTanggalLabel() }}</span>@endif
                             @if($r->tahunAkademik)<span>{{ $r->tahunAkademik->nama }}</span>@endif
-                            @if($r->jam_mulai)<span>{{ substr($r->jam_mulai, 0, 5) }}@if($r->jam_selesai) – {{ substr($r->jam_selesai, 0, 5) }}@endif</span>@endif
+                            @if($jamSeragam = $r->jamSeragamLabel())<span>{{ $jamSeragam }}</span>@endif
                             @if($r->tempat)<span>{{ $r->tempat }}</span>@endif
                             <span>{{ $r->pesertas_count }} peserta</span>
                             <span>{{ $r->keputusans_count }} keputusan</span>

@@ -50,9 +50,15 @@ class RtmKeputusan extends Model
         return $this->belongsTo(Document::class, 'bukti_document_id');
     }
 
+    /** Status yang ditampilkan: 'overdue' murni terhitung dari target_selesai yang lewat, bukan nilai tersimpan manual. */
+    public function effectiveStatus(): string
+    {
+        return $this->isOverdue() ? 'overdue' : $this->status_tindak_lanjut;
+    }
+
     public function statusLabel(): string
     {
-        return match($this->status_tindak_lanjut) {
+        return match($this->effectiveStatus()) {
             'open'        => 'Open',
             'in_progress' => 'Sedang Berjalan',
             'closed'      => 'Closed',
@@ -63,7 +69,7 @@ class RtmKeputusan extends Model
 
     public function statusColor(): array
     {
-        return match($this->status_tindak_lanjut) {
+        return match($this->effectiveStatus()) {
             'open'        => ['#94a3b8', '#f1f5f9', '#64748b'],
             'in_progress' => ['#2451a8', '#edf2fb', '#1d4ed8'],
             'closed'      => ['#16a34a', '#dcfce7', '#15803d'],

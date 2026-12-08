@@ -177,22 +177,28 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/periode/{periode}/closing', \App\Livewire\Ami\Periode\Acara::class)->defaults('mode', 'closing')->name('periode.closing');
             Route::get('/periode/{periode}/berita-acara/{mode}', [\App\Http\Controllers\ReportController::class, 'amiBeritaAcara'])->name('periode.berita-acara');
             Route::get('/periode/{periode}/sk', [\App\Http\Controllers\ReportController::class, 'amiSkTim'])->name('periode.sk');
-            Route::get('/laporan', \App\Livewire\Ami\Laporan\Index::class)->name('laporan.index');
-            Route::get('/periode/{periode}/laporan-jilid', [\App\Http\Controllers\ReportController::class, 'amiLaporanJilid'])->name('laporan.jilid');
             Route::get('/periode/{periode}/form/log-temuan', [\App\Http\Controllers\ReportController::class, 'amiLogTemuan'])->name('form.log-temuan');
         });
     });
 
     // Pengendalian & Peningkatan
-    Route::prefix('pengendalian')->name('pengendalian.')->middleware('permission:pengendalian.view')->group(function () {
+    Route::prefix('pengendalian')->name('pengendalian.')->group(function () {
+        // RTM Index: konten adaptif — pengelola (pengendalian.view) melihat semua RTM + kelola;
+        // user lain hanya RTM tempat dirinya jadi peserta, read-only (lihat Index::render()).
+        // Karena itu route ini SENGAJA tak digembok permission, agar tetap satu menu "RTM" saja.
         Route::get('/rtm', \App\Livewire\Pengendalian\Rtm\Index::class)->name('rtm.index');
-        Route::get('/rtm/create', \App\Livewire\Pengendalian\Rtm\Form::class)->name('rtm.create');
+        // /rtm/create HARUS terdaftar SEBELUM /rtm/{rtm} — segmen statis vs wildcard 2-segmen
+        // yang sama, Laravel mencocokkan berdasar urutan registrasi, bukan spesifisitas.
+        Route::get('/rtm/create', \App\Livewire\Pengendalian\Rtm\Form::class)->name('rtm.create')->middleware('permission:pengendalian.view');
+        // RTM Show + formulir cetaknya: dibuka pengelola (pengendalian.view) MAUPUN peserta
+        // terdaftar di RTM ybs meski tanpa permission tsb — pembatasan halus ditegakkan
+        // di Show::mount() / ReportController (bandingkan pola isKetuaAuditor() di modul AMI).
         Route::get('/rtm/{rtm}', \App\Livewire\Pengendalian\Rtm\Show::class)->name('rtm.show');
-        Route::get('/rtm/{rtm}/edit', \App\Livewire\Pengendalian\Rtm\Form::class)->name('rtm.edit');
-        // Formulir resmi TAZ.RTM (PDF)
+        Route::get('/rtm/{rtm}/edit', \App\Livewire\Pengendalian\Rtm\Form::class)->name('rtm.edit')->middleware('permission:pengendalian.view');
         Route::get('/rtm/{rtm}/form/notulen', [\App\Http\Controllers\ReportController::class, 'rtmNotulen'])->name('rtm.form.notulen');
         Route::get('/rtm/{rtm}/form/monitoring-rtl', [\App\Http\Controllers\ReportController::class, 'rtmMonitoringRtl'])->name('rtm.form.monitoring-rtl');
-
+    });
+    Route::prefix('pengendalian')->name('pengendalian.')->middleware('permission:pengendalian.view')->group(function () {
         Route::get('/ci', \App\Livewire\Pengendalian\Ci\Index::class)->name('ci.index');
         Route::get('/ci/create', \App\Livewire\Pengendalian\Ci\Form::class)->name('ci.create');
         Route::get('/ci/{ci}/edit', \App\Livewire\Pengendalian\Ci\Form::class)->name('ci.edit');

@@ -10,10 +10,10 @@
 <table class="fld">
     <tr>
         <td class="lbl">Nomor</td><td>{{ $rtm->nama }}</td>
-        <td class="lbl">Hari / Tanggal</td><td>{{ $rtm->tanggal?->translatedFormat('l, d F Y') ?? '………' }}</td>
+        <td class="lbl">Hari / Tanggal</td><td>{{ $rtm->tanggal ? ($rtm->isMultiHari() ? $rtm->rentangTanggalLabel() : $rtm->tanggal->translatedFormat('l, d F Y')) : '………' }}</td>
     </tr>
     <tr>
-        <td class="lbl">Waktu</td><td>{{ $rtm->jam_mulai ? substr($rtm->jam_mulai,0,5).' – '.substr($rtm->jam_selesai ?? '',0,5).' WIB' : '………' }}</td>
+        <td class="lbl">Waktu</td><td>{{ $rtm->jamSeragamLabel() ? $rtm->jamSeragamLabel() . ' WIB' : ($rtm->isMultiHari() ? 'beda tiap hari' : '………') }}</td>
         <td class="lbl">Tempat</td><td>{{ $rtm->tempat ?: '—' }}</td>
     </tr>
     <tr>
