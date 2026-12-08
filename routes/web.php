@@ -137,6 +137,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/proses/{proses}', \App\Livewire\Akreditasi\Proses\Show::class)->name('proses.show');
         Route::get('/proses/led/{section}/edit', \App\Livewire\Akreditasi\Proses\LedEditor::class)->name('proses.led-editor');
         Route::get('/proses/lkps/{tabel}/edit', \App\Livewire\Akreditasi\Proses\LkpsEditor::class)->name('proses.lkps-editor');
+        Route::get('/dosen-sk/{nidn}/{jenis?}', [\App\Http\Controllers\DosenSkController::class, 'show'])->name('dosen-sk.show');
+        Route::get('/dosen-foto/{idSdm}', [\App\Http\Controllers\DosenFotoController::class, 'show'])->name('dosen-foto.show');
     });
 
     // Master Data Institusi (profil PT) — masuk grup Administrasi, bukan Akreditasi.

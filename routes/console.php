@@ -134,8 +134,11 @@ Artisan::command('sister:sync {--tahun=} {--all}', function () {
     $this->info('Sinkronisasi SISTER + hitung ulang skor selesai (' . $target->count() . ' semester).');
 })->purpose('Tarik metrik portofolio dosen (publikasi/penelitian/PkM) dari SISTER');
 
-// Jadwal harian SISTER (04:00) — semua tahun; hanya jalan bila SISTER_ENABLED=true
-Schedule::command('sister:sync --all')->dailyAt('04:00');
+// Jadwal harian SISTER (05:00) — semua tahun; hanya jalan bila SISTER_ENABLED=true
+// Digeser dari 04:00 krn gagal ambil token PDDikti tiap hari persis jam 04:00 (17-19 Agt 2026),
+// sementara pddikti:sync jam 03:00 (klien PDDikti sama) tak pernah gagal — indikasi jendela
+// gangguan singkat di sisi feeder/PDDikti nasional pd jam itu, bukan masalah di server kita.
+Schedule::command('sister:sync --all')->dailyAt('05:00');
 
 // Tarik mahasiswa diterima per prodi/tahun dari sistem PMB Tazkia → JML_DITERIMA
 Artisan::command('pmb:sync', function () {
@@ -161,6 +164,29 @@ Artisan::command('pmb:sync', function () {
 
 // Jadwal harian PMB (04:30) — hanya jalan bila PMB_ENABLED=true
 Schedule::command('pmb:sync')->dailyAt('04:30');
+
+// Sinkronkan prestasi mahasiswa (akademik & non-akademik) dari SIAKAD — sumber Tabel 7 DKPS.
+// Berkas bukti baru disalin permanen ke Pusat Arsip (lihat SiakadPrestasiSyncService).
+Artisan::command('siakad:sync-prestasi {--tahun-mulai=} {--tahun-akhir=}', function () {
+    if (!config('siakad.enabled')) {
+        $this->warn('SIAKAD belum diaktifkan (SIAKAD_ENABLED=false). Lewati.');
+        return;
+    }
+    // Tanpa filter prodiId: tarik SEMUA prestasi sekaligus, lalu cocokkan ke prodi
+    // lokal via prodiKode di sisi kita (SiakadPrestasiSyncService) — aman krn tak
+    // perlu tahu UUID prodi versi SIAKAD.
+    $hasil = app(\App\Services\Siakad\SiakadPrestasiSyncService::class)->sync(
+        null,
+        $this->option('tahun-mulai') ? (int) $this->option('tahun-mulai') : null,
+        $this->option('tahun-akhir') ? (int) $this->option('tahun-akhir') : null,
+    );
+
+    if ($hasil['error']) { $this->error('SIAKAD: ' . $hasil['error']); return; }
+    $this->info("SIAKAD: {$hasil['diisi']} prestasi diisi/diperbarui, {$hasil['bukti_baru']} bukti baru disalin ke Pusat Arsip, {$hasil['dilewati']} dilewati.");
+})->purpose('Tarik prestasi mahasiswa dari SIAKAD + salin bukti ke Pusat Arsip');
+
+// Jadwal harian SIAKAD (05:30) — hanya jalan bila SIAKAD_ENABLED=true
+Schedule::command('siakad:sync-prestasi')->dailyAt('05:30');
 
 // Auto-isi id_prodi_pddikti dengan mencocokkan prodi lokal ↔ Feeder (by nama+jenjang)
 Artisan::command('pddikti:map-prodi', function () {

@@ -129,6 +129,44 @@ class SisterClient
         })->count();
     }
 
+    /**
+     * Unduh berkas biner dokumen SISTER — GET /dokumen/{id}/download.
+     * (/dokumen/{id} tanpa suffix cuma balas metadata JSON, bukan berkasnya.)
+     * @return array{content:string,mime:string}
+     */
+    public function downloadDokumen(string $id): array
+    {
+        $this->assertConfigured();
+        $call = fn (string $tok) => $this->http()->withToken($tok)->get($this->url("dokumen/{$id}/download"));
+
+        $resp = $call($this->getToken());
+        if ($resp->status() === 401) $resp = $call($this->getToken(true));
+        if ($resp->failed()) {
+            throw new SisterException("SISTER unduh dokumen {$id} gagal: HTTP {$resp->status()}.");
+        }
+
+        return ['content' => $resp->body(), 'mime' => $resp->header('Content-Type') ?: 'application/octet-stream'];
+    }
+
+    /**
+     * Unduh foto profil SDM — GET /data_pribadi/foto/{id_sdm}.
+     * Body kosong (belum pernah unggah foto) bukan error → content '' , bukan exception.
+     * @return array{content:string,mime:string}
+     */
+    public function downloadFoto(string $idSdm): array
+    {
+        $this->assertConfigured();
+        $call = fn (string $tok) => $this->http()->withToken($tok)->get($this->url("data_pribadi/foto/{$idSdm}"));
+
+        $resp = $call($this->getToken());
+        if ($resp->status() === 401) $resp = $call($this->getToken(true));
+        if ($resp->failed()) {
+            throw new SisterException("SISTER unduh foto {$idSdm} gagal: HTTP {$resp->status()}.");
+        }
+
+        return ['content' => $resp->body(), 'mime' => $resp->header('Content-Type') ?: 'application/octet-stream'];
+    }
+
     protected function http()
     {
         return Http::timeout((int) config('sister.timeout', 30))

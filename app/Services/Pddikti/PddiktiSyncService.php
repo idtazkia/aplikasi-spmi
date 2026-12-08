@@ -107,12 +107,20 @@ class PddiktiSyncService
         ])->sortBy('nama')->values()->all();
     }
 
+    /** Klausul filter tambahan `AND id_tahun_ajaran='...'` bila $idTahunAjaran diisi, selain itu kosong (perilaku lama: snapshot "saat ini"). */
+    private function klausulTahunAjaran(?string $idTahunAjaran): string
+    {
+        return $idTahunAjaran ? " AND id_tahun_ajaran='{$idTahunAjaran}'" : '';
+    }
+
     /**
      * Detail dosen tetap (homebase aktif) prodi + tanda S3 (live dari Feeder).
+     * $idTahunAjaran (mis. "2025") membatasi ke DTPS pada TAHUN itu — bukan
+     * cuma homebase "saat ini" — penting utk ekspor histori (DKPS TS lampau).
      */
-    public function detailDosen(string $idProdi): array
+    public function detailDosen(string $idProdi, ?string $idTahunAjaran = null): array
     {
-        $pen = collect($this->client->request('GetListPenugasanDosen', ['filter' => "id_prodi='{$idProdi}'"], 2000));
+        $pen = collect($this->client->request('GetListPenugasanDosen', ['filter' => "id_prodi='{$idProdi}'" . $this->klausulTahunAjaran($idTahunAjaran)], 2000));
         $tetap = $pen
             ->filter(fn ($r) => ($r['a_sp_homebase'] ?? '') == '1' && trim((string) ($r['id_jns_keluar'] ?? '')) === '')
             ->unique('id_dosen');
@@ -126,6 +134,76 @@ class PddiktiSyncService
             'homebase' => $d['nama_program_studi'] ?? '-',
             's3'       => $s3->has($d['id_dosen'] ?? '') ? 'Ya' : 'Tidak',
         ])->sortBy('nama')->values()->all();
+    }
+
+    /**
+     * Semua dosen (Tetap MAUPUN Tidak Tetap) yang ditugaskan di prodi pada
+     * TAHUN $idTahunAjaran (null = snapshot "saat ini") — utk Tabel 1 DKPS
+     * yg butuh KEDUA status sekaligus (detailDosen() di atas cuma homebase/tetap).
+     * @return array<int,array{nidn:string,nama:string,status:string}>
+     */
+    public function detailDosenSemuaStatus(string $idProdi, ?string $idTahunAjaran = null): array
+    {
+        if (!$this->client->isConfigured()) return [];
+        $pen = collect($this->client->request('GetListPenugasanDosen', ['filter' => "id_prodi='{$idProdi}'" . $this->klausulTahunAjaran($idTahunAjaran)], 2000));
+        return $pen
+            ->filter(fn ($r) => trim((string) ($r['id_jns_keluar'] ?? '')) === '')
+            ->unique('id_dosen')
+            ->map(fn ($d) => [
+                'nidn'   => $d['nidn'] ?? '-',
+                'nama'   => $d['nama_dosen'] ?? '-',
+                'status' => ($d['a_sp_homebase'] ?? '') == '1' ? 'Tetap' : 'Tidak Tetap',
+            ])
+            ->sortBy('nama')->values()->all();
+    }
+
+    /**
+     * DTPS yang benar-benar MENGAJAR (bukan cuma homebase) pada prodi & tahun
+     * tertentu — dari GetListKelasKuliah (id_dosen/nama_dosen per kelas).
+     * Ini definisi yang dipakai PDDikti sendiri utk "Dosen Penghitung Rasio":
+     * dosen homebase prodi LAIN yang mengajar/menguji di prodi ini TETAP
+     * terhitung; dosen homebase prodi ini yang TIDAK mengajar kelas apa pun
+     * TIDAK terhitung. Status Tetap/Tidak Tetap dicek institusi-wide (bukan
+     * cuma homebase di prodi ini) via GetListPenugasanDosen per id_dosen.
+     * @return array<int,array{id_dosen:string,nidn:string,nama:string,status:string,mkIniProdi:array<int,string>,mkLainProdi:array<int,string>}>
+     */
+    public function detailDosenMengajar(string $idProdi, int $tahunMulai): array
+    {
+        if (!$this->client->isConfigured()) return [];
+
+        $kelasIniProdi = collect();
+        foreach (['1', '2'] as $smt) {
+            $kelasIniProdi = $kelasIniProdi->concat(
+                $this->client->request('GetListKelasKuliah', ['filter' => "id_prodi='{$idProdi}' AND id_semester='{$tahunMulai}{$smt}'"], 2000)
+            );
+        }
+
+        $rows = [];
+        foreach ($kelasIniProdi->groupBy('id_dosen') as $idDosen => $kelasList) {
+            if (!$idDosen) continue;
+            $nama = $kelasList->first()['nama_dosen'] ?? '-';
+
+            $semuaKelas = collect();
+            foreach (['1', '2'] as $smt) {
+                $semuaKelas = $semuaKelas->concat(
+                    $this->client->request('GetListKelasKuliah', ['filter' => "id_dosen='{$idDosen}' AND id_semester='{$tahunMulai}{$smt}'"], 2000)
+                );
+            }
+            $mkIni = $semuaKelas->where('id_prodi', $idProdi)->pluck('nama_mata_kuliah')->filter()->unique()->values()->all();
+            $mkLain = $semuaKelas->where('id_prodi', '!=', $idProdi)->pluck('nama_mata_kuliah')->filter()->unique()->values()->all();
+
+            $nidn = (string) (($this->client->request('GetListDosen', ['filter' => "id_dosen='{$idDosen}'"], 1)[0] ?? [])['nidn'] ?? '-');
+            $tetap = collect($this->client->request('GetListPenugasanDosen', ['filter' => "id_dosen='{$idDosen}' AND id_tahun_ajaran='{$tahunMulai}'"], 20))
+                ->contains(fn ($r) => ($r['a_sp_homebase'] ?? '') == '1');
+
+            $rows[] = [
+                'id_dosen' => (string) $idDosen, 'nidn' => $nidn, 'nama' => $nama,
+                'status' => $tetap ? 'Tetap' : 'Tidak Tetap',
+                'mkIniProdi' => $mkIni, 'mkLainProdi' => $mkLain,
+            ];
+        }
+        usort($rows, fn ($a, $b) => strcmp($a['nama'], $b['nama']));
+        return $rows;
     }
 
     /**
