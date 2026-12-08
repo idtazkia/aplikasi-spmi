@@ -17,7 +17,9 @@ class SasaranMutu extends Model
         'renop_id',
         'standar_mutu_id',
         'standar_indikator_id',
+        'related_standar_indikator_ids',
         'sasaran_strategis_id',
+        'iku_id',
         'instrument_indicator_id',
         'judul',
         'deskripsi',
@@ -33,22 +35,35 @@ class SasaranMutu extends Model
     protected function casts(): array
     {
         return [
-            'target_nilai'   => 'decimal:2',
-            'tanggal_target' => 'date',
-            'program_kerja'  => 'array',
+            'target_nilai'                   => 'decimal:2',
+            'tanggal_target'                 => 'date',
+            'program_kerja'                  => 'array',
+            'related_standar_indikator_ids'  => 'array',
         ];
     }
 
-    /** Indikator Standar Mutu sumber butir ini (target & strategi warisan). */
+    /** Indikator Standar Mutu sumber butir ini (peninggalan generate lama; tak dipakai lagi). */
     public function standarIndikator()
     {
         return $this->belongsTo(StandarIndikator::class, 'standar_indikator_id');
     }
 
-    /** Sasaran Strategis Renstra sumber butir ini (program kerja tahunan pendukung sasaran 5-tahunan). */
+    /** Indikator Standar Mutu yang dijodohkan MANUAL sbg referensi/konteks (bukan derivasi status). */
+    public function relatedIndikators()
+    {
+        return StandarIndikator::whereIn('id', $this->related_standar_indikator_ids ?? [])->get();
+    }
+
+    /** Sasaran Strategis Renstra induk butir ini (dipakai utk pengelompokan tampilan, bukan sumber generate lagi). */
     public function sasaranStrategis()
     {
         return $this->belongsTo(SasaranStrategis::class, 'sasaran_strategis_id');
+    }
+
+    /** IKU Renstra sumber butir ini — satu butir = satu IKU (target & satuan diwarisi dari sini). */
+    public function iku()
+    {
+        return $this->belongsTo(Iku::class, 'iku_id');
     }
 
     public function getActivitylogOptions(): LogOptions

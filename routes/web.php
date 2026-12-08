@@ -81,10 +81,16 @@ Route::middleware(['auth'])->group(function () {
     // Perencanaan
     Route::prefix('perencanaan')->name('perencanaan.')->group(function () {
         Route::get('/rip', \App\Livewire\Perencanaan\Rip\Index::class)->name('rip.index')->middleware('permission:rip.view');
+        Route::get('/rip/export-pdf', [\App\Http\Controllers\ReportController::class, 'ripPdf'])->name('rip.export-pdf')->middleware('permission:rip.view');
+        Route::get('/rip/export-excel', [\App\Http\Controllers\ReportController::class, 'ripExcel'])->name('rip.export-excel')->middleware('permission:rip.view');
         Route::get('/rip/{rip}', \App\Livewire\Perencanaan\Rip\Show::class)->name('rip.show')->middleware('permission:rip.view');
         Route::get('/renstra', \App\Livewire\Perencanaan\Renstra\Index::class)->name('renstra.index')->middleware('permission:renstra.view');
+        Route::get('/renstra/export-pdf', [\App\Http\Controllers\ReportController::class, 'renstraPdf'])->name('renstra.export-pdf')->middleware('permission:renstra.view');
+        Route::get('/renstra/export-excel', [\App\Http\Controllers\ReportController::class, 'renstraExcel'])->name('renstra.export-excel')->middleware('permission:renstra.view');
         Route::get('/renstra/{renstra}', \App\Livewire\Perencanaan\Renstra\Show::class)->name('renstra.show')->middleware('permission:renstra.view');
         Route::get('/renop', \App\Livewire\Perencanaan\Renop\Index::class)->name('renop.index')->middleware('permission:renop.view');
+        Route::get('/renop/export-pdf', [\App\Http\Controllers\ReportController::class, 'renopPdf'])->name('renop.export-pdf')->middleware('permission:renop.view');
+        Route::get('/renop/export-excel', [\App\Http\Controllers\ReportController::class, 'renopExcel'])->name('renop.export-excel')->middleware('permission:renop.view');
         Route::get('/renop/{renop}', \App\Livewire\Perencanaan\Renop\Show::class)->name('renop.show')->middleware('permission:renop.view');
         Route::get('/roadmap', \App\Livewire\Perencanaan\Roadmap::class)->name('roadmap')->middleware('permission:renstra.view');
     });

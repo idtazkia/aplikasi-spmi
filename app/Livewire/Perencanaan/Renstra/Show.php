@@ -43,6 +43,7 @@ class Show extends Component
     public ?int $deletingIkuId      = null;
     public string $deletingIkuName  = '';
     public string $iku_sasaran_id   = '';
+    public string $iku_klasifikasi  = 'iku';
     public string $nama_iku         = '';
     public string $formula          = '';
     public string $satuan           = '';
@@ -50,6 +51,7 @@ class Show extends Component
     public string $baseline         = '';
     public string $frekuensi        = 'tahunan';
     public int    $urutan_iku       = 1;
+    public array  $pic_unit_ids_iku = [];        // PIC unit indikator (multi)
 
     // Realisasi IKU modal
     public bool $showRealisasiModal   = false;
@@ -312,8 +314,9 @@ class Show extends Component
     {
         abort_unless($this->bisaKelola(), 403);
         $this->resetValidation();
-        $this->reset(['editingIkuId', 'nama_iku', 'formula', 'satuan', 'target', 'baseline']);
-        $this->iku_sasaran_id = $sasaranId ? (string) $sasaranId : '';
+        $this->reset(['editingIkuId', 'nama_iku', 'formula', 'satuan', 'target', 'baseline', 'pic_unit_ids_iku']);
+        $this->iku_sasaran_id  = $sasaranId ? (string) $sasaranId : '';
+        $this->iku_klasifikasi = 'iku';
         $this->frekuensi      = 'tahunan';
         $this->urutan_iku     = 1;
         $this->showIkuModal   = true;
@@ -323,9 +326,10 @@ class Show extends Component
     {
         abort_unless($this->bisaKelola(), 403);
         $this->resetValidation();
-        $iku = Iku::findOrFail($id);
-        $this->editingIkuId   = $id;
-        $this->iku_sasaran_id = (string) $iku->sasaran_strategis_id;
+        $iku = Iku::with('picUnits')->findOrFail($id);
+        $this->editingIkuId    = $id;
+        $this->iku_sasaran_id  = (string) $iku->sasaran_strategis_id;
+        $this->iku_klasifikasi = $iku->klasifikasi ?: 'iku';
         $this->nama_iku       = $iku->nama;
         $this->formula        = $iku->formula ?? '';
         $this->satuan         = $iku->satuan ?? '';
@@ -333,6 +337,7 @@ class Show extends Component
         $this->baseline       = (string) ($iku->baseline ?? '');
         $this->frekuensi      = $iku->frekuensi ?? 'tahunan';
         $this->urutan_iku     = $iku->urutan;
+        $this->pic_unit_ids_iku = $iku->picUnits->pluck('id')->map(fn ($i) => (int) $i)->all();
         $this->showIkuModal   = true;
     }
 
@@ -340,11 +345,14 @@ class Show extends Component
     {
         abort_unless($this->bisaKelola(), 403);
         $this->validate([
-            'iku_sasaran_id' => 'required|exists:sasaran_strategis,id',
+            'iku_sasaran_id'  => 'required|exists:sasaran_strategis,id',
+            'iku_klasifikasi' => 'required|in:iku,ikt',
             'nama_iku'       => 'required|string|max:255',
             'target'         => 'required|numeric|min:0',
             'frekuensi'      => 'required|in:bulanan,triwulan,semesteran,tahunan',
             'urutan_iku'     => 'required|integer|min:1',
+            'pic_unit_ids_iku'   => 'array',
+            'pic_unit_ids_iku.*' => 'integer|exists:unit_kerjas,id',
         ], [
             'iku_sasaran_id.required' => 'Sasaran strategis wajib dipilih.',
             'nama_iku.required'       => 'Nama IKU wajib diisi.',
@@ -353,6 +361,7 @@ class Show extends Component
 
         $data = [
             'sasaran_strategis_id' => (int) $this->iku_sasaran_id,
+            'klasifikasi' => $this->iku_klasifikasi,
             'nama'       => $this->nama_iku,
             'formula'    => $this->formula ?: null,
             'satuan'     => $this->satuan ?: null,
@@ -363,16 +372,20 @@ class Show extends Component
         ];
 
         if ($this->editingIkuId) {
-            Iku::findOrFail($this->editingIkuId)->update($data);
+            $iku = Iku::findOrFail($this->editingIkuId);
+            $iku->update($data);
             session()->flash('success', 'IKU berhasil diperbarui.');
         } else {
             $data['created_by'] = auth()->id();
-            Iku::create($data);
+            $iku = Iku::create($data);
             session()->flash('success', 'IKU berhasil ditambahkan.');
         }
 
+        $picIds = array_values(array_unique(array_map('intval', $this->pic_unit_ids_iku)));
+        $iku->picUnits()->sync($picIds);
+
         $this->showIkuModal = false;
-        $this->reset(['editingIkuId', 'iku_sasaran_id', 'nama_iku', 'formula', 'satuan', 'target', 'baseline']);
+        $this->reset(['editingIkuId', 'iku_sasaran_id', 'iku_klasifikasi', 'nama_iku', 'formula', 'satuan', 'target', 'baseline', 'pic_unit_ids_iku']);
     }
 
     public function confirmDeleteIku(int $id): void
@@ -539,7 +552,7 @@ class Show extends Component
     public function render(): \Illuminate\View\View
     {
         $sasaranStrategis = $this->renstra->sasaranStrategis()
-            ->with(['picUnit', 'picUnits', 'ikus.realizations.tahunAkademik', 'roadmapInisiatifs'])
+            ->with(['picUnit', 'picUnits', 'ikus.realizations.tahunAkademik', 'ikus.picUnits', 'roadmapInisiatifs'])
             ->get();
 
         $unitKerjas = UnitKerja::where('is_active', true)->orderBy('nama_unit')->get();

@@ -15,6 +15,7 @@ class Iku extends Model
 
     protected $fillable = [
         'sasaran_strategis_id',
+        'klasifikasi',
         'nama',
         'formula',
         'satuan',
@@ -25,6 +26,12 @@ class Iku extends Model
         'urutan',
         'created_by',
     ];
+
+    /** IKU = Indikator Kinerja Utama (tertaut langsung ke butir IAPT), IKT = Indikator Kinerja Tambahan. */
+    public function klasifikasiLabel(): string
+    {
+        return $this->klasifikasi === 'ikt' ? 'IKT' : 'IKU';
+    }
 
     protected function casts(): array
     {
@@ -45,6 +52,12 @@ class Iku extends Model
     public function sasaranStrategis()
     {
         return $this->belongsTo(SasaranStrategis::class);
+    }
+
+    /** PIC unit indikator ini (boleh lebih dari satu, mis. "BAAK & Prodi"). */
+    public function picUnits()
+    {
+        return $this->belongsToMany(UnitKerja::class, 'iku_pic_units')->withTimestamps();
     }
 
     public function creator()

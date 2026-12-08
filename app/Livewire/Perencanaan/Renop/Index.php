@@ -111,12 +111,10 @@ class Index extends Component
         } else {
             $data['created_by'] = auth()->id();
             $renop = Renop::create($data);
-            // Otomatis tarik butir dari indikator Standar Mutu + Sasaran Strategis Renstra yang jadi tanggung jawab unit.
-            $jmlStandar = $renop->generateButirDariIndikator();
-            $jmlRenstra = $renop->generateButirDariSasaranStrategis();
-            $jml = $jmlStandar + $jmlRenstra;
+            // Otomatis tarik butir dari Sasaran Strategis Renstra yang jadi tanggung jawab (PIC) unit.
+            $jml = $renop->generateButirDariSasaranStrategis();
             session()->flash('success', "Renop \"{$this->nama}\" berhasil ditambahkan"
-                . ($jml > 0 ? " dengan {$jmlStandar} butir dari indikator Standar Mutu dan {$jmlRenstra} butir dari Sasaran Strategis Renstra." : "."));
+                . ($jml > 0 ? " dengan {$jml} butir dari Sasaran Strategis Renstra." : "."));
         }
 
         $this->showModal = false;

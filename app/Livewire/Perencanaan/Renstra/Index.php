@@ -18,6 +18,7 @@ class Index extends Component
     public string $filterStatus = '';
     public string $filterRip    = '';
     public string $filterLevel  = '';   // '' | univ | fak
+    public string $filterPeriode = '';  // '' | "2025-2029" (tahun_awal-tahun_akhir)
 
     public bool $showModal       = false;
     public bool $showDeleteModal = false;
@@ -34,6 +35,19 @@ class Index extends Component
     public string $tahun_akhir   = '';
     public string $deskripsi     = '';
     public string $status        = 'draft';
+
+    public function mount(): void
+    {
+        // Default: RIP & periode Renstra Universitas yang sedang aktif — Renstra lama/arsip
+        // (mis. Fakultas dgn Renstra "selesai" periode lampau) disembunyikan dulu sampai
+        // pengguna sengaja memilih "Semua RIP"/"Semua Periode".
+        $activeUniv = Renstra::whereNull('parent_renstra_id')->where('status', 'aktif')
+            ->orderByDesc('tahun_awal')->first();
+        if ($activeUniv) {
+            $this->filterRip     = (string) $activeUniv->rip_id;
+            $this->filterPeriode = "{$activeUniv->tahun_awal}-{$activeUniv->tahun_akhir}";
+        }
+    }
 
     public function updatingSearch(): void
     {
@@ -178,9 +192,20 @@ class Index extends Component
             ->when($this->search, fn($q) => $q->where(fn($w) => $w->where('nama', 'like', "%{$this->search}%")
                 ->orWhereHas('unitKerja', fn($u) => $u->where('nama_unit', 'like', "%{$this->search}%"))))
             ->when($this->filterStatus, fn($q) => $q->where('status', $this->filterStatus))
-            ->when($this->filterRip, fn($q) => $q->where('rip_id', $this->filterRip))
+            ->when($this->filterRip, fn($q) => $q->where(fn($w) => $w->where('rip_id', $this->filterRip)
+                ->orWhereHas('parentRenstra', fn($p) => $p->where('rip_id', $this->filterRip))))
+            ->when($this->filterPeriode, function ($q) {
+                [$awal, $akhir] = explode('-', $this->filterPeriode);
+                $q->where('tahun_awal', $awal)->where('tahun_akhir', $akhir);
+            })
             ->orderByDesc('tahun_awal')->orderBy('nama')
             ->get();
+
+        // Pilihan periode = kombinasi tahun_awal-tahun_akhir unik yang benar-benar ada.
+        $periodeOptions = Renstra::when($scopeUnits !== null, fn($q) => $q->whereIn('unit_kerja_id', $scopeUnits))
+            ->select('tahun_awal', 'tahun_akhir')->distinct()
+            ->orderByDesc('tahun_awal')->get()
+            ->map(fn($r) => "{$r->tahun_awal}-{$r->tahun_akhir}");
 
         $levelCounts = [
             'all'  => $all->count(),
@@ -213,7 +238,7 @@ class Index extends Component
             ->first();
 
         return view('livewire.perencanaan.renstra.index', compact(
-            'univRenstras', 'fakRenstras', 'levelCounts', 'rips', 'parentRenstraOptions', 'unitKerjas', 'renstraAktif'
+            'univRenstras', 'fakRenstras', 'levelCounts', 'rips', 'parentRenstraOptions', 'unitKerjas', 'renstraAktif', 'periodeOptions'
         ));
     }
 }

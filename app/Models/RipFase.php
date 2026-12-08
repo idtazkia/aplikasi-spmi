@@ -36,4 +36,16 @@ class RipFase extends Model
         $year = now()->year;
         return $year >= (int) $this->tahun_awal && $year <= (int) $this->tahun_akhir;
     }
+
+    public function isSelesai(): bool
+    {
+        return now()->year > (int) $this->tahun_akhir;
+    }
+
+    public function statusLabel(): string
+    {
+        if ($this->isAktif()) return 'BERJALAN';
+        if ($this->isSelesai()) return 'SELESAI';
+        return 'AKAN DATANG';
+    }
 }

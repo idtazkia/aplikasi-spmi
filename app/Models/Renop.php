@@ -54,42 +54,6 @@ class Renop extends Model
         return $this->hasMany(SasaranMutu::class);
     }
 
-    public function standarMutus()
-    {
-        return $this->hasMany(StandarMutu::class, 'unit_kerja_id', 'unit_kerja_id');
-    }
-
-    /**
-     * Generate/sinkronkan butir Renop dari Indikator Standar Mutu yang menjadi
-     * tanggung jawab (PIC Pelaksanaan) unit ini. Idempoten: hanya membuat butir
-     * untuk indikator yang belum ada. Target & strategi diwarisi dari indikator.
-     * Return jumlah butir baru yang dibuat.
-     */
-    public function generateButirDariIndikator(?int $createdBy = null): int
-    {
-        // Standar Mutu stabil: ambil semua indikator yang unit ini PIC Pelaksanaan-nya.
-        $indikators = \App\Models\StandarIndikator::forPicUnit($this->unit_kerja_id)->get();
-        $existing   = $this->sasaranMutus()->whereNotNull('standar_indikator_id')
-            ->pluck('standar_indikator_id')->map(fn ($i) => (int) $i)->all();
-
-        $dibuat = 0;
-        foreach ($indikators as $ind) {
-            if (in_array((int) $ind->id, $existing, true)) continue;
-            \App\Models\SasaranMutu::create([
-                'renop_id'             => $this->id,
-                'standar_mutu_id'      => $ind->standar_mutu_id,
-                'standar_indikator_id' => $ind->id,
-                'judul'                => $ind->nama,
-                'target_nilai'         => is_numeric($ind->target) ? $ind->target : null,
-                'satuan'               => $ind->satuan,
-                'created_by'           => $createdBy ?? auth()->id(),
-            ]);
-            $dibuat++;
-        }
-
-        return $dibuat;
-    }
-
     /**
      * Renstra yang relevan bagi unit Renop ini: Renstra Universitas aktif (berlaku untuk semua
      * unit) + Renstra Fakultas induk unit ini bila ada (unit di bawah fakultas mewarisi sasaran
@@ -121,10 +85,15 @@ class Renop extends Model
     }
 
     /**
-     * Sinkronkan butir Renop dari Sasaran Strategis Renstra (Universitas + Fakultas induk bila
-     * ada) yang menunjuk unit ini sebagai PIC. Idempoten: hanya membuat butir untuk sasaran yang
-     * belum ada. Butir berisi program kerja (diisi manual, sama seperti butir dari Standar Mutu);
-     * tak ada target angka warisan krn Sasaran Strategis bersifat kualitatif/naratif.
+     * Sinkronkan butir Renop dari IKU Renstra (Universitas + Fakultas induk bila ada) yang berada
+     * di bawah Sasaran Strategis yang menunjuk unit ini sebagai PIC — SATU-SATUNYA sumber butir
+     * Renop (Standar Mutu tidak digenerate lagi; Monev/AMI sudah independen mengevaluasi Standar
+     * langsung). Granularitas SATU BUTIR = SATU IKU (bukan satu Sasaran Strategis) — krn satu
+     * Sasaran bisa punya >1 IKU dgn target/satuan berbeda, sedangkan butir cuma py satu field
+     * target_nilai/satuan. sasaran_strategis_id tetap disimpan di tiap butir utk pengelompokan.
+     * Idempoten: hanya membuat butir utk IKU yang belum ada. Target diwarisi dari IKU
+     * (target_tahunan tahun berjalan, jatuh ke target dasar) — masih bisa diedit manual via
+     * SasaranMutu::target_nilai bila unit ingin menyesuaikan.
      */
     public function generateButirDariSasaranStrategis(?int $createdBy = null): int
     {
@@ -133,22 +102,34 @@ class Renop extends Model
 
         $sasarans = \App\Models\SasaranStrategis::whereIn('renstra_id', $renstraIds)
             ->whereHas('picUnits', fn ($q) => $q->where('unit_kerjas.id', $this->unit_kerja_id))
+            ->with('ikus')
             ->get();
 
-        $existing = $this->sasaranMutus()->whereNotNull('sasaran_strategis_id')
-            ->pluck('sasaran_strategis_id')->map(fn ($i) => (int) $i)->all();
+        $existingIkuIds = $this->sasaranMutus()->whereNotNull('iku_id')
+            ->pluck('iku_id')->map(fn ($i) => (int) $i)->all();
+
+        $tahun = (int) ($this->tahunAkademik?->tahun_mulai ?? 0);
 
         $dibuat = 0;
         foreach ($sasarans as $s) {
-            if (in_array((int) $s->id, $existing, true)) continue;
-            \App\Models\SasaranMutu::create([
-                'renop_id'             => $this->id,
-                'sasaran_strategis_id' => $s->id,
-                'judul'                => $s->judul,
-                'deskripsi'            => $s->deskripsi,
-                'created_by'           => $createdBy ?? auth()->id(),
-            ]);
-            $dibuat++;
+            foreach ($s->ikus as $iku) {
+                if (in_array((int) $iku->id, $existingIkuIds, true)) continue;
+                $target = $iku->target_tahunan[(string) $tahun] ?? $iku->target;
+                \App\Models\SasaranMutu::create([
+                    'renop_id'             => $this->id,
+                    'sasaran_strategis_id' => $s->id,
+                    'iku_id'               => $iku->id,
+                    'judul'                => $iku->nama,
+                    'deskripsi'            => $s->deskripsi,
+                    // target_tahunan tersimpan sbg string berimbuhan satuan (mis. "60%"), bukan angka
+                    // murni — cast (float) mengekstrak bagian numerik di depan, konsisten dgn
+                    // AkreditasiScoreService::dariIku() yg juga pakai cara ini.
+                    'target_nilai'         => $target !== null && $target !== '' ? (float) $target : null,
+                    'satuan'               => $iku->satuan,
+                    'created_by'           => $createdBy ?? auth()->id(),
+                ]);
+                $dibuat++;
+            }
         }
 
         return $dibuat;

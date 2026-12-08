@@ -6,6 +6,7 @@ use Livewire\Component;
 use Livewire\Attributes\Layout;
 use App\Models\Renop;
 use App\Models\SasaranMutu;
+use App\Models\SasaranMutuRealization;
 use App\Models\StandarIndikator;
 
 #[Layout('layouts.app')]
@@ -18,6 +19,26 @@ class Show extends Component
     public ?int $pkButirId     = null;
     public string $pkButirName = '';
     public array $pk_items     = [];   // [{nama, jadwal:[{tanggal,keterangan}]}]
+
+    // Modal Target Tahunan & Indikator Standar Terkait
+    public bool $showTargetModal        = false;
+    public ?int $targetButirId          = null;
+    public string $targetButirName      = '';
+    public ?string $target_nilai        = null;
+    public string $satuan               = '';
+    public string $kriteria_pengukuran  = '';
+    public array $related_ids           = [];
+    public string $indikatorSearch      = '';
+
+    // Modal Realisasi Sasaran Mutu
+    public bool $showRealisasiModal      = false;
+    public ?int $realisasiButirId        = null;
+    public string $realisasiButirName    = '';
+    public ?float $realisasiTargetNilai  = null;
+    public string $realisasiSatuan       = '';
+    public ?string $realisasi_tanggal    = null;
+    public ?string $realisasi_nilai      = null;
+    public string $realisasi_keterangan  = '';
 
     public function mount(Renop $renop): void
     {
@@ -37,23 +58,8 @@ class Show extends Component
     }
 
     /**
-     * Sinkronkan butir Renop dari Indikator Standar Mutu yang menjadi tanggung jawab
-     * (PIC Pelaksanaan) unit ini. Butir baru dibuat untuk indikator yang belum ada;
-     * target & strategi diwarisi dari indikator (read-only).
-     */
-    public function sinkronkanButir(): void
-    {
-        abort_unless($this->bisaKelola(), 403);
-        $dibuat = $this->renop->generateButirDariIndikator();
-
-        session()->flash('success', $dibuat > 0
-            ? "$dibuat butir baru disinkronkan dari indikator Standar Mutu."
-            : 'Semua indikator tanggung jawab unit ini sudah menjadi butir. Tidak ada yang baru.');
-    }
-
-    /**
      * Sinkronkan butir Renop dari Sasaran Strategis Renstra (Universitas + Fakultas induk)
-     * yang menunjuk unit ini sebagai PIC. Program kerja diisi manual sama seperti butir Standar.
+     * yang menunjuk unit ini sebagai PIC — satu-satunya sumber butir Renop.
      */
     public function sinkronkanButirRenstra(): void
     {
@@ -63,6 +69,111 @@ class Show extends Component
         session()->flash('success', $dibuat > 0
             ? "$dibuat butir baru disinkronkan dari Sasaran Strategis Renstra."
             : 'Semua sasaran strategis tanggung jawab unit ini sudah menjadi butir. Tidak ada yang baru.');
+    }
+
+    // ── Target Tahunan & Indikator Standar Terkait ──────────────────────
+
+    public function openTargetEdit(int $butirId): void
+    {
+        abort_unless($this->bisaKelola(), 403);
+        $sm = SasaranMutu::findOrFail($butirId);
+        abort_unless((int) $sm->renop_id === (int) $this->renop->id, 403);
+        $this->resetValidation();
+        $this->targetButirId         = $butirId;
+        $this->targetButirName       = $sm->judul;
+        $this->target_nilai          = $sm->target_nilai !== null ? (string) $sm->target_nilai : '';
+        $this->satuan                = $sm->satuan ?? '';
+        $this->kriteria_pengukuran   = $sm->kriteria_pengukuran ?? '';
+        $this->related_ids           = $sm->related_standar_indikator_ids ?? [];
+        $this->indikatorSearch       = '';
+        $this->showTargetModal       = true;
+    }
+
+    public function toggleRelatedIndikator(int $id): void
+    {
+        if (in_array($id, $this->related_ids, true)) {
+            $this->related_ids = array_values(array_diff($this->related_ids, [$id]));
+        } else {
+            $this->related_ids[] = $id;
+        }
+    }
+
+    public function saveTarget(): void
+    {
+        abort_unless($this->bisaKelola(), 403);
+        $this->validate([
+            'target_nilai'        => 'nullable|numeric',
+            'satuan'              => 'nullable|string|max:100',
+            'kriteria_pengukuran' => 'nullable|string|max:1000',
+        ]);
+
+        $sm = SasaranMutu::findOrFail($this->targetButirId);
+        abort_unless((int) $sm->renop_id === (int) $this->renop->id, 403);
+        $sm->update([
+            'target_nilai'                   => $this->target_nilai !== '' ? $this->target_nilai : null,
+            'satuan'                         => $this->satuan ?: null,
+            'kriteria_pengukuran'             => $this->kriteria_pengukuran ?: null,
+            'related_standar_indikator_ids'   => $this->related_ids ?: null,
+        ]);
+
+        session()->flash('success', 'Target tahunan butir "' . $this->targetButirName . '" disimpan.');
+        $this->showTargetModal = false;
+        $this->reset(['targetButirId', 'targetButirName', 'target_nilai', 'satuan', 'kriteria_pengukuran', 'related_ids', 'indikatorSearch']);
+    }
+
+    // ── Realisasi Sasaran Mutu ───────────────────────────────────────────
+    // Realisasi aktual per butir (dibandingkan target_nilai) — dipakai antara lain oleh
+    // AkreditasiScoreService::dariSasaranMutu() utk auto_sasaran, dan riwayat capaian butir.
+
+    public function openRealisasi(int $butirId): void
+    {
+        abort_unless($this->bisaKelola(), 403);
+        $sm = SasaranMutu::findOrFail($butirId);
+        abort_unless((int) $sm->renop_id === (int) $this->renop->id, 403);
+        $this->resetValidation();
+        $this->realisasiButirId       = $butirId;
+        $this->realisasiButirName     = $sm->judul;
+        $this->realisasiTargetNilai   = $sm->target_nilai !== null ? (float) $sm->target_nilai : null;
+        $this->realisasiSatuan        = $sm->satuan ?? '';
+        $this->realisasi_tanggal      = now()->format('Y-m-d');
+        $this->realisasi_nilai        = '';
+        $this->realisasi_keterangan   = '';
+        $this->showRealisasiModal     = true;
+    }
+
+    public function saveRealisasi(): void
+    {
+        abort_unless($this->bisaKelola(), 403);
+        $this->validate([
+            'realisasi_tanggal'    => 'required|date',
+            'realisasi_nilai'      => 'required|numeric',
+            'realisasi_keterangan' => 'nullable|string|max:500',
+        ]);
+
+        $sm = SasaranMutu::findOrFail($this->realisasiButirId);
+        abort_unless((int) $sm->renop_id === (int) $this->renop->id, 403);
+
+        SasaranMutuRealization::create([
+            'sasaran_mutu_id'   => $sm->id,
+            'tanggal_realisasi' => $this->realisasi_tanggal,
+            'nilai_aktual'      => $this->realisasi_nilai,
+            'keterangan'        => $this->realisasi_keterangan ?: null,
+            'created_by'        => auth()->id(),
+        ]);
+
+        session()->flash('success', 'Realisasi butir "' . $this->realisasiButirName . '" dicatat.');
+        $this->realisasi_tanggal    = now()->format('Y-m-d');
+        $this->realisasi_nilai      = '';
+        $this->realisasi_keterangan = '';
+    }
+
+    public function deleteRealisasi(int $id): void
+    {
+        abort_unless($this->bisaKelola(), 403);
+        $r = SasaranMutuRealization::findOrFail($id);
+        abort_unless((int) $r->sasaranMutu->renop_id === (int) $this->renop->id, 403);
+        $r->delete();
+        session()->flash('success', 'Realisasi dihapus.');
     }
 
     // ── Program Kerja ──────────────────────────────────────────────────
@@ -147,49 +258,80 @@ class Show extends Component
     public function render(): \Illuminate\View\View
     {
         $unit = $this->renop->unit_kerja_id;
-        $assignedIndikatorIds = StandarIndikator::forPicUnit($unit)->pluck('id')->map(fn ($i) => (int) $i)->all();
 
-        $butir = $this->renop->sasaranMutus()
-            ->whereNotNull('standar_indikator_id')
-            ->with(['standarIndikator.standarMutu', 'standarIndikator.picUnits', 'realizations'])
-            ->get()
-            ->sortBy(fn ($b) => sprintf('%s-%03d', $b->standarIndikator?->standarMutu?->nama ?? 'zzz', $b->standarIndikator?->urutan ?? 0))
-            ->values();
-
-        $grouped = $butir->groupBy(fn ($b) => $b->standarIndikator?->standarMutu?->nama ?? '— Tanpa Standar —');
-
-        $butirIndikatorIds = $butir->pluck('standar_indikator_id')->map(fn ($i) => (int) $i)->all();
-        $belumSinkron = count(array_diff($assignedIndikatorIds, $butirIndikatorIds));
-
-        // Butir dari Sasaran Strategis Renstra (Universitas + Fakultas induk).
+        // Butir dari IKU Renstra (Universitas + Fakultas induk) — satu-satunya sumber. Granularitas
+        // per-IKU (bukan per-Sasaran) krn satu Sasaran bisa punya >1 IKU dgn target/satuan beda.
         $assignedSasaranIds = \App\Models\SasaranStrategis::whereIn(
                 'renstra_id', $this->renop->renstraRelevan()->pluck('id')
             )
             ->whereHas('picUnits', fn ($q) => $q->where('unit_kerjas.id', $unit))
             ->pluck('id')->map(fn ($i) => (int) $i)->all();
 
-        $butirRenstra = $this->renop->sasaranMutus()
-            ->whereNotNull('sasaran_strategis_id')
-            ->with(['sasaranStrategis.renstra'])
+        $assignedIkuIds = \App\Models\Iku::whereIn('sasaran_strategis_id', $assignedSasaranIds)
+            ->pluck('id')->map(fn ($i) => (int) $i)->all();
+
+        $butir = $this->renop->sasaranMutus()
+            ->whereNotNull('iku_id')
+            ->with(['sasaranStrategis.renstra', 'iku'])
             ->get()
             ->sortBy(fn ($b) => sprintf('%s-%03d', $b->sasaranStrategis?->renstra?->nama ?? 'zzz', $b->sasaranStrategis?->urutan ?? 0))
             ->values();
 
-        $groupedRenstra = $butirRenstra->groupBy(fn ($b) => $b->sasaranStrategis?->renstra?->nama ?? '— Tanpa Renstra —');
+        $grouped = $butir->groupBy(fn ($b) => $b->sasaranStrategis?->renstra?->nama ?? '— Tanpa Renstra —');
 
-        $butirSasaranIds = $butirRenstra->pluck('sasaran_strategis_id')->map(fn ($i) => (int) $i)->all();
-        $belumSinkronRenstra = count(array_diff($assignedSasaranIds, $butirSasaranIds));
+        $butirIkuIds = $butir->pluck('iku_id')->map(fn ($i) => (int) $i)->all();
+        $belumSinkron = count(array_diff($assignedIkuIds, $butirIkuIds));
+
+        // Peta id→indikator utk chip "indikator terkait" (hindari query per-butir di view).
+        // whereHas('standarMutu') menyaring indikator yatim piatu (induk sudah diarsipkan/soft-deleted).
+        $allRelatedIds = $butir->flatMap(fn ($b) => $b->related_standar_indikator_ids ?? [])->unique()->values();
+        $indikatorMap = StandarIndikator::whereIn('id', $allRelatedIds)->whereHas('standarMutu')->with('standarMutu')->get()->keyBy('id');
+
+        // Daftar indikator utk picker modal target (hanya dibangun saat modal terbuka).
+        // Universitas/Fakultas boleh pilih semua indikator (mengawasi lintas Standar).
+        // Prodi & unit lain hanya boleh pilih indikator yang PIC Pelaksanaan-nya unit itu sendiri.
+        $indikatorOptions = collect();
+        $indikatorScopedPic = false;
+        if ($this->showTargetModal) {
+            $tipeUnit = $this->renop->unitKerja?->tipe_unit;
+            $query = StandarIndikator::whereHas('standarMutu')->with('standarMutu');
+            if (! in_array($tipeUnit, ['universitas', 'fakultas'], true)) {
+                $query->forPicUnit((int) $unit);
+                $indikatorScopedPic = true;
+            }
+            $indikatorOptions = $query->orderBy('kode')->get();
+            if (trim($this->indikatorSearch) !== '') {
+                $q = mb_strtolower(trim($this->indikatorSearch));
+                $indikatorOptions = $indikatorOptions->filter(fn ($i) =>
+                    str_contains(mb_strtolower($i->kode ?? ''), $q)
+                    || str_contains(mb_strtolower($i->nama ?? ''), $q)
+                    || str_contains(mb_strtolower($i->standarMutu?->nama ?? ''), $q)
+                )->values();
+            }
+        }
+
+        // Realisasi terakhir per butir (utk badge "capaian terakhir") — satu query utk semua butir.
+        $realisasiLatestMap = SasaranMutuRealization::whereIn('sasaran_mutu_id', $butir->pluck('id'))
+            ->orderByDesc('tanggal_realisasi')->get()->unique('sasaran_mutu_id')->keyBy('sasaran_mutu_id');
+
+        // Riwayat realisasi utk modal (hanya dibangun saat modal terbuka).
+        $realisasiHistory = collect();
+        if ($this->showRealisasiModal && $this->realisasiButirId) {
+            $realisasiHistory = SasaranMutuRealization::where('sasaran_mutu_id', $this->realisasiButirId)
+                ->orderByDesc('tanggal_realisasi')->get();
+        }
 
         return view('livewire.perencanaan.renop.show', [
-            'grouped'              => $grouped,
-            'totalButir'           => $butir->count(),
-            'assignedCount'        => count($assignedIndikatorIds),
-            'belumSinkron'         => $belumSinkron,
-            'groupedRenstra'       => $groupedRenstra,
-            'totalButirRenstra'    => $butirRenstra->count(),
-            'assignedCountRenstra' => count($assignedSasaranIds),
-            'belumSinkronRenstra'  => $belumSinkronRenstra,
-            'bisaKelola'           => $this->bisaKelola(),
+            'grouped'         => $grouped,
+            'totalButir'      => $butir->count(),
+            'assignedCount'   => count($assignedSasaranIds),
+            'belumSinkron'    => $belumSinkron,
+            'indikatorMap'    => $indikatorMap,
+            'indikatorOptions'=> $indikatorOptions,
+            'indikatorScopedPic' => $indikatorScopedPic,
+            'realisasiLatestMap' => $realisasiLatestMap,
+            'realisasiHistory'   => $realisasiHistory,
+            'bisaKelola'      => $this->bisaKelola(),
         ]);
     }
 }

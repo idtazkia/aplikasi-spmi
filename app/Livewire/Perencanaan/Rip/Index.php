@@ -17,6 +17,7 @@ class Index extends Component
     public ?int $editingId       = null;
     public ?int $deletingId      = null;
     public string $deletingName  = '';
+    public bool $heroExpanded    = false;
 
     // Form fields
     public string $nama               = '';
@@ -101,6 +102,20 @@ class Index extends Component
         $this->reset(['editingId', 'nama', 'tahun_awal', 'tahun_akhir', 'deskripsi', 'target_strategis', 'visi_misi_periode_id']);
     }
 
+    public function toggleHeroDetail(): void
+    {
+        $this->heroExpanded = ! $this->heroExpanded;
+    }
+
+    public function setActive(int $id): void
+    {
+        abort_unless(auth()->user()->can('rip.manage'), 403);
+        Rip::where('id', '!=', $id)->update(['is_aktif' => false]);
+        $rip = Rip::findOrFail($id);
+        $rip->update(['is_aktif' => true]);
+        session()->flash('success', "\"{$rip->nama}\" dijadikan RIP aktif.");
+    }
+
     public function confirmDelete(int $id): void
     {
         abort_unless(auth()->user()->can('rip.manage'), 403);
@@ -139,7 +154,7 @@ class Index extends Component
             ->orderByDesc('tahun_awal')
             ->get();
 
-        $ripAktif  = Rip::where('is_aktif', true)->with('fases')->first();
+        $ripAktif  = Rip::where('is_aktif', true)->with(['fases', 'unitKerja', 'visiMisiPeriode'])->first();
         $faseAktif = $ripAktif?->faseAktif();
 
         return view('livewire.perencanaan.rip.index', compact(

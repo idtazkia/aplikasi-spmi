@@ -73,7 +73,7 @@
 
     {{-- Pill/Segmented Tabs --}}
     <div class="bg-slate-100 rounded-xl p-1 flex gap-1 mb-5 w-full sm:w-auto sm:inline-flex">
-        @foreach(['sasaran' => 'Sasaran Strategis', 'iku' => 'IKU', 'roadmap' => 'Roadmap Inisiatif'] as $key => $label)
+        @foreach(['sasaran' => 'Sasaran Strategis', 'iku' => 'IKU/IKT', 'roadmap' => 'Roadmap Inisiatif'] as $key => $label)
         <button wire:click="$set('tab', '{{ $key }}')"
             class="flex-1 sm:flex-none px-4 py-2 text-sm font-medium rounded-lg transition-all duration-150 whitespace-nowrap"
             style="{{ $tab === $key ? 'background-color:#2451a8;color:#ffffff;box-shadow:0 1px 3px rgba(36,81,168,0.3)' : 'color:#64748b;background:transparent' }}">
@@ -106,8 +106,8 @@
             <div class="bg-white rounded-xl border border-slate-200 p-4" style="border-left: 3px solid #2451a8">
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex items-start gap-3 flex-1 min-w-0">
-                        <span class="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white" style="background-color:#2451a8">
-                            {{ $ss->urutan }}
+                        <span class="flex-shrink-0 px-2.5 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white whitespace-nowrap" style="background-color:#2451a8">
+                            {{ sprintf('RS-%03d', $ss->urutan) }}
                         </span>
                         <div class="flex-1 min-w-0">
                             <p class="font-semibold text-slate-800">{{ $ss->judul }}</p>
@@ -246,7 +246,7 @@
     @if($tab === 'iku')
     <div>
         <div class="flex justify-between items-center mb-3">
-            <p class="text-sm text-slate-500">Indikator Kinerja Utama untuk mengukur pencapaian sasaran strategis.</p>
+            <p class="text-sm text-slate-500">Indikator Kinerja Utama (IKU) &amp; Tambahan (IKT) untuk mengukur pencapaian sasaran strategis.</p>
             @if($bisaKelola)
             <button wire:click="openIkuCreate()"
                 class="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium"
@@ -254,7 +254,7 @@
                 onmouseover="this.style.backgroundColor='#d96010'"
                 onmouseout="this.style.backgroundColor='#f07820'">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                Tambah IKU
+                Tambah IKU/IKT
             </button>
             @endif
         </div>
@@ -276,6 +276,7 @@
                             <th class="text-left px-4 py-2.5 font-medium text-slate-500">Target</th>
                             <th class="text-left px-4 py-2.5 font-medium text-slate-500">Realisasi &amp; Capaian</th>
                             <th class="text-left px-4 py-2.5 font-medium text-slate-500">Satuan</th>
+                            <th class="text-left px-4 py-2.5 font-medium text-slate-500">PIC</th>
                             <th class="text-right px-4 py-2.5 font-medium text-slate-500">Aksi</th>
                         </tr>
                     </thead>
@@ -290,7 +291,10 @@
                         @endphp
                         <tr class="hover:bg-slate-50">
                             <td class="px-4 py-2.5">
-                                <p class="font-medium text-slate-800">{{ $iku->nama }}</p>
+                                <div class="flex items-center gap-2">
+                                    <p class="font-medium text-slate-800">{{ $iku->nama }}</p>
+                                    <span class="text-xs px-2 py-0.5 rounded-md font-bold flex-shrink-0" style="background:{{ $iku->klasifikasi === 'ikt' ? '#fef3c7' : '#dbeafe' }};color:{{ $iku->klasifikasi === 'ikt' ? '#b45309' : '#1d4ed8' }}" title="{{ $iku->klasifikasi === 'ikt' ? 'Indikator Kinerja Tambahan' : 'Indikator Kinerja Utama' }}">{{ $iku->klasifikasiLabel() }}</span>
+                                </div>
                                 @if($iku->formula) <p class="text-xs text-slate-400">Formula: {{ $iku->formula }}</p> @endif
                             </td>
                             <td class="px-4 py-2.5 text-slate-500 tabular-nums">{{ $iku->baseline !== null ? number_format($baselineVal, 0) : '–' }}</td>
@@ -312,6 +316,13 @@
                                 @endif
                             </td>
                             <td class="px-4 py-2.5 text-slate-600">{{ $iku->satuan ?? '-' }}</td>
+                            <td class="px-4 py-2.5 text-slate-600">
+                                @if($iku->picUnits->isNotEmpty())
+                                <span class="text-xs">{{ $iku->picUnits->pluck('nama_unit')->implode(', ') }}</span>
+                                @else
+                                <span class="text-xs text-slate-300">-</span>
+                                @endif
+                            </td>
                             <td class="px-4 py-2.5 text-right whitespace-nowrap">
                                 @if($bisaKelola)
                                 <button wire:click="openRealisasi({{ $iku->id }})" class="p-1.5 rounded text-slate-400 hover:text-green-600 hover:bg-green-50" title="Catat realisasi capaian">
@@ -661,12 +672,34 @@
                     @error('iku_sasaran_id') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
                 </div>
                 <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Klasifikasi <span class="text-red-500">*</span></label>
+                    <select wire:model="iku_klasifikasi" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('iku_klasifikasi') border-red-400 @enderror">
+                        <option value="iku">IKU — Indikator Kinerja Utama (tertaut butir akreditasi)</option>
+                        <option value="ikt">IKT — Indikator Kinerja Tambahan (ambisi strategis institusi)</option>
+                    </select>
+                    @error('iku_klasifikasi') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                </div>
+                <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1.5">Nama IKU <span class="text-red-500">*</span></label>
                     <input wire:model="nama_iku" type="text" placeholder="Nama indikator kinerja"
                         class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none @error('nama_iku') border-red-400 @enderror"
                         onfocus="this.style.borderColor='#2451a8'; this.style.boxShadow='0 0 0 3px rgba(36,81,168,0.15)'"
                         onblur="this.style.borderColor=''; this.style.boxShadow=''">
                     @error('nama_iku') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                </div>
+                {{-- PIC (boleh lebih dari satu unit) --}}
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Unit PIC <span class="text-slate-400 font-normal">(boleh &gt;1)</span></label>
+                    <div class="max-h-40 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-50">
+                        @foreach($unitKerjas as $uk)
+                        <label class="flex items-center gap-2 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 cursor-pointer" wire:key="iku-pic-{{ $uk->id }}">
+                            <input type="checkbox" value="{{ $uk->id }}" wire:model.live="pic_unit_ids_iku" style="accent-color:#2451a8">
+                            <span>{{ $uk->nama_unit }}</span>
+                        </label>
+                        @endforeach
+                    </div>
+                    @php $ikuPicNames = $unitKerjas->whereIn('id', collect($pic_unit_ids_iku)->map(fn($i)=>(int)$i)->all())->pluck('nama_unit'); @endphp
+                    @if($ikuPicNames->isNotEmpty())<p class="mt-1 text-xs text-slate-500">Dipilih: {{ $ikuPicNames->implode(', ') }}</p>@endif
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1.5">Formula Perhitungan</label>

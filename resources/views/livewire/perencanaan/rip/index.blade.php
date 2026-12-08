@@ -29,16 +29,28 @@
             </h1>
             <p class="text-sm mt-1" style="color:#5B6B7E;">Kelola rencana induk pengembangan institusi jangka panjang</p>
         </div>
-        @can('rip.manage')
-        <button wire:click="openCreate"
-            class="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-semibold whitespace-nowrap"
-            style="background-color:#f07820"
-            onmouseover="this.style.backgroundColor='#d96010'"
-            onmouseout="this.style.backgroundColor='#f07820'">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            Tambah RIP
-        </button>
-        @endcan
+        <div class="flex items-center gap-2 flex-wrap">
+            <a href="{{ route('perencanaan.rip.export-pdf') }}" target="_blank" rel="noopener"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca" title="Export PDF RIP">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                PDF
+            </a>
+            <a href="{{ route('perencanaan.rip.export-excel') }}"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0" title="Export Excel RIP">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                Excel
+            </a>
+            @can('rip.manage')
+            <button wire:click="openCreate"
+                class="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-semibold whitespace-nowrap"
+                style="background-color:#f07820"
+                onmouseover="this.style.backgroundColor='#d96010'"
+                onmouseout="this.style.backgroundColor='#f07820'">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Tambah RIP
+            </button>
+            @endcan
+        </div>
     </div>
 
     {{-- Banner RIP Aktif --}}
@@ -55,26 +67,45 @@
             <div class="text-xs mt-0.5" style="color:rgba(255,255,255,0.6)">{{ $ripAktif->tahun_awal }}–{{ $ripAktif->tahun_akhir }}</div>
           </div>
         </div>
-        <a href="{{ route('perencanaan.rip.show', $ripAktif) }}"
-           class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white whitespace-nowrap"
-           style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25)">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-          Lihat Detail
-        </a>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button wire:click="toggleHeroDetail"
+             class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white whitespace-nowrap"
+             style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25)">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            {{ $heroExpanded ? 'Sembunyikan Detail' : 'Lihat Detail' }}
+          </button>
+          <a href="{{ route('perencanaan.rip.show', $ripAktif) }}"
+             class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap" style="background:#fff;color:#2451a8">
+            Buka Halaman →
+          </a>
+        </div>
       </div>
       <div class="flex gap-1.5 p-3" style="background:rgba(0,0,0,0.25)">
         @foreach ($ripAktif->fases as $f)
-          @php $aktif = $f->isAktif(); @endphp
+          @php $aktif = $f->isAktif(); $status = $f->statusLabel(); @endphp
           <div class="flex-1 px-3 py-2.5 rounded-lg relative"
                style="background:{{ $aktif ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.07)' }};border:{{ $aktif ? '1px solid rgba(255,255,255,0.35)' : '1px solid transparent' }}">
             @if ($aktif)
-              <div class="absolute top-2 right-2 w-2 h-2 rounded-full" style="background:#4ade80"></div>
+              <div class="absolute top-2 right-2 w-2 h-2 rounded-full" style="background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,0.3)"></div>
             @endif
             <div class="text-[9px] font-bold tracking-wider uppercase mb-1" style="color:{{ $aktif ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.3)' }}">{{ $f->nama }}</div>
             <div class="text-xs font-bold" style="color:{{ $aktif ? '#fff' : 'rgba(255,255,255,0.4)' }}">{{ $f->tahun_awal }}–{{ $f->tahun_akhir }}</div>
+            <div class="text-[9px] font-semibold mt-1.5" style="color:{{ $aktif ? '#4ade80' : 'rgba(255,255,255,0.3)' }}">{{ $status }}</div>
           </div>
         @endforeach
       </div>
+      @if ($heroExpanded)
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 px-6 py-5" style="background:rgba(0,0,0,0.15);border-top:1px solid rgba(255,255,255,0.1)">
+        <div>
+          <div class="text-[10px] font-bold tracking-widest uppercase mb-1.5" style="color:rgba(255,255,255,0.5)">Visi Misi</div>
+          <div class="text-sm font-semibold" style="color:#fff">{{ $ripAktif->visiMisiPeriode?->nama ?? '— belum dikaitkan —' }}</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold tracking-widest uppercase mb-1.5" style="color:rgba(255,255,255,0.5)">Deskripsi</div>
+          <div class="text-sm leading-relaxed" style="color:rgba(255,255,255,0.85)">{{ $ripAktif->deskripsi ?: '— belum diisi —' }}</div>
+        </div>
+      </div>
+      @endif
     </div>
     @endif
 
@@ -85,7 +116,12 @@
             <div class="px-5 py-4" style="background:linear-gradient(135deg,#f8faff,#edf2fb);border-bottom:1px solid #e2e8f0">
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex-1 min-w-0">
-                        <h3 class="font-bold text-sm leading-snug" style="color:#0E1F33">{{ $rip->nama }}</h3>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="font-bold text-sm leading-snug" style="color:#0E1F33">{{ $rip->nama }}</h3>
+                            @if($rip->is_aktif)
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#dcfce7;color:#15803d">AKTIF</span>
+                            @endif
+                        </div>
                         @if($rip->deskripsi)
                         <p class="text-xs mt-0.5 line-clamp-1" style="color:#5B6B7E">{{ $rip->deskripsi }}</p>
                         @endif
@@ -122,6 +158,13 @@
                 </a>
                 @can('rip.manage')
                 <div class="flex items-center gap-1">
+                    @unless($rip->is_aktif)
+                    <button wire:click="setActive({{ $rip->id }})"
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap" style="color:#2451a8;background:#eaf0f7"
+                        onmouseover="this.style.background='#dce8ff'" onmouseout="this.style.background='#eaf0f7'">
+                        Jadikan Aktif
+                    </button>
+                    @endunless
                     <button wire:click="openEdit({{ $rip->id }})"
                         class="p-1.5 rounded-lg transition-colors text-slate-400 hover:text-blue-600 hover:bg-blue-50" title="Edit">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
