@@ -143,6 +143,7 @@
 
         {{-- Fase detail cards --}}
         <div class="grid grid-cols-1 gap-3">
+        @php $arahNo = 0; @endphp
         @foreach ($fases as $fase)
           @php $aktif = $fase->isAktif(); @endphp
           <div style="background:#fff;border-radius:14px;overflow:hidden;
@@ -198,9 +199,10 @@
                     $targets  = is_array($itm) ? array_filter((array)($itm['target'] ?? [])) : [];
                     $justis   = is_array($itm) ? (array)($itm['justifikasi'] ?? []) : [];
                   @endphp
+                  @php $arahNo++; @endphp
                   <div style="margin-bottom:{{ $loop->last ? '0' : '14px' }}">
                     <div style="display:flex;align-items:flex-start;gap:9px">
-                      <span style="flex-shrink:0;width:20px;height:20px;border-radius:6px;background:#EAF0F7;color:#1A3978;font-size:10px;font-weight:800;display:grid;place-items:center;margin-top:1px;border:1px solid #d0e0f0">{{ $i + 1 }}</span>
+                      <span style="flex-shrink:0;padding:2px 7px;height:20px;border-radius:6px;background:#EAF0F7;color:#1A3978;font-size:9.5px;font-weight:800;display:grid;place-items:center;margin-top:1px;border:1px solid #d0e0f0;white-space:nowrap">{{ sprintf('RI-%03d', $arahNo) }}</span>
                       <span style="font-size:12.5px;font-weight:600;color:#0E1F33;line-height:1.55">{{ $arahText }}</span>
                     </div>
                     @if (!empty($targets))
