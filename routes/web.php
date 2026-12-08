@@ -127,6 +127,8 @@ Route::middleware(['auth'])->group(function () {
             return app(\App\Services\Lkpt\LkptExportService::class, ['ts' => $ts])
                 ->stream('LKPT-Tazkia-' . ($ts ?: 'TS') . '.xlsx');
         })->name('lkpt-export');
+        Route::get('/lkps-dkps/{prodi}/excel', [\App\Http\Controllers\ReportController::class, 'lkpsDkpsExcel'])->name('lkps-dkps-excel');
+        Route::get('/lkps-dkps/{prodi}/pdf', [\App\Http\Controllers\ReportController::class, 'lkpsDkpsPdf'])->name('lkps-dkps-pdf');
         Route::get('/lkps-data', \App\Livewire\Akreditasi\Lkps\DataMetrik::class)->name('lkps-data');
         Route::get('/lkps-rekap', \App\Livewire\Akreditasi\Lkps\RekapTs::class)->name('lkps-rekap');
         Route::get('/lkps-data/{prodi}/detail/{kode}', \App\Livewire\Akreditasi\Lkps\Detail::class)->name('lkps-detail');

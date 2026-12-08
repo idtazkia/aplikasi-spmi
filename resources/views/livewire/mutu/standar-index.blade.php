@@ -33,13 +33,13 @@
             <p class="text-sm mt-1" style="color:#5B6B7E;">SN-Dikti (Permendiktisaintek 39/2025) + Standar Tambahan PT + Standar Unit Kerja · target ditetapkan per tahun pada tiap indikator</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
-            <a href="{{ route('mutu.standar.export-pdf', $activeKategori) }}" target="_blank" rel="noopener"
-               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca" title="Export PDF standar kategori ini">
+            <a href="{{ route('mutu.standar.export-pdf', 'all') }}" target="_blank" rel="noopener"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap" style="background:#fef2f2;color:#b91c1c;border:1px solid #fecaca" title="Export PDF semua standar (SN-Dikti + Tambahan PT + Unit Kerja)">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 PDF
             </a>
-            <a href="{{ route('mutu.standar.export-excel', $activeKategori) }}"
-               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0" title="Export Excel standar kategori ini">
+            <a href="{{ route('mutu.standar.export-excel', 'all') }}"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap" style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0" title="Export Excel semua standar (SN-Dikti + Tambahan PT + Unit Kerja)">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                 Excel
             </a>

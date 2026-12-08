@@ -39,6 +39,7 @@ class StandarIndex extends Component
         'tata_pamong'      => 'Tata Pamong',
         'sdm'              => 'SDM',
         'keuangan_sarpras' => 'Keuangan & Sarpras',
+        'sistem_informasi' => 'Sistem Informasi',
         'mahasiswa'        => 'Mahasiswa',
         'kerjasama'        => 'Kerjasama',
         'lainnya'          => 'Lainnya',

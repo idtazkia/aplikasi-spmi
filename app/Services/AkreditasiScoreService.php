@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\IndicatorAchievement;
+use App\Models\Iku;
 use App\Models\InstrumentCriteria;
 use App\Models\InstrumentIndicator;
 use App\Models\ProgramStudi;
@@ -16,7 +17,9 @@ use Illuminate\Support\Facades\DB;
  * sehingga prediksi peringkat menjadi HASIL evaluasi mutu — bukan input manual.
  *
  * Sumber per metode_skor indikator:
+ *   - auto_standar : rata-rata status_capaian Monev (4 kategori manual) utk Standar Mutu tertaut
  *   - auto_sasaran : capaian Sasaran Mutu yang tertaut (pivot akreditasi_mappings)
+ *   - auto_iku     : capaian IKU Renstra yang tertaut (target_tahunan atau target dasar)
  *   - auto_tracer  : data Tracer Study (mis. rata-rata IPK lulusan)
  *   - auto_lkps    : data kuantitatif LKPS (menyusul — belum terstruktur)
  *   - rubrik       : TIDAK disentuh (dinilai via pilih level rubrik di UI)
@@ -43,7 +46,9 @@ class AkreditasiScoreService
             if (!$ind->isOtomatis()) { $rubrik++; continue; }
 
             $hasil = match ($ind->metode_skor) {
+                'auto_standar' => $this->dariStandarMutu($ind, (int) $prodi->unit_kerja_id, $tahunAkademikId),
                 'auto_sasaran' => $this->dariSasaranMutu($ind, $tahunAkademikId),
+                'auto_iku'     => $this->dariIku($ind, $tahunAkademikId),
                 'auto_tracer'  => $this->dariTracer($ind, $prodiId, $tahunAkademikId),
                 'auto_lkps'    => $this->dariLkps($ind, $prodiId, $tahunAkademikId),
                 default        => null,
@@ -101,7 +106,9 @@ class AkreditasiScoreService
         foreach ($indikators as $ind) {
             if (!$ind->isOtomatis()) { $rubrik++; continue; }
             $hasil = match ($ind->metode_skor) {
+                'auto_standar' => $this->dariStandarMutu($ind, $unitKerjaId, $tahunAkademikId),
                 'auto_sasaran' => $this->dariSasaranMutu($ind, $tahunAkademikId),
+                'auto_iku'     => $this->dariIku($ind, $tahunAkademikId),
                 'auto_lkps'    => $this->dariLkpsInstitusi($ind, $tahunAkademikId),
                 default        => null,
             };
@@ -137,6 +144,54 @@ class AkreditasiScoreService
             'dihitung' => $dihitung, 'pending' => $pending, 'rubrik' => $rubrik,
             'pesan' => "Institusi — otomatis: {$dihitung}, menunggu data: {$pending}, rubrik: {$rubrik}.",
         ];
+    }
+
+    /**
+     * Skor dari rata-rata status_capaian Monev (4 kategori manual, bukan angka mentah — selaras
+     * desain Monev yang statusnya dipilih petugas) utk Standar Mutu yang tertaut ke indikator
+     * (pivot akreditasi_mappings, mappable_type=StandarMutu). Konversi status→poin:
+     * melampaui=100, memenuhi=85, belum_memenuhi=40, menyimpang=10; belum_dinilai diabaikan
+     * (belum ada penilaian, bukan capaian buruk) — bukan sumber data baru, murni membaca Monev
+     * yang sudah berjalan.
+     */
+    protected function dariStandarMutu(InstrumentIndicator $ind, int $unitKerjaId, int $tahunAkademikId): ?array
+    {
+        $standars = $ind->mappings()
+            ->where('mappable_type', StandarMutu::class)
+            ->with('mappable')
+            ->get()
+            ->pluck('mappable')
+            ->filter();
+
+        if ($standars->isEmpty()) return null;
+
+        $tsTahun = \App\Models\TahunAkademik::find($tahunAkademikId)?->tahun_mulai;
+        if (!$tsTahun) return null;
+        $window = $this->tahunWindow($tsTahun, $ind);
+
+        $periodeIds = \App\Models\MonevPeriode::whereIn(
+            'tahun_akademik_id', \App\Models\TahunAkademik::whereIn('tahun_mulai', $window)->pluck('id')
+        )->pluck('id');
+        if ($periodeIds->isEmpty()) return null;
+
+        $poinStatus = ['melampaui' => 100.0, 'memenuhi' => 85.0, 'belum_memenuhi' => 40.0, 'menyimpang' => 10.0];
+
+        $rows = \App\Models\MonevPelaksanaan::whereIn('monev_periode_id', $periodeIds)
+            ->whereIn('standar_mutu_id', $standars->pluck('id'))
+            ->where('unit_kerja_id', $unitKerjaId)
+            ->whereIn('status_capaian', array_keys($poinStatus))
+            ->get();
+
+        if ($rows->isEmpty()) return null; // belum dinilai Monev pada jendela ini → pending
+
+        $poinList = $rows->map(fn ($r) => $poinStatus[$r->status_capaian])->all();
+        $avgPoin  = array_sum($poinList) / count($poinList);
+        $skorMaks = (float) $ind->skor_maks;
+        $skor     = min($skorMaks, round($avgPoin / 100 * $skorMaks, 2));
+
+        $sumber = 'Rata-rata status Monev ' . count($poinList) . " penilaian ({$this->windowLabel($ind)}): " . round($avgPoin, 1) . '%';
+
+        return ['nilai' => round($avgPoin, 2), 'skor' => $skor, 'sumber' => $sumber];
     }
 
     /**
@@ -179,6 +234,52 @@ class AkreditasiScoreService
         $sumber = count($window) === 1
             ? "Capaian Sasaran Mutu ({$this->windowLabel($ind)}): " . round($avgCapaian, 1) . '%'
             : 'Rata-rata capaian ' . count($capaians) . " data ({$this->windowLabel($ind)}): " . round($avgCapaian, 1) . '%';
+
+        return ['nilai' => round($avgCapaian, 2), 'skor' => $skor, 'sumber' => $sumber];
+    }
+
+    /**
+     * Skor dari rata-rata capaian IKU Renstra yang tertaut ke indikator (pivot akreditasi_mappings,
+     * mappable_type=Iku). Target per-tahun (target_tahunan) jatuh ke target dasar bila kosong —
+     * resolusi sama seperti Rtm\Show::ringkasanIku(). Tidak butuh parameter unit: kepemilikan IKU
+     * sudah melekat pada Renstra yang dipilih admin saat mapping, bukan per-prodi/unit.
+     */
+    protected function dariIku(InstrumentIndicator $ind, int $tahunAkademikId): ?array
+    {
+        $ikus = $ind->mappings()
+            ->where('mappable_type', Iku::class)
+            ->with('mappable')
+            ->get()
+            ->pluck('mappable')
+            ->filter();
+
+        if ($ikus->isEmpty()) return null;
+
+        $tsTahun = \App\Models\TahunAkademik::find($tahunAkademikId)?->tahun_mulai;
+        if (!$tsTahun) return null;
+        $window = $this->tahunWindow($tsTahun, $ind);
+
+        $capaians = [];
+        foreach ($ikus as $iku) {
+            foreach ($window as $y) {
+                $taId = $this->repSemesterId($y);
+                if (!$taId) continue;
+                $target = $iku->target_tahunan[(string) $y] ?? $iku->target;
+                if (!$target) continue;
+                $r = \App\Models\IkuRealization::where('iku_id', $iku->id)->where('tahun_akademik_id', $taId)->first();
+                if ($r) $capaians[] = ((float) $r->nilai_aktual / (float) $target) * 100;
+            }
+        }
+
+        if (empty($capaians)) return null; // belum ada realisasi IKU dalam rentang → pending
+
+        $avgCapaian = array_sum($capaians) / count($capaians);
+        $skorMaks   = (float) $ind->skor_maks;
+        $skor       = min($skorMaks, round($avgCapaian / 100 * $skorMaks, 2));
+
+        $sumber = count($window) === 1
+            ? "Capaian IKU Renstra ({$this->windowLabel($ind)}): " . round($avgCapaian, 1) . '%'
+            : 'Rata-rata capaian ' . count($capaians) . " data IKU ({$this->windowLabel($ind)}): " . round($avgCapaian, 1) . '%';
 
         return ['nilai' => round($avgCapaian, 2), 'skor' => $skor, 'sumber' => $sumber];
     }

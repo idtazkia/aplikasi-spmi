@@ -127,8 +127,12 @@
         </div>
 
         {{-- Profil Dosen Tetap --}}
-        <div class="bg-white rounded-xl border border-[#E4E2DB] p-5">
-            <h3 class="text-sm font-semibold text-slate-700 mb-1">Profil Dosen Tetap (Institusi)</h3>
+        <a href="{{ route('akreditasi.profil-dosen', ['prodiId' => 'all']) }}"
+           class="block bg-white rounded-xl border border-[#E4E2DB] p-5 hover:border-blue-300 hover:shadow-sm transition">
+            <div class="flex items-center justify-between mb-1">
+                <h3 class="text-sm font-semibold text-slate-700">Profil Dosen Tetap (Institusi)</h3>
+                <span class="text-[11px] font-medium text-blue-600">Lihat detail →</span>
+            </div>
             <p class="text-[11px] text-slate-400 mb-4">Total {{ $chartDosen['tetap'] }} dosen tetap</p>
             <div class="space-y-4 pt-2">
                 @foreach($chartDosen['items'] as $d)
@@ -143,7 +147,7 @@
                 </div>
                 @endforeach
             </div>
-        </div>
+        </a>
     </div>
 
     {{-- Target vs Capaian Institusi (IAPT) --}}

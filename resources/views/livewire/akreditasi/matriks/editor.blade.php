@@ -38,7 +38,7 @@
             $b = collect($a['bands']??[])->sortByDesc('skor')->first();
             return 'Tangga '.(($a['arah']??'naik')==='turun'?'≤':'≥').' '.($b['batas']??0).' (skor '.($b['skor']??4).')';
         };
-        $metodeLabel = ['auto_lkps'=>'LKPS','auto_sasaran'=>'Sasaran','auto_tracer'=>'Tracer','rubrik'=>'Rubrik/Manual'];
+        $metodeLabel = ['auto_lkps'=>'LKPS','auto_standar'=>'Standar Mutu (Monev)','auto_sasaran'=>'Sasaran','auto_iku'=>'IKU Renstra','auto_tracer'=>'Tracer','rubrik'=>'Rubrik/Manual'];
     @endphp
 
     <div class="space-y-5">
@@ -62,6 +62,18 @@
                                     · target {{ $fmtA($ind->lkps_ambang) }}
                                     @if($ind->satuan) · {{ $ind->satuan }}@endif
                                     @if($ind->formula) · <span class="font-mono">{{ \Illuminate\Support\Str::limit($ind->formula, 40) }}</span>@endif
+                                @endif
+                                @if($ind->metode_skor === 'auto_standar')
+                                    · {{ $ind->standar_mapping_count }} standar tertaut
+                                    @if($ind->standar_mapping_count === 0)<span class="text-amber-600 font-semibold"> (belum ada, akan pending)</span>@endif
+                                @endif
+                                @if($ind->metode_skor === 'auto_sasaran')
+                                    · {{ $ind->sasaran_mapping_count }} butir Renop tertaut
+                                    @if($ind->sasaran_mapping_count === 0)<span class="text-amber-600 font-semibold"> (belum ada, akan pending)</span>@endif
+                                @endif
+                                @if($ind->metode_skor === 'auto_iku')
+                                    · {{ $ind->iku_mapping_count }} IKU tertaut
+                                    @if($ind->iku_mapping_count === 0)<span class="text-amber-600 font-semibold"> (belum ada, akan pending)</span>@endif
                                 @endif
                             </div>
                         </div>
@@ -166,6 +178,84 @@
                         </div>
                         <p class="text-[11px] text-slate-400 mt-1">Skor penuh saat mencapai batas; interpolasi linear dari (dasar nilai, dasar skor) ke (batas, skor penuh).</p>
                         @endif
+                        @endif
+
+                        {{-- Mapping Standar Mutu (auto_standar) --}}
+                        @if($e_metode === 'auto_standar')
+                        <div class="mt-3">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Standar Mutu terkait (skor dirata-rata dari status Monev-nya)</label>
+                            <input wire:model.live.debounce.300ms="e_standarSearch" type="text" placeholder="Cari kode/nama standar…"
+                                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm mb-2">
+                            <div class="max-h-44 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100 bg-white">
+                                @forelse($standarOptions as $std)
+                                <label class="flex items-start gap-2 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer">
+                                    <input type="checkbox" wire:click="toggleStandarMapping({{ $std->id }})"
+                                        @checked(in_array($std->id, $e_standar_ids)) class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                    <span><span class="font-semibold text-slate-700">{{ $std->kode }}</span> — {{ $std->nama }}</span>
+                                </label>
+                                @empty
+                                <p class="text-xs text-slate-400 italic px-3 py-3">Tidak ada standar cocok.</p>
+                                @endforelse
+                            </div>
+                            <div class="grid grid-cols-2 gap-3 mt-3">
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Rentang tahun</label><input wire:model="e_rentang" type="number" min="1" max="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Offset tahun</label><input wire:model="e_offset" type="number" min="0" max="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                            </div>
+                        </div>
+                        @endif
+
+                        {{-- Mapping Sasaran Mutu / butir Renop (auto_sasaran) --}}
+                        @if($e_metode === 'auto_sasaran')
+                        <div class="mt-3">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Butir Renop (Sasaran Mutu) terkait (skor dari rata-rata realisasi/target)</label>
+                            <input wire:model.live.debounce.300ms="e_sasaranSearch" type="text" placeholder="Cari judul butir, nama unit, atau nama Renop…"
+                                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm mb-2">
+                            <div class="max-h-44 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100 bg-white">
+                                @forelse($sasaranOptions as $sm)
+                                <label class="flex items-start gap-2 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer">
+                                    <input type="checkbox" wire:click="toggleSasaranMapping({{ $sm->id }})"
+                                        @checked(in_array($sm->id, $e_sasaran_ids)) class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                    <span>
+                                        <span class="font-semibold text-slate-700">{{ $sm->judul }}</span>
+                                        <span class="block text-slate-400">{{ $sm->renop?->unitKerja?->nama_unit }} · {{ $sm->renop?->nama }}</span>
+                                    </span>
+                                </label>
+                                @empty
+                                <p class="text-xs text-slate-400 italic px-3 py-3">Tidak ada butir Renop cocok.</p>
+                                @endforelse
+                            </div>
+                            <div class="grid grid-cols-2 gap-3 mt-3">
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Rentang tahun</label><input wire:model="e_rentang" type="number" min="1" max="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Offset tahun</label><input wire:model="e_offset" type="number" min="0" max="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                            </div>
+                        </div>
+                        @endif
+
+                        {{-- Mapping IKU Renstra (auto_iku) --}}
+                        @if($e_metode === 'auto_iku')
+                        <div class="mt-3">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">IKU Renstra terkait (skor dari rata-rata capaian/target tahunan)</label>
+                            <input wire:model.live.debounce.300ms="e_ikuSearch" type="text" placeholder="Cari nama IKU atau nama Renstra…"
+                                class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm mb-2">
+                            <div class="max-h-44 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100 bg-white">
+                                @forelse($ikuOptions as $iku)
+                                <label class="flex items-start gap-2 px-3 py-2 text-xs hover:bg-slate-50 cursor-pointer">
+                                    <input type="checkbox" wire:click="toggleIkuMapping({{ $iku->id }})"
+                                        @checked(in_array($iku->id, $e_iku_ids)) class="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                    <span>
+                                        <span class="font-semibold text-slate-700">{{ $iku->nama }}</span>
+                                        <span class="block text-slate-400">{{ $iku->sasaranStrategis?->renstra?->nama }}</span>
+                                    </span>
+                                </label>
+                                @empty
+                                <p class="text-xs text-slate-400 italic px-3 py-3">Tidak ada IKU cocok.</p>
+                                @endforelse
+                            </div>
+                            <div class="grid grid-cols-2 gap-3 mt-3">
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Rentang tahun</label><input wire:model="e_rentang" type="number" min="1" max="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                                <div><label class="block text-xs font-semibold text-slate-600 mb-1">Offset tahun</label><input wire:model="e_offset" type="number" min="0" max="5" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"></div>
+                            </div>
+                        </div>
                         @endif
 
                         <div class="flex items-center gap-2 mt-4">

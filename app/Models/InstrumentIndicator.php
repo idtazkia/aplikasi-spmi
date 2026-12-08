@@ -35,7 +35,9 @@ class InstrumentIndicator extends Model
     public function metodeLabel(): string
     {
         return match ($this->metode_skor) {
+            'auto_standar' => 'Otomatis · Standar Mutu (Monev)',
             'auto_sasaran' => 'Otomatis · Sasaran Mutu',
+            'auto_iku'     => 'Otomatis · IKU Renstra',
             'auto_tracer'  => 'Otomatis · Tracer Study',
             'auto_lkps'    => 'Otomatis · LKPS',
             'kualitatif'   => 'Biner · Melampaui SN-Dikti',

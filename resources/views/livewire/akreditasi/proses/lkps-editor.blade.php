@@ -94,11 +94,40 @@
                         <tr wire:key="row-{{ $rIdx }}" class="border-b border-slate-100 hover:bg-slate-50">
                             <td class="px-3 py-1 text-center text-xs text-slate-500">{{ $rIdx + 1 }}</td>
                             @foreach($headers as $cIdx => $h)
+                            @php
+                                $lampiranJenis = null;
+                                if ($isTabelStatusDosen) {
+                                    $lampiranJenis = match (true) {
+                                        $cIdx === $statusColIdx => 'status',
+                                        $jabatanColIdx >= 0 && $cIdx === $jabatanColIdx => 'jabatan',
+                                        $akademisiColIdx >= 0 && $cIdx === $akademisiColIdx && str_contains(mb_strtolower((string) ($row[$cIdx] ?? '')), 'akademisi') => 'akademisi',
+                                        $pendMagisterColIdx >= 0 && $cIdx === $pendMagisterColIdx && trim((string) ($row[$cIdx] ?? '')) !== '' => 'ijazah',
+                                        $pendDoktorColIdx >= 0 && $cIdx === $pendDoktorColIdx && trim((string) ($row[$cIdx] ?? '')) !== '' => 'ijazah',
+                                        $sertifikatPendidikColIdx >= 0 && $cIdx === $sertifikatPendidikColIdx => 'akademisi',
+                                        default => null,
+                                    };
+                                }
+                                $lampiranTitle = [
+                                    'status' => 'Klik untuk lihat/kelola lampiran SK Dosen',
+                                    'jabatan' => 'Klik untuk lihat/kelola lampiran SK Jabatan Fungsional',
+                                    'akademisi' => 'Klik untuk lihat/kelola lampiran Sertifikat Pendidik (Serdos)',
+                                    'ijazah' => 'Klik untuk lihat daftar Ijazah dari SISTER',
+                                ][$lampiranJenis] ?? '';
+                            @endphp
                             <td class="border-l border-slate-100">
+                                @if($lampiranJenis)
+                                <button type="button" wire:click="openSkModal({{ $rIdx }}, '{{ $lampiranJenis }}')"
+                                    class="w-full flex items-center justify-between gap-1.5 px-3 py-2 text-sm text-left hover:bg-blue-50 rounded group"
+                                    title="{{ $lampiranTitle }}">
+                                    <span>{{ $row[$cIdx] ?? '' }}</span>
+                                    <svg class="w-3.5 h-3.5 text-slate-300 group-hover:text-blue-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                </button>
+                                @else
                                 <input type="text"
                                     wire:change="updateCell({{ $rIdx }}, {{ $cIdx }}, $event.target.value)"
                                     value="{{ $row[$cIdx] ?? '' }}"
                                     class="w-full px-3 py-2 text-sm bg-transparent border-0 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-200 focus:rounded">
+                                @endif
                             </td>
                             @endforeach
                             <td class="text-center">
@@ -124,4 +153,69 @@
             </button>
         </div>
     </form>
+
+    {{-- Modal SK Dosen --}}
+    <div x-data x-show="$wire.showSkModal" x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+        <div class="absolute inset-0 bg-black/50" @click="$wire.showSkModal = false"></div>
+        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-md" @click.stop>
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+                <div>
+                    <h3 class="font-semibold text-slate-800">{{ match($skJenis) { 'jabatan' => 'Lampiran SK Jabatan Fungsional', 'akademisi' => 'Lampiran Sertifikat Pendidik (Serdos)', 'ijazah' => 'Lampiran Ijazah', default => 'Lampiran SK Dosen' } }}</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">{{ $skNamaDosen }} · NIDN {{ $skNidn }}</p>
+                </div>
+                <button @click="$wire.showSkModal = false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+            </div>
+            <div class="px-6 py-5 space-y-4">
+                @if($skInfo)
+                <div class="flex items-center gap-3 p-3 rounded-lg border {{ $skInfo['sumber'] === 'override' ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50' }}">
+                    <svg class="w-8 h-8 shrink-0 {{ $skInfo['sumber'] === 'override' ? 'text-amber-500' : 'text-emerald-500' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium text-slate-800 truncate">{{ $skInfo['nama_file'] }}</p>
+                        <p class="text-xs text-slate-500">
+                            Sumber: <strong>{{ $skInfo['sumber'] === 'override' ? 'Diunggah manual' : 'SISTER (live)' }}</strong> · {{ $skInfo['tanggal'] }}
+                        </p>
+                    </div>
+                    <a href="{{ route('akreditasi.dosen-sk.show', [$skNidn, $skJenis]) }}" target="_blank" class="px-3 py-1.5 text-xs font-medium text-white rounded-lg shrink-0" style="background:#2451a8">Lihat</a>
+                </div>
+                @if($skInfo['sumber'] === 'override')
+                <button type="button" wire:click="removeSkOverride" wire:confirm="Hapus pengganti ini dan kembali memakai dokumen dari SISTER?" class="text-xs text-red-600 hover:underline">Hapus pengganti, kembali ke SISTER</button>
+                @endif
+                @elseif($skJenis === 'ijazah' && count($skIjazahList) > 0)
+                <div class="space-y-2">
+                    <p class="text-xs text-slate-500">Ditemukan {{ count($skIjazahList) }} dokumen "Ijazah" di SISTER — pilih sesuai jenjang (Magister/Doktor) dari nama filenya:</p>
+                    @foreach($skIjazahList as $doc)
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg border border-emerald-200 bg-emerald-50">
+                        <svg class="w-6 h-6 shrink-0 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-slate-800 truncate">{{ $doc['nama_file'] }}</p>
+                            <p class="text-xs text-slate-500">{{ substr($doc['tanggal_upload'], 0, 10) }}</p>
+                        </div>
+                        <a href="{{ route('akreditasi.dosen-sk.show', [$skNidn, 'ijazah']) }}?doc_id={{ urlencode($doc['id']) }}&mime={{ urlencode($doc['jenis_file'] ?? '') }}&name={{ urlencode($doc['nama_file'] ?? 'Ijazah') }}"
+                           target="_blank" class="px-3 py-1.5 text-xs font-medium text-white rounded-lg shrink-0" style="background:#2451a8">Lihat</a>
+                    </div>
+                    @endforeach
+                </div>
+                @else
+                <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 text-sm text-slate-500">
+                    Tidak ditemukan dokumen di SISTER untuk NIDN ini, dan belum ada pengganti manual.
+                </div>
+                @endif
+
+                <div class="pt-3 border-t border-slate-100">
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">
+                        {{ $skInfo ? 'Ganti dengan berkas lain' : ($skJenis === 'ijazah' ? 'Atau unggah satu berkas pengganti (menimpa semua di atas)' : 'Unggah berkas manual') }}
+                    </label>
+                    <input type="file" wire:model="skUploadFile" accept=".pdf,.jpg,.jpeg,.png" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2">
+                    @error('skUploadFile') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                    <div wire:loading wire:target="skUploadFile" class="text-xs text-slate-400 mt-1">Mengunggah berkas…</div>
+                    @if($skUploadFile)
+                    <button type="button" wire:click="uploadSkOverride" wire:loading.attr="disabled" wire:target="uploadSkOverride" class="mt-2 px-4 py-2 text-sm font-medium text-white rounded-lg" style="background:#2B8759">
+                        <span wire:loading.remove wire:target="uploadSkOverride">Simpan sebagai pengganti</span>
+                        <span wire:loading wire:target="uploadSkOverride">Menyimpan…</span>
+                    </button>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
 </div>

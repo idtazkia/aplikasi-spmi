@@ -40,6 +40,7 @@ class Show extends Component
     public string $lkpsNomor = '';
     public string $lkpsNama = '';
     public string $lkpsKeterangan = '';
+    public bool $showImportDkpsModal = false;
 
     // Evidence upload
     public bool $showEvidenceModal = false;
@@ -210,6 +211,64 @@ class Show extends Component
         $this->deletingLkpsId = null;
     }
 
+    /** Impor dari DKPS cuma relevan utk instrumen LAMEMBA (satu-satunya yg punya LkpsExportService saat ini). */
+    public function bisaImporDkps(): bool
+    {
+        return $this->proses->instrument?->kode === 'lamemba' && !empty($this->proses->programStudi->id_prodi_pddikti);
+    }
+
+    public function openImportDkps(): void
+    {
+        abort_unless($this->bisaKelola() && $this->bisaImporDkps(), 403);
+        $this->showImportDkpsModal = true;
+    }
+
+    /**
+     * Isi/timpa tabel LKPS proses ini dari DKPS (SISTER/PDDikti live) — nomor_tabel
+     * dicocokkan ke kode sheet DKPS (mis. "1"→t1, "3a"→t3a). Tabel yg sudah ada
+     * diupdate (headers+data_baris), yg belum ada dibuatkan baru. Dipakai sekali
+     * per import — tidak otomatis sinkron ulang, supaya editan manual pasca-impor
+     * tak tiba-tiba tertimpa di luar sepengetahuan pengguna.
+     */
+    public function importDariDkps(): void
+    {
+        abort_unless($this->bisaKelola() && $this->bisaImporDkps(), 403);
+
+        $svc = new \App\Services\Lkps\LkpsExportService($this->proses->programStudi, $this->proses->ts_tahun);
+        $diisi = 0;
+        $nomorAktif = [];
+        foreach ($svc->tables() as [$sheet, , , ]) {
+            $data = $svc->table($sheet);
+            $nomorTabel = ltrim($sheet, 't');
+            $nomorAktif[] = $nomorTabel;
+            $headers = collect($data['cols'])->map(fn ($c) => ['nama' => $c, 'lebar' => 150])->all();
+
+            LkpsTable::updateOrCreate(
+                ['akreditasi_proses_id' => $this->proses->id, 'nomor_tabel' => $nomorTabel],
+                [
+                    'nama'           => $data['title'],
+                    'keterangan'     => 'Diimpor dari DKPS (' . $data['sumber'] . ') · TS ' . $svc->tsLabel($svc->ts()),
+                    'headers'        => $headers,
+                    'data_baris'     => $data['rows'],
+                    'last_edited_by' => auth()->id(),
+                ]
+            );
+            $diisi++;
+        }
+
+        // Bersihkan tabel bekas impor DKPS yang sudah tak relevan (mis. jenjang/revisi format
+        // berubah sejak impor terakhir) — tandai via keterangan, JANGAN sentuh tabel buatan manual.
+        $dihapus = LkpsTable::where('akreditasi_proses_id', $this->proses->id)
+            ->where('keterangan', 'like', 'Diimpor dari DKPS%')
+            ->whereNotIn('nomor_tabel', $nomorAktif)
+            ->delete();
+
+        $this->showImportDkpsModal = false;
+        $pesan = "Impor DKPS selesai — {$diisi} tabel LKPS diisi/diperbarui (TS {$svc->tsLabel($svc->ts())}).";
+        if ($dihapus > 0) $pesan .= " {$dihapus} tabel lama yang sudah tak relevan dibersihkan.";
+        session()->flash('success', $pesan);
+    }
+
     // ── Evidence ──
 
     public function openEvidenceUpload(?int $indicatorId = null): void
@@ -286,7 +345,7 @@ class Show extends Component
         $ledSections = LedSection::where('akreditasi_proses_id', $this->proses->id)
             ->orderBy('urutan')->get();
         $lkpsTables = LkpsTable::where('akreditasi_proses_id', $this->proses->id)
-            ->orderBy('nomor_tabel')->get();
+            ->orderByRaw('CAST(nomor_tabel AS UNSIGNED) ASC, nomor_tabel ASC')->get();
         $evidences = AkreditasiBuktiEvidence::with(['indicator.criteria', 'document', 'uploader', 'verifikator'])
             ->where('akreditasi_proses_id', $this->proses->id)
             ->orderByDesc('created_at')->get();

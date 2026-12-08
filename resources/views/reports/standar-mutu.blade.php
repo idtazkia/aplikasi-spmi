@@ -40,13 +40,14 @@
     <table class="data">
         <thead>
             <tr>
-                <th style="width:4%">No</th>
-                <th style="width:26%">Pernyataan Standar Mutu</th>
-                <th style="width:24%">Indikator</th>
-                <th style="width:9%">Satuan Capaian</th>
-                <th style="width:13%">Target Capaian</th>
-                <th style="width:14%">Strategi</th>
-                <th style="width:10%">Landasan</th>
+                <th style="width:3%">No</th>
+                <th style="width:20%">Pernyataan Standar Mutu</th>
+                <th style="width:18%">Indikator</th>
+                <th style="width:7%">Satuan Capaian</th>
+                <th style="width:10%">Target Capaian</th>
+                <th style="width:11%">Strategi</th>
+                <th style="width:13%">PIC Pelaksanaan (Warisan)</th>
+                <th style="width:8%">Landasan</th>
             </tr>
         </thead>
         <tbody>
@@ -54,7 +55,7 @@
             @forelse($rows as $r)
                 @if($lastStandar !== $r['standar']->id)
                     @php $lastStandar = $r['standar']->id; $lastPernyataan = null; @endphp
-                    <tr class="std"><td colspan="7">{{ $r['standar']->kode ? $r['standar']->kode.' — ' : '' }}{{ $r['standar']->nama }}</td></tr>
+                    <tr class="std"><td colspan="8">[{{ $r['standar']->kategoriLabel() }}] {{ $r['standar']->kode ? $r['standar']->kode.' — ' : '' }}{{ $r['standar']->nama }}</td></tr>
                 @endif
                 @php $ind = $r['ind']; $samePern = $lastPernyataan === $r['pernyataan']; $lastPernyataan = $r['pernyataan']; $no++; @endphp
                 <tr>
@@ -64,6 +65,7 @@
                     <td>{{ $ind?->satuan ?: '—' }}</td>
                     <td>{{ $ind ? $ind->targetLabel() : '—' }}</td>
                     <td>{{ $ind?->strategi ?: '—' }}</td>
+                    <td>{{ $r['pic'] }}</td>
                     <td class="lnd">
                         @if(!$samePern && !empty($r['landasan']))
                             @foreach($r['landasan'] as $l){{ ($l['jenis'] ?? '').' '.($l['rincian'] ?? '') }}@if(!$loop->last); @endif @endforeach
@@ -71,7 +73,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:20px;">Belum ada standar mutu pada kategori ini.</td></tr>
+                <tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:20px;">Belum ada standar mutu pada kategori ini.</td></tr>
             @endforelse
         </tbody>
     </table>

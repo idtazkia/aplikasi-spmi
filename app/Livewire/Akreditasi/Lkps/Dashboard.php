@@ -361,6 +361,7 @@ class Dashboard extends Component
             'lembaga'         => $this->prodiId
                 ? (ProgramStudi::find($this->prodiId)?->instrument?->lembaga)
                 : optional(\App\Models\AkreditasiInstrument::where('level', 'institusi')->first())->lembaga,
+            'prodiInstrumentKode' => $this->prodiId ? (ProgramStudi::find($this->prodiId)?->instrument?->kode) : null,
             'kpi'             => $kpi,
             'mhsSeries'       => $mhsSeries,
             'dosenProfil'     => $dosenProfil,

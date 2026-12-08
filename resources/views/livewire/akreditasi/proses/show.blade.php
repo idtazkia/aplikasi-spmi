@@ -170,10 +170,18 @@
         <div class="flex items-center justify-between mb-3">
             <p class="text-sm text-slate-500">Laporan Kinerja Program Studi — data numerik per tabel.</p>
             @if($bisaKelola)
-            <button wire:click="openLkpsAdd" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-white text-sm font-medium" style="background-color:#f07820">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                Tambah Tabel
-            </button>
+            <div class="flex items-center gap-2">
+                @if($this->bisaImporDkps())
+                <button wire:click="openImportDkps" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-white text-sm font-medium" style="background-color:#2B8759" title="Isi/perbarui tabel dari DKPS (SISTER/PDDikti live)">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    Impor dari DKPS
+                </button>
+                @endif
+                <button wire:click="openLkpsAdd" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-white text-sm font-medium" style="background-color:#f07820">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Tambah Tabel
+                </button>
+            </div>
             @endif
         </div>
         <div class="space-y-3">
@@ -396,6 +404,28 @@
                     <button type="submit" class="px-5 py-2 text-sm font-medium text-white rounded-lg" style="background:#2451a8">Tambah</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    {{-- Impor dari DKPS modal --}}
+    <div x-data x-show="$wire.showImportDkpsModal" x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+        <div class="absolute inset-0 bg-black/50" @click="$wire.showImportDkpsModal = false"></div>
+        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-md" @click.stop>
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+                <h3 class="font-semibold text-slate-800">Impor dari DKPS</h3>
+                <button @click="$wire.showImportDkpsModal = false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+            </div>
+            <div class="px-6 py-5 space-y-3 text-sm text-slate-600">
+                <p>Ini akan menarik data LIVE dari SISTER/PDDikti (tahun TS {{ $proses->ts_tahun }}) dan mengisi/menimpa 23 tabel LKPS resmi LAMEMBA di proses ini (Tabel 1, 2, 3a, 15, 17, 20, 23 otomatis terisi; sisanya template kosong resmi).</p>
+                <p class="text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Tabel LKPS yang sudah Anda isi manual dengan nomor yang sama (mis. "1", "3a") akan <strong>ditimpa</strong>. Tabel dengan nomor lain tidak terpengaruh.</p>
+            </div>
+            <div class="flex justify-end gap-3 px-6 py-4 border-t border-slate-100">
+                <button type="button" @click="$wire.showImportDkpsModal = false" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
+                <button wire:click="importDariDkps" wire:loading.attr="disabled" class="px-5 py-2 text-sm font-medium text-white rounded-lg" style="background:#2B8759">
+                    <span wire:loading.remove wire:target="importDariDkps">Ya, Impor</span>
+                    <span wire:loading wire:target="importDariDkps">Mengimpor…</span>
+                </button>
+            </div>
         </div>
     </div>
 

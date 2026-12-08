@@ -143,8 +143,12 @@
                     @foreach($rekap['rows'] as $r)
                         <tr style="border-top:1px solid #EFEDE7;">
                             <td class="px-4 py-2.5" style="color:#0E1F33;">
-                                {{ $r['nama'] }}
-                                @unless($r['resolved'])<span class="text-xs" style="color:#dc2626;"> (tak resolve)</span>@endunless
+                                @if($r['resolved'])
+                                    <button type="button" wire:click="bukaModal('{{ $r['nidn'] }}', 'profil')" class="hover:underline text-left" style="color:#0E1F33;">{{ $r['nama'] }}</button>
+                                @else
+                                    {{ $r['nama'] }}
+                                    <span class="text-xs" style="color:#dc2626;"> (tak resolve)</span>
+                                @endif
                             </td>
                             <td class="px-4 py-2.5" style="color:#5B6B7E;">{{ $r['jabatan'] }}</td>
                             <td class="px-4 py-2.5 text-center" style="color:#5B6B7E;">{{ $r['pendidikan'] }}</td>
@@ -155,9 +159,21 @@
                                     <span style="color:#cbd5e1;">—</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-2.5 text-right" style="color:#2451a8;font-weight:500;">{{ $r['pub'] }}</td>
-                            <td class="px-4 py-2.5 text-right" style="color:#2451a8;font-weight:500;">{{ $r['pen'] }}</td>
-                            <td class="px-4 py-2.5 text-right" style="color:#2451a8;font-weight:500;">{{ $r['pkm'] }}</td>
+                            <td class="px-4 py-2.5 text-right" style="font-weight:500;">
+                                @if($r['resolved'])
+                                    <button type="button" wire:click="bukaModal('{{ $r['nidn'] }}', 'publikasi')" class="hover:underline" style="color:#2451a8;">{{ $r['pub'] }}</button>
+                                @else <span style="color:#2451a8;">{{ $r['pub'] }}</span> @endif
+                            </td>
+                            <td class="px-4 py-2.5 text-right" style="font-weight:500;">
+                                @if($r['resolved'])
+                                    <button type="button" wire:click="bukaModal('{{ $r['nidn'] }}', 'penelitian')" class="hover:underline" style="color:#2451a8;">{{ $r['pen'] }}</button>
+                                @else <span style="color:#2451a8;">{{ $r['pen'] }}</span> @endif
+                            </td>
+                            <td class="px-4 py-2.5 text-right" style="font-weight:500;">
+                                @if($r['resolved'])
+                                    <button type="button" wire:click="bukaModal('{{ $r['nidn'] }}', 'pengabdian')" class="hover:underline" style="color:#2451a8;">{{ $r['pkm'] }}</button>
+                                @else <span style="color:#2451a8;">{{ $r['pkm'] }}</span> @endif
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -172,6 +188,111 @@
             </table>
         </div>
     @endif
+
+    {{-- Modal Profil / Daftar Portofolio Dosen --}}
+    <div x-data x-show="$wire.showDosenModal" x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+        <div class="absolute inset-0 bg-black/50" @click="$wire.showDosenModal = false"></div>
+        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto" @click.stop>
+            <button @click="$wire.showDosenModal = false" class="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+
+            @if(!$modalProfil)
+                <div class="p-8 text-center text-sm" style="color:#8594A6;">
+                    <div wire:loading.remove wire:target="bukaModal,setModalTab">NIDN {{ $modalNidn }} tidak ditemukan di SISTER.</div>
+                    <div wire:loading wire:target="bukaModal,setModalTab">Memuat…</div>
+                </div>
+            @else
+                <div class="px-6 pt-6 pb-4 border-b border-slate-100">
+                    <div class="flex items-start gap-4">
+                        <div class="relative flex-shrink-0" style="width:56px;height:56px;">
+                            <img src="{{ route('akreditasi.dosen-foto.show', $modalProfil['identitas']['id_sdm']) }}"
+                                 alt="" loading="lazy"
+                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                                 class="w-14 h-14 rounded-full object-cover" style="border:1px solid #E4E2DB;">
+                            <div class="w-14 h-14 rounded-full items-center justify-center text-base font-semibold absolute top-0 left-0"
+                                 style="display:none;background:#EDF2FB;color:#2451a8;">
+                                {{ mb_strtoupper(mb_substr($modalProfil['identitas']['nama'], 0, 1)) }}
+                            </div>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="font-semibold" style="color:#0E1F33;">{{ $modalProfil['identitas']['nama'] }}</h3>
+                            <p class="text-xs mt-0.5" style="color:#8594A6;">NIDN {{ $modalProfil['identitas']['nidn'] }}</p>
+                            <div class="flex flex-wrap gap-1.5 mt-1.5">
+                                @if($modalProfil['jabatan_terkini'])
+                                    <span class="text-xs font-medium px-2 py-0.5 rounded-full" style="background:#EDF2FB;color:#1d4ed8;">{{ ucwords(strtolower($modalProfil['jabatan_terkini'])) }}</span>
+                                @endif
+                                @if($modalProfil['serdos']['bersertifikat'])
+                                    <span class="text-xs font-medium px-2 py-0.5 rounded-full" style="background:#DCFCE7;color:#15803d;">Sertifikasi Pendidik</span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Tab --}}
+                    <div class="flex gap-1 mt-4 -mb-4 pt-1">
+                        @foreach([['profil','Profil'],['publikasi','Publikasi ('.$modalProfil['publikasi']['count'].')'],['penelitian','Penelitian ('.$modalProfil['penelitian']['count'].')'],['pengabdian','Pengabdian ('.$modalProfil['pengabdian']['count'].')']] as [$t,$label])
+                            <button type="button" wire:click="setModalTab('{{ $t }}')"
+                                class="text-xs font-medium px-3 py-2 rounded-t-lg"
+                                style="{{ $modalTab === $t ? 'background:#EDF2FB;color:#2451a8;' : 'color:#8594A6;' }}">{{ $label }}</button>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="px-6 py-5">
+                    @if($modalTab === 'profil')
+                        <div class="rounded-xl overflow-hidden mb-4" style="border:1px solid #E4E2DB;">
+                            <div class="px-4 py-2 text-xs font-semibold uppercase tracking-wide" style="background:#FAFAF7;color:#8594A6;">Riwayat Pendidikan</div>
+                            <table class="w-full text-sm">
+                                <tbody>
+                                    @forelse($modalProfil['pendidikan'] as $p)
+                                        <tr style="border-top:1px solid #EFEDE7;">
+                                            <td class="px-4 py-2 whitespace-nowrap" style="color:#2451a8;font-weight:500;width:55px;">{{ $p['jenjang'] }}</td>
+                                            <td class="px-4 py-2" style="color:#0E1F33;">{{ $p['bidang'] }} <span style="color:#8594A6;">— {{ $p['pt'] }}</span></td>
+                                            <td class="px-4 py-2 text-right" style="color:#8594A6;">{{ $p['tahun'] }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr><td class="px-4 py-3 text-center text-sm" style="color:#8594A6;">Tidak tercatat.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="rounded-xl overflow-hidden" style="border:1px solid #E4E2DB;">
+                            <div class="px-4 py-2 text-xs font-semibold uppercase tracking-wide" style="background:#FAFAF7;color:#8594A6;">Jabatan Fungsional</div>
+                            <div class="px-4 py-2">
+                                @forelse($modalProfil['jabatan_riwayat'] as $j)
+                                    <div class="flex items-center justify-between text-sm py-0.5">
+                                        <span style="color:#0E1F33;">{{ ucwords(strtolower($j['jabatan'])) }}</span>
+                                        <span class="text-xs" style="color:#8594A6;">{{ $j['tmt'] }}</span>
+                                    </div>
+                                @empty
+                                    <p class="text-sm py-1" style="color:#8594A6;">Tidak tercatat.</p>
+                                @endforelse
+                            </div>
+                        </div>
+                    @else
+                        <div class="rounded-xl overflow-hidden" style="border:1px solid #E4E2DB;">
+                            <table class="w-full text-sm">
+                                <tbody>
+                                    @forelse($modalProfil[$modalTab]['items'] as $it)
+                                        <tr style="border-top:1px solid #EFEDE7;">
+                                            <td class="px-4 py-2.5" style="color:#0E1F33;">{{ $it['judul'] }}</td>
+                                            <td class="px-4 py-2.5 text-right whitespace-nowrap" style="color:#8594A6;width:70px;">{{ $it['tahun'] }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr><td class="px-4 py-4 text-center text-sm" style="color:#8594A6;">Tidak ada data.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                            @if($modalProfil[$modalTab]['count'] > count($modalProfil[$modalTab]['items']))
+                                <div class="px-4 py-2 text-xs" style="background:#FAFAF7;color:#8594A6;">Menampilkan 15 terbaru dari {{ $modalProfil[$modalTab]['count'] }} total.</div>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+            @endif
+        </div>
+    </div>
 
 </div>
 

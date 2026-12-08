@@ -3,10 +3,14 @@
 namespace App\Livewire\Akreditasi\Matriks;
 
 use App\Models\AkreditasiInstrument;
+use App\Models\AkreditasiMapping;
 use App\Models\IndicatorAchievement;
 use App\Models\InstrumentCriteria;
 use App\Models\InstrumentIndicator;
+use App\Models\Iku;
 use App\Models\ProgramStudi;
+use App\Models\SasaranMutu;
+use App\Models\StandarMutu;
 use App\Services\AkreditasiScoreService;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -42,11 +46,25 @@ class Editor extends Component
     public float $e_dasar_skor = 0;
     public int $e_skor = 4;                     // skor penuh (rentang/linear)
 
+    // Mapping Standar Mutu (khusus metode auto_standar)
+    public array $e_standar_ids = [];
+    public string $e_standarSearch = '';
+
+    // Mapping Sasaran Mutu / butir Renop (khusus metode auto_sasaran)
+    public array $e_sasaran_ids = [];
+    public string $e_sasaranSearch = '';
+
+    // Mapping IKU Renstra (khusus metode auto_iku)
+    public array $e_iku_ids = [];
+    public string $e_ikuSearch = '';
+
     public string $flash = '';
 
     public const METODE = [
         'auto_lkps'    => 'Otomatis · LKPS (formula + ambang)',
+        'auto_standar' => 'Otomatis · Standar Mutu (via Monev)',
         'auto_sasaran' => 'Otomatis · Sasaran Mutu',
+        'auto_iku'     => 'Otomatis · IKU Renstra',
         'auto_tracer'  => 'Otomatis · Tracer Study',
         'rubrik'       => 'Manual · Rubrik (pilih level)',
     ];
@@ -85,6 +103,19 @@ class Editor extends Component
         $this->e_dasar_nilai = (float) ($a['dasar_nilai'] ?? 0);
         $this->e_dasar_skor  = (float) ($a['dasar_skor'] ?? 0);
         $this->e_skor = (int) ($a['skor'] ?? 4);
+
+        $this->e_standar_ids = $ind->mappings()->where('mappable_type', StandarMutu::class)
+            ->pluck('mappable_id')->map(fn ($i) => (int) $i)->all();
+        $this->e_standarSearch = '';
+
+        $this->e_sasaran_ids = $ind->mappings()->where('mappable_type', SasaranMutu::class)
+            ->pluck('mappable_id')->map(fn ($i) => (int) $i)->all();
+        $this->e_sasaranSearch = '';
+
+        $this->e_iku_ids = $ind->mappings()->where('mappable_type', Iku::class)
+            ->pluck('mappable_id')->map(fn ($i) => (int) $i)->all();
+        $this->e_ikuSearch = '';
+
         $this->resetValidation();
     }
 
@@ -92,6 +123,33 @@ class Editor extends Component
     {
         $this->editId = null;
         $this->resetValidation();
+    }
+
+    public function toggleIkuMapping(int $id): void
+    {
+        if (in_array($id, $this->e_iku_ids, true)) {
+            $this->e_iku_ids = array_values(array_diff($this->e_iku_ids, [$id]));
+        } else {
+            $this->e_iku_ids[] = $id;
+        }
+    }
+
+    public function toggleSasaranMapping(int $id): void
+    {
+        if (in_array($id, $this->e_sasaran_ids, true)) {
+            $this->e_sasaran_ids = array_values(array_diff($this->e_sasaran_ids, [$id]));
+        } else {
+            $this->e_sasaran_ids[] = $id;
+        }
+    }
+
+    public function toggleStandarMapping(int $id): void
+    {
+        if (in_array($id, $this->e_standar_ids, true)) {
+            $this->e_standar_ids = array_values(array_diff($this->e_standar_ids, [$id]));
+        } else {
+            $this->e_standar_ids[] = $id;
+        }
     }
 
     public function addBand(): void
@@ -137,7 +195,7 @@ class Editor extends Component
         $ind = InstrumentIndicator::findOrFail($this->editId);
 
         $rules = [
-            'e_metode'  => 'required|in:auto_lkps,auto_sasaran,auto_tracer,rubrik',
+            'e_metode'  => 'required|in:auto_lkps,auto_standar,auto_sasaran,auto_iku,auto_tracer,rubrik',
             'e_satuan'  => 'nullable|string|max:30',
             'e_rentang' => 'required|integer|min:1|max:5',
             'e_offset'  => 'required|integer|min:0|max:5',
@@ -167,6 +225,45 @@ class Editor extends Component
             'offset_tahun'  => $this->e_offset,
             'lkps_ambang'   => $this->bangunAmbang(),
         ]);
+
+        // Sinkronkan mapping Standar Mutu (hanya relevan utk auto_standar; kosongkan bila metode lain).
+        AkreditasiMapping::where('instrument_indicator_id', $ind->id)->where('mappable_type', StandarMutu::class)->delete();
+        if ($this->e_metode === 'auto_standar') {
+            foreach (array_unique($this->e_standar_ids) as $sid) {
+                AkreditasiMapping::create([
+                    'mappable_type'           => StandarMutu::class,
+                    'mappable_id'             => $sid,
+                    'instrument_indicator_id' => $ind->id,
+                    'created_by'              => auth()->id(),
+                ]);
+            }
+        }
+
+        // Sinkronkan mapping Sasaran Mutu/butir Renop (hanya relevan utk auto_sasaran).
+        AkreditasiMapping::where('instrument_indicator_id', $ind->id)->where('mappable_type', SasaranMutu::class)->delete();
+        if ($this->e_metode === 'auto_sasaran') {
+            foreach (array_unique($this->e_sasaran_ids) as $sid) {
+                AkreditasiMapping::create([
+                    'mappable_type'           => SasaranMutu::class,
+                    'mappable_id'             => $sid,
+                    'instrument_indicator_id' => $ind->id,
+                    'created_by'              => auth()->id(),
+                ]);
+            }
+        }
+
+        // Sinkronkan mapping IKU Renstra (hanya relevan utk auto_iku).
+        AkreditasiMapping::where('instrument_indicator_id', $ind->id)->where('mappable_type', Iku::class)->delete();
+        if ($this->e_metode === 'auto_iku') {
+            foreach (array_unique($this->e_iku_ids) as $iid) {
+                AkreditasiMapping::create([
+                    'mappable_type'           => Iku::class,
+                    'mappable_id'             => $iid,
+                    'instrument_indicator_id' => $ind->id,
+                    'created_by'              => auth()->id(),
+                ]);
+            }
+        }
 
         // Bila jadi rubrik/non-lkps: buang skor otomatis basi agar keluar dari tabel Target.
         if ($this->e_metode !== 'auto_lkps') {
@@ -220,10 +317,55 @@ class Editor extends Component
         $instruments = AkreditasiInstrument::orderBy('nama')->get(['id', 'nama']);
         $criterias = $this->instrumentId
             ? InstrumentCriteria::where('akreditasi_instrument_id', $this->instrumentId)
-                ->with(['indicators' => fn ($q) => $q->where('is_arsip', false)->orderBy('urutan')])
+                ->with(['indicators' => fn ($q) => $q->where('is_arsip', false)->orderBy('urutan')
+                    ->withCount([
+                        'mappings as standar_mapping_count' => fn ($q2) => $q2->where('mappable_type', StandarMutu::class),
+                        'mappings as sasaran_mapping_count' => fn ($q2) => $q2->where('mappable_type', SasaranMutu::class),
+                        'mappings as iku_mapping_count'     => fn ($q2) => $q2->where('mappable_type', Iku::class),
+                    ])])
                 ->orderBy('urutan')->get()
             : collect();
 
-        return view('livewire.akreditasi.matriks.editor', compact('instruments', 'criterias'));
+        // Daftar Standar Mutu utk picker mapping (hanya dibangun saat sedang edit indikator auto_standar).
+        $standarOptions = collect();
+        if ($this->editId && $this->e_metode === 'auto_standar') {
+            $standarOptions = StandarMutu::orderBy('kode')->get();
+            if (trim($this->e_standarSearch) !== '') {
+                $q = mb_strtolower(trim($this->e_standarSearch));
+                $standarOptions = $standarOptions->filter(fn ($s) =>
+                    str_contains(mb_strtolower($s->kode ?? ''), $q) || str_contains(mb_strtolower($s->nama ?? ''), $q)
+                )->values();
+            }
+        }
+
+        // Daftar Sasaran Mutu (butir Renop) utk picker mapping (auto_sasaran).
+        $sasaranOptions = collect();
+        if ($this->editId && $this->e_metode === 'auto_sasaran') {
+            $sasaranOptions = SasaranMutu::whereNotNull('sasaran_strategis_id')
+                ->with(['renop.unitKerja'])->orderBy('id')->get();
+            if (trim($this->e_sasaranSearch) !== '') {
+                $q = mb_strtolower(trim($this->e_sasaranSearch));
+                $sasaranOptions = $sasaranOptions->filter(fn ($s) =>
+                    str_contains(mb_strtolower($s->judul ?? ''), $q)
+                    || str_contains(mb_strtolower($s->renop?->unitKerja?->nama_unit ?? ''), $q)
+                    || str_contains(mb_strtolower($s->renop?->nama ?? ''), $q)
+                )->values();
+            }
+        }
+
+        // Daftar IKU Renstra utk picker mapping (auto_iku).
+        $ikuOptions = collect();
+        if ($this->editId && $this->e_metode === 'auto_iku') {
+            $ikuOptions = Iku::with(['sasaranStrategis.renstra'])->orderBy('nama')->get();
+            if (trim($this->e_ikuSearch) !== '') {
+                $q = mb_strtolower(trim($this->e_ikuSearch));
+                $ikuOptions = $ikuOptions->filter(fn ($i) =>
+                    str_contains(mb_strtolower($i->nama ?? ''), $q)
+                    || str_contains(mb_strtolower($i->sasaranStrategis?->renstra?->nama ?? ''), $q)
+                )->values();
+            }
+        }
+
+        return view('livewire.akreditasi.matriks.editor', compact('instruments', 'criterias', 'standarOptions', 'sasaranOptions', 'ikuOptions'));
     }
 }

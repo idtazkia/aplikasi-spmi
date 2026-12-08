@@ -14,6 +14,10 @@ class DashboardTridharma extends Component
     public ?int $prodiId = null;
     public bool $loaded = false;
 
+    public bool $showDosenModal = false;
+    public string $modalNidn = '';
+    public string $modalTab = 'profil';
+
     public function updatedProdiId(): void
     {
         $this->loaded = false;
@@ -22,6 +26,23 @@ class DashboardTridharma extends Component
     public function muatRekap(): void
     {
         $this->loaded = true;
+    }
+
+    public function bukaModal(string $nidn, string $tab = 'profil'): void
+    {
+        $this->modalNidn = $nidn;
+        $this->modalTab = $tab;
+        $this->showDosenModal = true;
+    }
+
+    public function setModalTab(string $tab): void
+    {
+        $this->modalTab = $tab;
+    }
+
+    public function tutupModal(): void
+    {
+        $this->showDosenModal = false;
     }
 
     /** Buang cache rekap + profil dosen prodi ini, lalu tarik ulang. */
@@ -54,8 +75,16 @@ class DashboardTridharma extends Component
             );
         }
 
+        $modalProfil = null;
+        if ($this->showDosenModal && $this->modalNidn !== '' && $configured) {
+            $modalProfil = Cache::remember(
+                'sister:profil:' . $this->modalNidn, now()->addMinutes(30),
+                fn () => $service->profil($this->modalNidn)
+            );
+        }
+
         return view('livewire.akreditasi.lkps.dashboard-tridharma', compact(
-            'prodis', 'prodi', 'configured', 'rekap',
+            'prodis', 'prodi', 'configured', 'rekap', 'modalProfil',
         ));
     }
 }
