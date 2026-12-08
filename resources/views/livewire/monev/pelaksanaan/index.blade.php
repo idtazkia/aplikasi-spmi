@@ -31,13 +31,25 @@
                 @else Pilih periode @endif
             </p>
         </div>
-        @can('monev.manage')
-        <a href="{{ route('monev.pelaksanaan.create', ['periode' => $periode]) }}" @class(['flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium', 'opacity-50 pointer-events-none' => !$periode])
-            style="background-color:#f07820">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            Catat Capaian
-        </a>
-        @endcan
+        <div class="flex items-center gap-2">
+            @can('laporan.export')
+            @if($periode)
+            <div class="flex items-center gap-1 pr-2 mr-1 border-r border-slate-200" title="Unduh laporan Monev{{ $filterUnit ? ' (unit terfilter)' : ' (semua unit)' }}">
+                <a href="{{ route('reports.monev.pdf', ['periode' => $periode, 'unit' => $filterUnit ?: null]) }}"
+                    class="text-xs font-semibold px-2.5 py-1.5 rounded" style="background:#dc2626;color:white;">PDF</a>
+                <a href="{{ route('reports.monev.excel', ['periode' => $periode, 'unit' => $filterUnit ?: null]) }}"
+                    class="text-xs font-semibold px-2.5 py-1.5 rounded" style="background:#16a34a;color:white;">XLSX</a>
+            </div>
+            @endif
+            @endcan
+            @can('monev.manage')
+            <a href="{{ route('monev.pelaksanaan.create', ['periode' => $periode]) }}" @class(['flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium', 'opacity-50 pointer-events-none' => !$periode])
+                style="background-color:#f07820">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Catat Capaian
+            </a>
+            @endcan
+        </div>
     </div>
 
     @if($stats['total'] > 0)
