@@ -111,4 +111,17 @@ class ApprovalRequest extends Model
         }
         return false;
     }
+
+    /** Siapa yang boleh LIHAT detail permohonan ini (pengaju, approver tiap step, atau yang pernah beraksi, + admin/lpm). */
+    public function canBeViewedBy(User $user): bool
+    {
+        if ($user->hasAnyRole(['admin', 'lpm'])) return true;
+        if ($this->submitted_by === $user->id) return true;
+        if ($this->actions->contains('actor_id', $user->id)) return true;
+
+        return $this->workflow?->steps->contains(
+            fn ($step) => ($step->approver_user_id && $step->approver_user_id === $user->id)
+                || ($step->role_required && $user->hasRole($step->role_required))
+        ) ?? false;
+    }
 }

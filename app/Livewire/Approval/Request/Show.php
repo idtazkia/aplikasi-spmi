@@ -18,7 +18,9 @@ class Show extends Component
 
     public function mount(ApprovalRequest $request): void
     {
-        $this->request = $request->load(['workflow.steps', 'submitter', 'actions.actor', 'actions.step', 'target']);
+        $request->load(['workflow.steps', 'submitter', 'actions.actor', 'actions.step', 'target']);
+        abort_unless($request->canBeViewedBy(auth()->user()), 403);
+        $this->request = $request;
     }
 
     public function openAction(string $type): void
