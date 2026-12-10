@@ -230,6 +230,19 @@
                                     <span>
                                         <span class="font-semibold text-slate-700">{{ $sm->judul }}</span>
                                         <span class="block text-slate-400">{{ $sm->renop?->unitKerja?->nama_unit }} · {{ $sm->renop?->nama }}</span>
+                                        @php
+                                            $smStdIds = array_unique(array_merge($sm->standar_mutu_id ? [$sm->standar_mutu_id] : [], $sm->related_standar_mutu_ids ?? []));
+                                        @endphp
+                                        @if(!empty($smStdIds))
+                                        <span class="block mt-0.5">
+                                            @foreach($smStdIds as $stdId)
+                                            @php $stdRef = $sasaranStandarMap->get($stdId); @endphp
+                                            @if($stdRef)
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-50 text-violet-600 mr-1">{{ $stdRef->kode }}</span>
+                                            @endif
+                                            @endforeach
+                                        </span>
+                                        @endif
                                     </span>
                                 </label>
                                 @empty

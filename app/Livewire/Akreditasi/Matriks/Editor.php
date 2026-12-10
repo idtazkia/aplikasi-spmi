@@ -346,6 +346,7 @@ class Editor extends Component
 
         // Daftar Sasaran Mutu (butir Renop) utk picker mapping (auto_sasaran).
         $sasaranOptions = collect();
+        $sasaranStandarMap = collect();
         if ($this->editId && $this->e_metode === 'auto_sasaran') {
             $sasaranOptions = SasaranMutu::whereNotNull('sasaran_strategis_id')
                 ->with(['renop.unitKerja'])->orderBy('id')->get();
@@ -357,6 +358,14 @@ class Editor extends Component
                     || str_contains(mb_strtolower($s->renop?->nama ?? ''), $q)
                 )->values();
             }
+
+            // Standar Mutu terkait tiap butir (standar_mutu_id + related_standar_mutu_ids) — bantu admin
+            // cross-check konsistensi dgn mapping auto_standar/kualitatif saat memilih butir Renop.
+            $standarIdsUtk = $sasaranOptions->flatMap(fn ($s) => array_merge(
+                $s->standar_mutu_id ? [$s->standar_mutu_id] : [],
+                $s->related_standar_mutu_ids ?? []
+            ))->unique()->values();
+            $sasaranStandarMap = StandarMutu::whereIn('id', $standarIdsUtk)->get()->keyBy('id');
         }
 
         // Daftar IKU Renstra utk picker mapping (auto_iku).
@@ -372,6 +381,6 @@ class Editor extends Component
             }
         }
 
-        return view('livewire.akreditasi.matriks.editor', compact('instruments', 'criterias', 'standarOptions', 'sasaranOptions', 'ikuOptions'));
+        return view('livewire.akreditasi.matriks.editor', compact('instruments', 'criterias', 'standarOptions', 'sasaranOptions', 'sasaranStandarMap', 'ikuOptions'));
     }
 }
