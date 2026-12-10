@@ -171,20 +171,35 @@ class Prediksi extends Component
     }
 
     /**
-     * Prediksi gaya LAM non-berbobot (cacah poin), generik utk 2 varian resmi:
+     * Prediksi gaya LAM non-berbobot (cacah poin), generik utk beberapa varian resmi:
      *  - LAMEMBA: biner per poin (skor_maks=1) — skor≥1 berarti "melampaui SN-Dikti" itu sendiri.
-     *  - LAMSPAK: ternary per butir (skor_maks=2) — 0 Tidak Memenuhi/1 Memenuhi/2 Pelampauan SN-Dikti.
+     *  - LAMSPAK dkk: ternary per butir (skor_maks=2) — 0 Tidak Memenuhi/1 Memenuhi/2 Pelampauan SN-Dikti.
      *    "Melampaui" = skor sama dgn skor_maks butir (dinamis, bukan hardcode ≥1) agar kedua varian
      *    dihitung benar dari satu method.
-     * gate_no_zero (LAMSPAK): sumber resmi berulang menyebut "tidak ada nilai kurang dari 1" —
-     *    SEMUA butir aktif wajib skor≥1 agar status dasar Terakreditasi tercapai (bukan hanya syarat
-     *    perlu). LAMEMBA tidak punya gerbang ini (dokumen Unggul-nya tak mengatur status dasar).
+     * gate_no_zero: sumber resmi berulang menyebut "tidak ada nilai kurang dari 1" — SEMUA butir aktif
+     *    wajib skor≥1 agar status dasar Terakreditasi tercapai (bukan hanya syarat perlu). LAMEMBA
+     *    tidak punya gerbang ini (dokumen Unggul-nya tak mengatur status dasar).
+     *
+     * Sumber skor LAMEMBA: evidence dokumen (akreditasi_bukti_evidences, menu Proses Akreditasi) —
+     * BUKAN input manual di Capaian. Aplikasi ini murni swa-evaluasi internal (tidak ada tahap
+     * "asesor menilai" di dalamnya); dropdown manual di Capaian tak lebih sah dari dokumen yang
+     * memang akan diunggah ke SAPTO/LAM, jadi Prediksi mengikuti progres dokumen riil itu: status
+     * evidence 'valid' → melampaui (1), selain itu (termasuk belum ada evidence) → belum (0). Varian
+     * lain (LAMSPAK/LAMGAMA/BAN-PT) belum dialihkan — tetap pakai IndicatorAchievement manual.
      */
     private function hitungPrediksiLam($instrument, $achievements): void
     {
         $th   = $instrument->grade_thresholds ?? [];
         $min5 = isset($th['unggul_5thn']) ? (int) $th['unggul_5thn'] : null;
         $min2 = isset($th['unggul_2thn']) ? (int) $th['unggul_2thn'] : null;
+
+        $pakaiEvidence = $instrument->kode === 'lamemba' && $this->scope === 'prodi' && $this->prodiId;
+        $buktiPerIndikator = [];
+        if ($pakaiEvidence) {
+            $svc = app(AkreditasiScoreService::class);
+            $proses = $svc->prosesTerkiniUntukProdi($this->prodiId);
+            if ($proses) $buktiPerIndikator = $svc->statusBuktiPerIndikator($proses->id);
+        }
 
         $totalPoin = 0; $melampaui = 0; $tidakMemenuhi = 0; $skorPerKriteria = [];
         $syaratPerluTotal = 0; $syaratPerluMelampaui = 0; $syaratPerluKurang = [];
@@ -194,7 +209,9 @@ class Prediksi extends Component
             foreach ($criteria->indicators as $ind) {
                 if ($ind->is_arsip) continue;                 // abaikan indikator lama yang diarsip
                 $totalPoin++; $cTotal++;
-                $skor  = (float) ($achievements->get($ind->id)?->skor ?? 0);
+                $skor = $pakaiEvidence
+                    ? (($buktiPerIndikator[$ind->id]['status'] ?? null) === 'valid' ? 1.0 : 0.0)
+                    : (float) ($achievements->get($ind->id)?->skor ?? 0);
                 $lulus = $skor >= (float) $ind->skor_maks;    // tier tertinggi butir ini ("melampaui")
                 if ($skor < 1) $tidakMemenuhi++;              // di bawah "Memenuhi" — relevan utk gate_no_zero
                 if ($lulus) { $melampaui++; $cMelampaui++; }
@@ -290,6 +307,8 @@ class Prediksi extends Component
 
         $result = null; $history = collect();
         $filledCount = 0; $totalIndicators = 0; $kriteriaDetail = [];
+        $buktiPerIndikator = [];
+        $buktiOrientasi = null;
 
         if ($siap) {
             $scoped = fn ($q) => $this->scope === 'institusi'
@@ -305,43 +324,48 @@ class Prediksi extends Component
                 ->where('akreditasi_instrument_id', $instrument->id)
                 ->tap($scoped)->orderByDesc('dihitung_pada')->limit(5)->get();
 
+            // Status bukti dokumen (AkreditasiBuktiEvidence, menu Proses Akreditasi) — sumber skor
+            // LAMEMBA (bukan input manual Capaian lagi, lihat hitungPrediksiLam()). Tambahan khusus
+            // C1: proksi Renop/IKU sbg info pelengkap bila dok kosong.
+            $pakaiEvidence = $instrument->kode === 'lamemba' && $this->scope === 'prodi' && $this->prodiId;
+            if ($pakaiEvidence) {
+                $svc = app(AkreditasiScoreService::class);
+                $proses = $svc->prosesTerkiniUntukProdi($this->prodiId);
+                if ($proses) $buktiPerIndikator = $svc->statusBuktiPerIndikator($proses->id);
+                $buktiOrientasi = $svc->cekBuktiOrientasiStrategisLamemba($this->prodiId, $this->taId);
+            }
+
             // Indikator aktif (arsip disembunyikan agar tak mengotori tampilan & hitungan).
             $aktif = fn ($c) => $c->indicators->where('is_arsip', false);
             $totalIndicators = $instrument->criterias->sum(fn ($c) => $aktif($c)->count());
             $aktifIds        = $instrument->criterias->flatMap(fn ($c) => $aktif($c)->pluck('id'));
-            $filledCount     = $achievements->only($aktifIds->all())->whereNotNull('skor')->count();
+            $filledCount     = $pakaiEvidence
+                ? collect($buktiPerIndikator)->only($aktifIds->all())->where('status', 'valid')->count()
+                : $achievements->only($aktifIds->all())->whereNotNull('skor')->count();
 
             foreach ($instrument->criterias->sortBy('urutan') as $criteria) {
                 $rows = [];
                 foreach ($aktif($criteria)->sortBy('urutan') as $ind) {
                     $a = $achievements->get($ind->id);
+                    $skorEvidence = $pakaiEvidence
+                        ? (($buktiPerIndikator[$ind->id]['status'] ?? null) === 'valid' ? 1.0 : null)
+                        : null;
                     $rows[] = [
                         'ind_id'  => $ind->id,
                         'kode'    => $ind->kode,
                         'nama'    => $ind->nama,
                         'dimensi' => $ind->dimensi,
                         'syarat_perlu' => (bool) $ind->syarat_perlu,
-                        'skor'    => $a?->skor,
+                        'skor'    => $pakaiEvidence ? $skorEvidence : $a?->skor,
                         'maks'    => (float) $ind->skor_maks,
                         'metode'  => $ind->metodeLabel(),
                         'is_auto' => $ind->isOtomatis(),
-                        'sumber'  => $a?->sumber_detail,
+                        'sumber'  => $pakaiEvidence ? null : $a?->sumber_detail,
                         'rentang' => (int) ($ind->rentang_tahun ?? 3),
                     ];
                 }
                 $kriteriaDetail[$criteria->kode] = $rows;
             }
-        }
-
-        // Status bukti dokumen (AkreditasiBuktiEvidence, menu Proses Akreditasi) — generik semua
-        // kriteria. Tambahan khusus C1: proksi Renop/IKU sbg info pelengkap bila dok kosong.
-        $buktiPerIndikator = [];
-        $buktiOrientasi = null;
-        if ($siap && $instrument->kode === 'lamemba' && $this->scope === 'prodi' && $this->prodiId) {
-            $svc = app(AkreditasiScoreService::class);
-            $proses = $svc->prosesTerkiniUntukProdi($this->prodiId);
-            if ($proses) $buktiPerIndikator = $svc->statusBuktiPerIndikator($proses->id);
-            $buktiOrientasi = $svc->cekBuktiOrientasiStrategisLamemba($this->prodiId, $this->taId);
         }
 
         return view('livewire.akreditasi.prediksi', compact(

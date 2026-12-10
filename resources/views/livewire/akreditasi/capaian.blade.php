@@ -178,6 +178,15 @@
         @endforeach
     </div>
 
+    {{-- Notice: utk LAMEMBA, status Melampaui SN-Dikti di Prediksi dihitung dari evidence dokumen
+         (menu Proses Akreditasi), bukan dari pilihan dropdown di bawah — dropdown ini sbg catatan saja. --}}
+    @if($instrument && $instrument->kode === 'lamemba')
+    <div class="mb-4 flex items-start gap-2 px-3 py-2.5 rounded-lg border text-xs" style="background-color:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;">
+        <svg class="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>Status "Melampaui SN-Dikti" di halaman <b>Prediksi</b> untuk instrumen ini dihitung otomatis dari status evidence dokumen (menu <b>Proses Akreditasi</b> → tab Evidence), bukan dari pilihan dropdown di bawah. Dropdown di sini hanya catatan tambahan dan tidak memengaruhi Prediksi.</span>
+    </div>
+    @endif
+
     {{-- Active criteria table --}}
     @if($activeCriteria)
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-4">
