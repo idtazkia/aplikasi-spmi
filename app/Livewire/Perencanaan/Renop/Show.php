@@ -8,6 +8,7 @@ use App\Models\Renop;
 use App\Models\SasaranMutu;
 use App\Models\SasaranMutuRealization;
 use App\Models\StandarIndikator;
+use App\Models\StandarMutu;
 
 #[Layout('layouts.app')]
 class Show extends Component
@@ -287,6 +288,11 @@ class Show extends Component
         $allRelatedIds = $butir->flatMap(fn ($b) => $b->related_standar_indikator_ids ?? [])->unique()->values();
         $indikatorMap = StandarIndikator::whereIn('id', $allRelatedIds)->whereHas('standarMutu')->with('standarMutu')->get()->keyBy('id');
 
+        // Peta id→Standar Mutu utk chip "Standar Mutu terkait" (butir Renop, referensi — lihat
+        // RenopStandarMutuMappingSeeder), sama pola dgn $indikatorMap di atas.
+        $allRelatedStandarIds = $butir->flatMap(fn ($b) => $b->related_standar_mutu_ids ?? [])->unique()->values();
+        $standarMutuMap = StandarMutu::whereIn('id', $allRelatedStandarIds)->get()->keyBy('id');
+
         // Daftar indikator utk picker modal target (hanya dibangun saat modal terbuka).
         // Universitas/Fakultas boleh pilih semua indikator (mengawasi lintas Standar).
         // Prodi & unit lain hanya boleh pilih indikator yang PIC Pelaksanaan-nya unit itu sendiri.
@@ -327,6 +333,7 @@ class Show extends Component
             'assignedCount'   => count($assignedSasaranIds),
             'belumSinkron'    => $belumSinkron,
             'indikatorMap'    => $indikatorMap,
+            'standarMutuMap'  => $standarMutuMap,
             'indikatorOptions'=> $indikatorOptions,
             'indikatorScopedPic' => $indikatorScopedPic,
             'realisasiLatestMap' => $realisasiLatestMap,

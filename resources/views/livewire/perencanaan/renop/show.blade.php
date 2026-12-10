@@ -117,6 +117,7 @@
                 $pk  = (array) ($b->program_kerja ?? []);
                 $jmlKegiatan = count($pk);
                 $relatedIds = $b->related_standar_indikator_ids ?? [];
+                $relatedStandarIds = $b->related_standar_mutu_ids ?? [];
             @endphp
             <div class="bg-white rounded-xl border border-slate-200 overflow-hidden" style="border-left:4px solid #7c3aed">
                 <div class="px-5 py-4">
@@ -170,6 +171,23 @@
                                    class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200"
                                    title="{{ $ri->nama }}">
                                     {{ $ri->kode ?: $ri->nama }}
+                                </a>
+                                @endif
+                                @endforeach
+                            </div>
+                            @endif
+
+                            {{-- Standar Mutu terkait (referensi, dari crosswalk Renop-Standar Mutu) --}}
+                            @if(!empty($relatedStandarIds))
+                            <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                                <span class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Terkait Standar Mutu:</span>
+                                @foreach($relatedStandarIds as $sid)
+                                @php $sm = $standarMutuMap->get($sid); @endphp
+                                @if($sm)
+                                <a href="{{ route('mutu.standar.show', $sm->id) }}" target="_blank"
+                                   class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-50 text-violet-700 hover:bg-violet-100"
+                                   title="{{ $sm->nama }}">
+                                    {{ $sm->kode ?: $sm->nama }}
                                 </a>
                                 @endif
                                 @endforeach
