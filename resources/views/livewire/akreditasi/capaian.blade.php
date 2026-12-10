@@ -254,6 +254,18 @@
                             @if($ind->syarat_perlu)
                                 <span class="ml-1 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold align-middle" style="background-color:#fee2e2;color:#b91c1c;" title="Indikator syarat perlu — wajib melampaui untuk status Unggul">★ SYARAT PERLU</span>
                             @endif
+                            @if(!empty($ind->related_iku_ids))
+                                @php
+                                    $tahunSekarang = (string) (\App\Models\TahunAkademik::find($taId)?->tahun_mulai);
+                                    $relatedIkus = $ind->relatedIkus();
+                                @endphp
+                                <div class="mt-1 text-[10px] leading-tight" style="color:#7c3aed;">
+                                    💡 Terkait Renstra FEBS:
+                                    @foreach($relatedIkus as $i2 => $iku)
+                                        {{ $iku->nama }} (target {{ $iku->target_tahunan[$tahunSekarang] ?? $iku->target ?? '-' }}){{ !$loop->last ? '; ' : '' }}
+                                    @endforeach
+                                </div>
+                            @endif
                         </td>
                         <td class="px-4 py-3">
                             @if($isAuto)

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class InstrumentIndicator extends Model
 {
-    protected $fillable = ['instrument_criteria_id', 'kode', 'nama', 'bobot', 'skor_maks', 'tipe_data', 'metode_skor', 'rentang_tahun', 'offset_tahun', 'satuan', 'formula', 'lkps_ambang', 'rubrik', 'rubrik_deskriptor', 'kategori', 'dimensi', 'syarat_perlu', 'is_arsip', 'urutan'];
+    protected $fillable = ['instrument_criteria_id', 'kode', 'nama', 'bobot', 'skor_maks', 'tipe_data', 'metode_skor', 'rentang_tahun', 'offset_tahun', 'satuan', 'formula', 'related_iku_ids', 'lkps_ambang', 'rubrik', 'rubrik_deskriptor', 'kategori', 'dimensi', 'syarat_perlu', 'is_arsip', 'urutan'];
 
     protected function casts(): array
     {
@@ -16,6 +16,7 @@ class InstrumentIndicator extends Model
             'rubrik' => 'array',
             'rubrik_deskriptor' => 'array',
             'lkps_ambang' => 'array',
+            'related_iku_ids' => 'array',
             'syarat_perlu' => 'boolean',
             'is_arsip' => 'boolean',
         ];
@@ -71,5 +72,11 @@ class InstrumentIndicator extends Model
     public function mappedSources()
     {
         return $this->mappings()->with('mappable')->get()->pluck('mappable')->filter();
+    }
+
+    /** IKU Renstra terkait (hint bukti — lihat migrasi related_iku_ids), bukan sumber skor. */
+    public function relatedIkus()
+    {
+        return empty($this->related_iku_ids) ? collect() : Iku::whereIn('id', $this->related_iku_ids)->get();
     }
 }
