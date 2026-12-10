@@ -221,6 +221,7 @@ class Prediksi extends Component
                     else $syaratPerluKurang[] = $ind->kode;
                 }
             }
+            if ($cTotal === 0) continue;                      // kriteria lama kosong (semua indikator diarsip) — jangan ditampilkan
             $skorPerKriteria[$criteria->kode] = [
                 'nama' => $criteria->nama,
                 'skor' => $cMelampaui, 'maks' => $cTotal,
@@ -344,6 +345,7 @@ class Prediksi extends Component
                 : $achievements->only($aktifIds->all())->whereNotNull('skor')->count();
 
             foreach ($instrument->criterias->sortBy('urutan') as $criteria) {
+                if ($aktif($criteria)->isEmpty()) continue;   // kriteria lama kosong (semua indikator diarsip) — jangan ditampilkan
                 $rows = [];
                 foreach ($aktif($criteria)->sortBy('urutan') as $ind) {
                     $a = $achievements->get($ind->id);
