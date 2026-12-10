@@ -110,6 +110,7 @@ class Acara extends Component
             'tanggal' => 'required|date',
             'notulen' => 'nullable|string',
         ]);
+        $this->notulen = \App\Support\RichText::clean($this->notulen);
 
         $peserta = collect($this->peserta)->filter(fn ($p) => ! empty($p['user_id']))
             ->map(function ($p) {

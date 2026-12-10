@@ -93,7 +93,7 @@ class VisitForm extends Component
     public function save(string $notulenContent = '')
     {
         abort_unless(auth()->user()->canConductAmi($this->jadwal), 403);
-        $this->visitNotulen = $notulenContent;
+        $this->visitNotulen = \App\Support\RichText::clean($notulenContent);
 
         $this->validate([
             'visitJenis'   => 'required|in:opening,audit_visit,closing',

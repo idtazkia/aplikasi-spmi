@@ -198,10 +198,10 @@ class Index extends Component
         string $nilai = ''
     ): void {
         abort_unless(auth()->user()->canManageVisiMisiUnit($this->selectedUnitKerjaId), 403);
-        $this->formVisi   = $visi;
-        $this->formMisi   = $misi;
-        $this->formTujuan = $tujuan;
-        $this->formNilai  = $nilai;
+        $this->formVisi   = \App\Support\RichText::clean($visi);
+        $this->formMisi   = \App\Support\RichText::clean($misi);
+        $this->formTujuan = \App\Support\RichText::clean($tujuan);
+        $this->formNilai  = \App\Support\RichText::clean($nilai);
 
         $this->validate([
             'formVisi'   => 'nullable|string|max:50000',

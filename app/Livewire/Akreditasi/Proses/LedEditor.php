@@ -30,7 +30,7 @@ class LedEditor extends Component
     public function save(string $konten)
     {
         abort_unless(auth()->user()->canManageAkreditasiProdi($this->section->proses->program_studi_id), 403);
-        $this->konten_rich_text = $konten;
+        $this->konten_rich_text = \App\Support\RichText::clean($konten);
         $this->validate([
             'bab'   => 'required|string|max:20',
             'judul' => 'required|string|max:255',
@@ -41,7 +41,7 @@ class LedEditor extends Component
             'bab'              => $this->bab,
             'sub_bab'          => $this->sub_bab ?: null,
             'judul'            => $this->judul,
-            'konten_rich_text' => $konten,
+            'konten_rich_text' => $this->konten_rich_text,
             'last_edited_by'   => auth()->id(),
             'last_edited_at'   => now(),
         ]);

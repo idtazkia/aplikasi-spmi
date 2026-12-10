@@ -33,7 +33,7 @@ class EditTahapan extends Component
             return;
         }
 
-        $this->content = $quillContent;
+        $this->content = \App\Support\RichText::clean($quillContent);
 
         $this->validate([
             'tahapan' => 'required|in:penetapan,pelaksanaan,evaluasi,pengendalian,peningkatan',

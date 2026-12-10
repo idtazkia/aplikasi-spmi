@@ -69,7 +69,7 @@ class Edit extends Component
         if (!$u->isInstitutionalManager()) {
             $this->unit_kerja_id = $this->kebijakan->unit_kerja_id;
         }
-        $this->isi = $isiQuill;
+        $this->isi = \App\Support\RichText::clean($isiQuill);
 
         $this->validate([
             'judul'           => 'required|string|max:255',

@@ -19,7 +19,7 @@
             <h3 style="color:#64748b;">{{ $section->subjudul }}</h3>
         @endif
         <div style="text-align:justify;line-height:1.5;">
-            {!! $section->isi !!}
+            {!! $section->konten_rich_text !!}
         </div>
     @endforeach
 
