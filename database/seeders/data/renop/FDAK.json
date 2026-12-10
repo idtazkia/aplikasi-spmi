@@ -20,7 +20,12 @@
   "butir_sm_terkait": "KPI: 37, 40, 48",
   "target_renstra_2029": "240",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-ADS.SM.01",
+   "TAZ-PDK.SM.02",
+   "TAZ-PDK.SM.03"
+  ]
  },
  {
   "no": "2",
@@ -43,7 +48,10 @@
   "butir_sm_terkait": "KPI: 15",
   "target_renstra_2029": "85",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "3",
@@ -66,7 +74,10 @@
   "butir_sm_terkait": "KPI: 15",
   "target_renstra_2029": "80",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KJM"
+  "pendanaan": "RKAT TA 2026/2027 — KJM",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "4",
@@ -89,7 +100,10 @@
   "butir_sm_terkait": "KPI: 12, 13",
   "target_renstra_2029": "≥ 80",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "5",
@@ -112,7 +126,11 @@
   "butir_sm_terkait": "KPI: 32, 43",
   "target_renstra_2029": "6",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-KJM.SM.01",
+   "TAZ-PDK.SM.02"
+  ]
  },
  {
   "no": "6",
@@ -135,7 +153,10 @@
   "butir_sm_terkait": "KPI: 4",
   "target_renstra_2029": "1",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02"
+  ]
  },
  {
   "no": "7",
@@ -158,7 +179,10 @@
   "butir_sm_terkait": "KPI: 38",
   "target_renstra_2029": "10",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KJM"
+  "pendanaan": "RKAT TA 2026/2027 — KJM",
+  "standar_kode_resolved": [
+   "TAZ-MHS.SM.01"
+  ]
  },
  {
   "no": "8",
@@ -181,7 +205,10 @@
   "butir_sm_terkait": "KPI: 4",
   "target_renstra_2029": "60",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02"
+  ]
  },
  {
   "no": "9",
@@ -204,7 +231,10 @@
   "butir_sm_terkait": "KPI: 18",
   "target_renstra_2029": "≥ 90",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KJM"
+  "pendanaan": "RKAT TA 2026/2027 — KJM",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "10",
@@ -227,7 +257,10 @@
   "butir_sm_terkait": "KPI: 16",
   "target_renstra_2029": "70",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "11",
@@ -250,7 +283,10 @@
   "butir_sm_terkait": "KPI: R.2 (baru)",
   "target_renstra_2029": "3,60",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "12",
@@ -273,7 +309,11 @@
   "butir_sm_terkait": "KPI: 19, X.2",
   "target_renstra_2029": "100",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02",
+   "TAZ-VMT.SM.01"
+  ]
  },
  {
   "no": "13",
@@ -296,7 +336,10 @@
   "butir_sm_terkait": "KPI: X.2",
   "target_renstra_2029": "14",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — MHS"
+  "pendanaan": "RKAT TA 2026/2027 — MHS",
+  "standar_kode_resolved": [
+   "TAZ-VMT.SM.01"
+  ]
  },
  {
   "no": "14",
@@ -319,7 +362,10 @@
   "butir_sm_terkait": "KPI: X.2",
   "target_renstra_2029": "+0,4",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-VMT.SM.01"
+  ]
  },
  {
   "no": "15",
@@ -342,7 +388,10 @@
   "butir_sm_terkait": "KPI: 72",
   "target_renstra_2029": "Terakreditasi LAMSPAK; siap Unggul",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-SPM.SM.01"
+  ]
  },
  {
   "no": "16",
@@ -365,7 +414,10 @@
   "butir_sm_terkait": "KPI: 10, 11",
   "target_renstra_2029": "25",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-MHS.SM.01"
+  ]
  },
  {
   "no": "17",
@@ -388,7 +440,10 @@
   "butir_sm_terkait": "KPI: 27",
   "target_renstra_2029": "4,4",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02"
+  ]
  },
  {
   "no": "18",
@@ -411,7 +466,10 @@
   "butir_sm_terkait": "KPI: 51",
   "target_renstra_2029": "15",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "19",
@@ -434,7 +492,10 @@
   "butir_sm_terkait": "KPI: 38",
   "target_renstra_2029": "2",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-MHS.SM.01"
+  ]
  },
  {
   "no": "20",
@@ -457,7 +518,10 @@
   "butir_sm_terkait": "KPI: 3, 6, 41",
   "target_renstra_2029": "1",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02"
+  ]
  },
  {
   "no": "21",
@@ -480,7 +544,10 @@
   "butir_sm_terkait": "KPI: 43",
   "target_renstra_2029": "30",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02"
+  ]
  },
  {
   "no": "22",
@@ -503,7 +570,10 @@
   "butir_sm_terkait": "KPI: 8",
   "target_renstra_2029": "≥ 85",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "23",
@@ -526,7 +596,10 @@
   "butir_sm_terkait": "KPI: 12",
   "target_renstra_2029": "6",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "24",
@@ -549,7 +622,10 @@
   "butir_sm_terkait": "KPI: R.3 (baru)",
   "target_renstra_2029": "≤ 3",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "25",
@@ -572,7 +648,10 @@
   "butir_sm_terkait": "KPI: 55",
   "target_renstra_2029": "2",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PNL.SM.01"
+  ]
  },
  {
   "no": "26",
@@ -595,7 +674,10 @@
   "butir_sm_terkait": "KPI: 55",
   "target_renstra_2029": "4",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PNL.SM.01"
+  ]
  },
  {
   "no": "27",
@@ -618,7 +700,10 @@
   "butir_sm_terkait": "KPI: 55",
   "target_renstra_2029": "50",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PNL.SM.01"
+  ]
  },
  {
   "no": "28",
@@ -641,7 +726,10 @@
   "butir_sm_terkait": "KPI: 63",
   "target_renstra_2029": "30",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — LPPM"
+  "pendanaan": "RKAT TA 2026/2027 — LPPM",
+  "standar_kode_resolved": [
+   "TAZ-KEU.SM.01"
+  ]
  },
  {
   "no": "29",
@@ -664,7 +752,10 @@
   "butir_sm_terkait": "KPI: 69",
   "target_renstra_2029": "50",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PNL.SM.02"
+  ]
  },
  {
   "no": "30",
@@ -687,7 +778,10 @@
   "butir_sm_terkait": "KPI: R.4 (baru)",
   "target_renstra_2029": "+15%",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PNL.SM.01"
+  ]
  },
  {
   "no": "31",
@@ -710,7 +804,10 @@
   "butir_sm_terkait": "KPI: 39",
   "target_renstra_2029": "3",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02"
+  ]
  },
  {
   "no": "32",
@@ -733,7 +830,10 @@
   "butir_sm_terkait": "KPI: 54",
   "target_renstra_2029": "1",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PKM.SM.02"
+  ]
  },
  {
   "no": "33",
@@ -756,7 +856,10 @@
   "butir_sm_terkait": "KPI: 70",
   "target_renstra_2029": "3",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PKM.SM.03"
+  ]
  },
  {
   "no": "34",
@@ -779,7 +882,10 @@
   "butir_sm_terkait": "KPI: 32, 33",
   "target_renstra_2029": "8",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-KJM.SM.01"
+  ]
  },
  {
   "no": "35",
@@ -802,7 +908,10 @@
   "butir_sm_terkait": "KPI: 70",
   "target_renstra_2029": "5",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PKM.SM.03"
+  ]
  },
  {
   "no": "36",
@@ -825,7 +934,10 @@
   "butir_sm_terkait": "KPI: 34",
   "target_renstra_2029": "85",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-KJM.SM.01"
+  ]
  },
  {
   "no": "37",
@@ -848,7 +960,10 @@
   "butir_sm_terkait": "KPI: 34",
   "target_renstra_2029": "80",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-KJM.SM.01"
+  ]
  },
  {
   "no": "38",
@@ -871,7 +986,10 @@
   "butir_sm_terkait": "KPI: 72",
   "target_renstra_2029": "100",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-SPM.SM.01"
+  ]
  },
  {
   "no": "39",
@@ -894,7 +1012,10 @@
   "butir_sm_terkait": "KPI: R.1 (baru)",
   "target_renstra_2029": "100",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.04"
+  ]
  },
  {
   "no": "40",
@@ -917,7 +1038,10 @@
   "butir_sm_terkait": "KPI: 31",
   "target_renstra_2029": "1",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-TPK.SM.01"
+  ]
  },
  {
   "no": "41",
@@ -940,7 +1064,10 @@
   "butir_sm_terkait": "KPI: 38",
   "target_renstra_2029": "1",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-MHS.SM.01"
+  ]
  },
  {
   "no": "42",
@@ -963,7 +1090,10 @@
   "butir_sm_terkait": "KPI: 59",
   "target_renstra_2029": "4,3",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — UMU"
+  "pendanaan": "RKAT TA 2026/2027 — UMU",
+  "standar_kode_resolved": [
+   "TAZ-UMU.SM.01"
+  ]
  },
  {
   "no": "43",
@@ -986,7 +1116,10 @@
   "butir_sm_terkait": "KPI: 59",
   "target_renstra_2029": "4,5",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — UMU"
+  "pendanaan": "RKAT TA 2026/2027 — UMU",
+  "standar_kode_resolved": [
+   "TAZ-UMU.SM.01"
+  ]
  },
  {
   "no": "44",
@@ -1009,7 +1142,10 @@
   "butir_sm_terkait": "KPI: 60",
   "target_renstra_2029": "3",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-UMU.SM.01"
+  ]
  },
  {
   "no": "45",
@@ -1032,7 +1168,11 @@
   "butir_sm_terkait": "KPI: 44, 48",
   "target_renstra_2029": "8",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.03",
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "46",
@@ -1055,7 +1195,10 @@
   "butir_sm_terkait": "KPI: 45",
   "target_renstra_2029": "3",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "47",
@@ -1078,7 +1221,10 @@
   "butir_sm_terkait": "KPI: 46",
   "target_renstra_2029": "2",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "48",
@@ -1101,7 +1247,10 @@
   "butir_sm_terkait": "KPI: 50",
   "target_renstra_2029": "80",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KPI"
+  "pendanaan": "RKAT TA 2026/2027 — KPI",
+  "standar_kode_resolved": [
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "49",
@@ -1124,7 +1273,10 @@
   "butir_sm_terkait": "KPI: 57, 58",
   "target_renstra_2029": "75",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — SDM"
+  "pendanaan": "RKAT TA 2026/2027 — SDM",
+  "standar_kode_resolved": [
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "50",
@@ -1147,7 +1299,10 @@
   "butir_sm_terkait": "KPI: 58",
   "target_renstra_2029": "35",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — SDM"
+  "pendanaan": "RKAT TA 2026/2027 — SDM",
+  "standar_kode_resolved": [
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "51",
@@ -1170,7 +1325,10 @@
   "butir_sm_terkait": "KPI: 52",
   "target_renstra_2029": "4",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "52",
@@ -1193,7 +1351,10 @@
   "butir_sm_terkait": "KPI: 65",
   "target_renstra_2029": "95",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-KEU.SM.01"
+  ]
  },
  {
   "no": "53",
@@ -1216,6 +1377,9 @@
   "butir_sm_terkait": "KPI: 63, 64",
   "target_renstra_2029": "Naik setiap tahun dari capaian TA 2026/2027",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FDAK"
+  "pendanaan": "RKAT TA 2026/2027 — FDAK",
+  "standar_kode_resolved": [
+   "TAZ-KEU.SM.01"
+  ]
  }
 ]

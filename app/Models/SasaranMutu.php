@@ -16,6 +16,7 @@ class SasaranMutu extends Model
     protected $fillable = [
         'renop_id',
         'standar_mutu_id',
+        'related_standar_mutu_ids',
         'standar_indikator_id',
         'related_standar_indikator_ids',
         'sasaran_strategis_id',
@@ -39,6 +40,7 @@ class SasaranMutu extends Model
             'tanggal_target'                 => 'date',
             'program_kerja'                  => 'array',
             'related_standar_indikator_ids'  => 'array',
+            'related_standar_mutu_ids'       => 'array',
         ];
     }
 
@@ -52,6 +54,12 @@ class SasaranMutu extends Model
     public function relatedIndikators()
     {
         return StandarIndikator::whereIn('id', $this->related_standar_indikator_ids ?? [])->get();
+    }
+
+    /** Standar Mutu (level standar, bukan indikator) yang dijodohkan MANUAL sbg referensi/konteks. */
+    public function relatedStandarMutus()
+    {
+        return StandarMutu::whereIn('id', $this->related_standar_mutu_ids ?? [])->get();
     }
 
     /** Sasaran Strategis Renstra induk butir ini (dipakai utk pengelompokan tampilan, bukan sumber generate lagi). */

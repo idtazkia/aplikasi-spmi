@@ -20,7 +20,11 @@
   "butir_sm_terkait": "HES: 15, 26",
   "target_renstra_2029": "150",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-ADS.SM.01",
+   "TAZ-PDK.SM.03"
+  ]
  },
  {
   "no": "2",
@@ -43,7 +47,11 @@
   "butir_sm_terkait": "HES: 22, 44",
   "target_renstra_2029": "80",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01",
+   "TAZ-SPM.SM.01"
+  ]
  },
  {
   "no": "3",
@@ -66,7 +74,10 @@
   "butir_sm_terkait": "HES: 44",
   "target_renstra_2029": "80",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KJM"
+  "pendanaan": "RKAT TA 2026/2027 — KJM",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "4",
@@ -89,7 +100,11 @@
   "butir_sm_terkait": "HES: 22, 40",
   "target_renstra_2029": "70",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01",
+   "TAZ-SPM.SM.01"
+  ]
  },
  {
   "no": "5",
@@ -112,7 +127,10 @@
   "butir_sm_terkait": "HES: R.1 (baru)",
   "target_renstra_2029": "6",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02"
+  ]
  },
  {
   "no": "6",
@@ -135,7 +153,10 @@
   "butir_sm_terkait": "HES: 42",
   "target_renstra_2029": "1",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "7",
@@ -158,7 +179,11 @@
   "butir_sm_terkait": "HES: 15, 16",
   "target_renstra_2029": "10",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KJM"
+  "pendanaan": "RKAT TA 2026/2027 — KJM",
+  "standar_kode_resolved": [
+   "TAZ-ADS.SM.01",
+   "TAZ-MHS.SM.01"
+  ]
  },
  {
   "no": "8",
@@ -181,7 +206,10 @@
   "butir_sm_terkait": "HES: 42",
   "target_renstra_2029": "60",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "9",
@@ -204,7 +232,10 @@
   "butir_sm_terkait": "HES: 43",
   "target_renstra_2029": "≥ 90",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — KJM"
+  "pendanaan": "RKAT TA 2026/2027 — KJM",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "10",
@@ -227,7 +258,10 @@
   "butir_sm_terkait": "HES: 44",
   "target_renstra_2029": "70",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "11",
@@ -250,7 +284,10 @@
   "butir_sm_terkait": "HES: 18",
   "target_renstra_2029": "3,50",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-SPM.SM.01"
+  ]
  },
  {
   "no": "12",
@@ -273,7 +310,11 @@
   "butir_sm_terkait": "HES: 24, X.2",
   "target_renstra_2029": "100",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02",
+   "TAZ-VMT.SM.01"
+  ]
  },
  {
   "no": "13",
@@ -296,7 +337,10 @@
   "butir_sm_terkait": "HES: X.2",
   "target_renstra_2029": "14",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — MHS"
+  "pendanaan": "RKAT TA 2026/2027 — MHS",
+  "standar_kode_resolved": [
+   "TAZ-VMT.SM.01"
+  ]
  },
  {
   "no": "14",
@@ -319,7 +363,10 @@
   "butir_sm_terkait": "HES: X.2",
   "target_renstra_2029": "+0,4",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-VMT.SM.01"
+  ]
  },
  {
   "no": "15",
@@ -342,7 +389,10 @@
   "butir_sm_terkait": "HES: 23",
   "target_renstra_2029": "Unggul",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-SPM.SM.01"
+  ]
  },
  {
   "no": "16",
@@ -365,7 +415,10 @@
   "butir_sm_terkait": "HES: 40",
   "target_renstra_2029": "25",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "17",
@@ -388,7 +441,10 @@
   "butir_sm_terkait": "HES: 36",
   "target_renstra_2029": "4,4",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02"
+  ]
  },
  {
   "no": "18",
@@ -411,7 +467,10 @@
   "butir_sm_terkait": "HES: 30",
   "target_renstra_2029": "15",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "19",
@@ -434,7 +493,10 @@
   "butir_sm_terkait": "HES: 16",
   "target_renstra_2029": "2",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-MHS.SM.01"
+  ]
  },
  {
   "no": "20",
@@ -457,7 +519,11 @@
   "butir_sm_terkait": "HES: 21, 24",
   "target_renstra_2029": "1",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02",
+   "TAZ-SPM.SM.01"
+  ]
  },
  {
   "no": "21",
@@ -480,7 +546,10 @@
   "butir_sm_terkait": "HES: 41",
   "target_renstra_2029": "≥ 85",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "22",
@@ -503,7 +572,10 @@
   "butir_sm_terkait": "HES: R.3 (baru)",
   "target_renstra_2029": "8",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.01"
+  ]
  },
  {
   "no": "23",
@@ -526,7 +598,10 @@
   "butir_sm_terkait": "HES: 53",
   "target_renstra_2029": "2",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PNL.SM.01"
+  ]
  },
  {
   "no": "24",
@@ -549,7 +624,10 @@
   "butir_sm_terkait": "HES: 51, 53",
   "target_renstra_2029": "4",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PNL.SM.01"
+  ]
  },
  {
   "no": "25",
@@ -572,7 +650,11 @@
   "butir_sm_terkait": "HES: 45, 50",
   "target_renstra_2029": "18",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — LPPM"
+  "pendanaan": "RKAT TA 2026/2027 — LPPM",
+  "standar_kode_resolved": [
+   "TAZ-PNL.SM.01",
+   "TAZ-PNL.SM.03"
+  ]
  },
  {
   "no": "26",
@@ -595,7 +677,10 @@
   "butir_sm_terkait": "HES: 49",
   "target_renstra_2029": "50",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PNL.SM.02"
+  ]
  },
  {
   "no": "27",
@@ -618,7 +703,10 @@
   "butir_sm_terkait": "HES: 54",
   "target_renstra_2029": "+15%",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PNL.SM.01"
+  ]
  },
  {
   "no": "28",
@@ -641,7 +729,11 @@
   "butir_sm_terkait": "HES: 52, 54",
   "target_renstra_2029": "3",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02",
+   "TAZ-PNL.SM.01"
+  ]
  },
  {
   "no": "29",
@@ -664,7 +756,11 @@
   "butir_sm_terkait": "HES: 58, 60",
   "target_renstra_2029": "1",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PKM.SM.01",
+   "TAZ-PKM.SM.02"
+  ]
  },
  {
   "no": "30",
@@ -687,7 +783,10 @@
   "butir_sm_terkait": "HES: 58",
   "target_renstra_2029": "3",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PKM.SM.02"
+  ]
  },
  {
   "no": "31",
@@ -710,7 +809,10 @@
   "butir_sm_terkait": "HES: 8, 13",
   "target_renstra_2029": "6",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-KJM.SM.01"
+  ]
  },
  {
   "no": "32",
@@ -733,7 +835,10 @@
   "butir_sm_terkait": "HES: 60",
   "target_renstra_2029": "10",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-PKM.SM.01"
+  ]
  },
  {
   "no": "33",
@@ -756,7 +861,10 @@
   "butir_sm_terkait": "HES: 18",
   "target_renstra_2029": "85",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-SPM.SM.01"
+  ]
  },
  {
   "no": "34",
@@ -779,7 +887,10 @@
   "butir_sm_terkait": "HES: 13",
   "target_renstra_2029": "80",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-KJM.SM.01"
+  ]
  },
  {
   "no": "35",
@@ -802,7 +913,10 @@
   "butir_sm_terkait": "HES: 20, 23",
   "target_renstra_2029": "100",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-SPM.SM.01"
+  ]
  },
  {
   "no": "36",
@@ -825,7 +939,10 @@
   "butir_sm_terkait": "HES: 7, 35",
   "target_renstra_2029": "100",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — HES"
+  "pendanaan": "RKAT TA 2026/2027 — HES",
+  "standar_kode_resolved": [
+   "TAZ-IT.SM.01"
+  ]
  },
  {
   "no": "37",
@@ -848,7 +965,11 @@
   "butir_sm_terkait": "HES: 2, 12",
   "target_renstra_2029": "1",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-TPK.SM.02",
+   "TAZ-VMT.SM.01"
+  ]
  },
  {
   "no": "38",
@@ -871,7 +992,8 @@
   "butir_sm_terkait": null,
   "target_renstra_2029": "1",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": []
  },
  {
   "no": "39",
@@ -894,7 +1016,10 @@
   "butir_sm_terkait": "HES: 32",
   "target_renstra_2029": "4,3",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — UMU"
+  "pendanaan": "RKAT TA 2026/2027 — UMU",
+  "standar_kode_resolved": [
+   "TAZ-UMU.SM.01"
+  ]
  },
  {
   "no": "40",
@@ -917,7 +1042,10 @@
   "butir_sm_terkait": "HES: 32",
   "target_renstra_2029": "4,5",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — UMU"
+  "pendanaan": "RKAT TA 2026/2027 — UMU",
+  "standar_kode_resolved": [
+   "TAZ-UMU.SM.01"
+  ]
  },
  {
   "no": "41",
@@ -940,7 +1068,10 @@
   "butir_sm_terkait": "HES: 39",
   "target_renstra_2029": "1",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.02"
+  ]
  },
  {
   "no": "42",
@@ -963,7 +1094,11 @@
   "butir_sm_terkait": "HES: 25, 27",
   "target_renstra_2029": "4 (≥ 50%)",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.03",
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "43",
@@ -986,7 +1121,10 @@
   "butir_sm_terkait": "HES: 28",
   "target_renstra_2029": "2",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "44",
@@ -1009,7 +1147,10 @@
   "butir_sm_terkait": "HES: 27, 31",
   "target_renstra_2029": "75",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — SDM"
+  "pendanaan": "RKAT TA 2026/2027 — SDM",
+  "standar_kode_resolved": [
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "45",
@@ -1032,7 +1173,10 @@
   "butir_sm_terkait": "HES: R.2 (baru)",
   "target_renstra_2029": "35",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — SDM"
+  "pendanaan": "RKAT TA 2026/2027 — SDM",
+  "standar_kode_resolved": [
+   "TAZ-SDM.SM.01"
+  ]
  },
  {
   "no": "46",
@@ -1055,7 +1199,10 @@
   "butir_sm_terkait": "HES: 25, 26",
   "target_renstra_2029": "8",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-PDK.SM.03"
+  ]
  },
  {
   "no": "47",
@@ -1078,7 +1225,10 @@
   "butir_sm_terkait": "HES: 61",
   "target_renstra_2029": "6",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-PKM.SM.01"
+  ]
  },
  {
   "no": "48",
@@ -1101,7 +1251,11 @@
   "butir_sm_terkait": "HES: 12, 34",
   "target_renstra_2029": "95",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-KEU.SM.01",
+   "TAZ-TPK.SM.02"
+  ]
  },
  {
   "no": "49",
@@ -1124,6 +1278,9 @@
   "butir_sm_terkait": "HES: 50",
   "target_renstra_2029": "Naik setiap tahun dari capaian TA 2026/2027",
   "sumber": "Renstra v1.1",
-  "pendanaan": "RKAT TA 2026/2027 — FSYA"
+  "pendanaan": "RKAT TA 2026/2027 — FSYA",
+  "standar_kode_resolved": [
+   "TAZ-PNL.SM.01"
+  ]
  }
 ]
