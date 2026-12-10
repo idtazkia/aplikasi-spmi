@@ -160,6 +160,15 @@
                         </div>
                         @endif
                         @else
+                        @if($this->lkpsTersedia())
+                        <div class="flex items-center justify-between p-2.5 rounded-lg border" style="background-color:#eff6ff;border-color:#bfdbfe;">
+                            <p class="text-xs" style="color:#1d4ed8;">Ada data LKPS (SISTER/PDDikti) live utk prodi ini — bisa dipakai sbg sumber capaian & bukti.</p>
+                            <button type="button" wire:click="openLkpsModal" class="flex-shrink-0 ml-3 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border" style="border-color:#2451a8;color:#2451a8;background:white;">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                                Pilih dari LKPS
+                            </button>
+                        </div>
+                        @endif
                         <div class="grid grid-cols-3 gap-3">
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 mb-1.5">Target</label>
@@ -362,6 +371,51 @@
             <div class="px-6 py-3 border-t border-slate-100 flex items-center justify-between">
                 <span class="text-xs text-slate-500">{{ count($pilihan_dokumen_ids) }} dokumen dipilih</span>
                 <button type="button" wire:click="$set('showDokumenPicker', false)" class="px-4 py-2 rounded-lg text-white text-sm font-semibold" style="background:#2451a8;">Selesai</button>
+            </div>
+        </div>
+    </div>
+    @endif
+
+    {{-- Modal: Pilih sumber data LKPS --}}
+    @if($showLkpsModal)
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(14,31,51,.45)">
+        <div class="bg-white rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col shadow-2xl">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-800">Pilih Sumber Data LKPS</h3>
+                <button type="button" wire:click="$set('showLkpsModal', false)" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="flex-1 overflow-y-auto px-6 py-4 space-y-5">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">1. Isi capaian otomatis dari metrik (opsional)</p>
+                    <div class="space-y-1.5 max-h-48 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
+                        @forelse($this->lkpsMetrikTersedia() as $m)
+                        <button type="button" wire:click="pilihLkpsMetrik({{ $m['id'] }})"
+                                class="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-slate-50 {{ $lkpsMetricId === $m['id'] ? 'bg-blue-50' : '' }}">
+                            <span class="text-sm text-slate-700">{{ $m['nama'] }}</span>
+                            <span class="text-sm font-semibold" style="color:#2451a8;">{{ $m['nilai'] }} {{ $m['satuan'] }}</span>
+                        </button>
+                        @empty
+                        <p class="text-center text-xs text-slate-400 py-4">Belum ada data LKPS terisi utk prodi/tahun ini.</p>
+                        @endforelse
+                    </div>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">2. Lampirkan tabel LKPS sbg bukti (opsional)</p>
+                    <div class="max-h-48 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
+                        @foreach($this->lkpsTablesTersedia() as [$sheet, $judul, $sumber, $auto])
+                        <label class="flex items-start gap-2 px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer">
+                            <input type="checkbox" wire:model="lkpsBuktiSheets" value="{{ $sheet }}" class="mt-0.5 rounded border-slate-300">
+                            <span><span class="font-medium text-slate-700">{{ $judul }}</span><span class="block text-xs text-slate-400">{{ $sumber }}</span></span>
+                        </label>
+                        @endforeach
+                    </div>
+                    <p class="mt-1.5 text-[11px] text-slate-400">PDF di-generate otomatis dari data live & dilampirkan sbg bukti saat capaian ini disimpan.</p>
+                </div>
+            </div>
+            <div class="px-6 py-3 border-t border-slate-100 flex justify-end">
+                <button type="button" wire:click="$set('showLkpsModal', false)" class="px-4 py-2 rounded-lg text-white text-sm font-semibold" style="background:#2451a8;">Selesai</button>
             </div>
         </div>
     </div>

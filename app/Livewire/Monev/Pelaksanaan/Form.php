@@ -3,12 +3,17 @@
 namespace App\Livewire\Monev\Pelaksanaan;
 
 use App\Models\Document;
+use App\Models\LkpsMetric;
+use App\Models\LkpsMetricValue;
 use App\Models\MonevPelaksanaan;
 use App\Models\MonevPeriode;
+use App\Models\ProgramStudi;
 use App\Models\SasaranMutu;
 use App\Models\StandarMutu;
+use App\Models\TahunAkademik;
 use App\Models\UnitKerja;
 use App\Services\DocumentService;
+use App\Services\Lkps\LkpsExportService;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -50,6 +55,11 @@ class Form extends Component
     // Bukti berupa tautan website
     public array $bukti_links = [];
     public string $link_baru = '';
+
+    // Sumber data LKPS (SISTER/PDDikti) — isi capaian otomatis + lampiran bukti
+    public bool $showLkpsModal = false;
+    public ?int $lkpsMetricId  = null;
+    public array $lkpsBuktiSheets = [];   // tabel LKPS yang mau dilampirkan sbg bukti saat simpan
 
     public function mount(?MonevPelaksanaan $pelaksanaan = null): void
     {
@@ -162,6 +172,73 @@ class Form extends Component
     {
         unset($this->bukti_links[$idx]);
         $this->bukti_links = array_values($this->bukti_links);
+    }
+
+    // ─── Sumber data LKPS (SISTER/PDDikti) ───
+
+    /** Unit pelapor saat ini levelnya program studi? Kalau ya, kembalikan prodinya. */
+    private function lkpsProdi(): ?ProgramStudi
+    {
+        return $this->unit_kerja_id ? ProgramStudi::where('unit_kerja_id', $this->unit_kerja_id)->first() : null;
+    }
+
+    private function lkpsTs(): ?int
+    {
+        return MonevPeriode::find($this->monev_periode_id)?->tahunAkademik?->tahun_mulai;
+    }
+
+    public function lkpsTersedia(): bool
+    {
+        $prodi = $this->lkpsProdi();
+        return (bool) ($prodi && ! empty($prodi->id_prodi_pddikti) && $this->lkpsTs());
+    }
+
+    /** Daftar metrik LKPS + nilai live (TS periode ini) utk prodi unit pelapor — hanya yang terisi. */
+    public function lkpsMetrikTersedia(): \Illuminate\Support\Collection
+    {
+        $prodi = $this->lkpsProdi();
+        $ts = $this->lkpsTs();
+        if (! $prodi || empty($prodi->id_prodi_pddikti) || ! $ts) return collect();
+
+        $taId = TahunAkademik::where('semester', 'genap')->where('tahun_mulai', $ts)->value('id');
+        if (! $taId) return collect();
+
+        $nilai = LkpsMetricValue::where('program_studi_id', $prodi->id)
+            ->where('tahun_akademik_id', $taId)
+            ->pluck('nilai', 'lkps_metric_id');
+
+        return LkpsMetric::where('is_active', true)->orderBy('urutan')->get()
+            ->filter(fn ($m) => $nilai->has($m->id))
+            ->map(fn ($m) => ['id' => $m->id, 'kode' => $m->kode, 'nama' => $m->nama, 'satuan' => $m->satuan, 'nilai' => (float) $nilai[$m->id]])
+            ->values();
+    }
+
+    public function lkpsTablesTersedia(): array
+    {
+        $prodi = $this->lkpsProdi();
+        if (! $prodi || empty($prodi->id_prodi_pddikti)) return [];
+        return (new LkpsExportService($prodi, $this->lkpsTs()))->tables();
+    }
+
+    public function openLkpsModal(): void
+    {
+        abort_unless(auth()->user()->canManageMonevUnit($this->unit_kerja_id), 403);
+        $this->lkpsMetricId = null;
+        $this->lkpsBuktiSheets = [];
+        $this->showLkpsModal = true;
+    }
+
+    /** Pilih satu metrik LKPS sbg sumber data — isi capaian+satuan otomatis (tetap bisa diedit manual). */
+    public function pilihLkpsMetrik(int $metrikId): void
+    {
+        $metrik = $this->lkpsMetrikTersedia()->firstWhere('id', $metrikId);
+        if (! $metrik) return;
+        $this->lkpsMetricId = $metrikId;
+        $this->jenis_capaian = 'kuantitatif';
+        $this->capaian = $metrik['nilai'];
+        if (! $this->satuan) $this->satuan = $metrik['satuan'];
+        $this->showLkpsModal = false;
+        session()->flash('success', 'Capaian diisi dari LKPS: ' . $metrik['nama'] . ' = ' . $metrik['nilai'] . '. Silakan periksa sebelum menyimpan.');
     }
 
     // ─── Ambil dari pustaka Dokumen ───
@@ -346,6 +423,38 @@ class Form extends Component
                 $record->update(['bukti_document_id' => $firstId]);
             }
             $this->pilihan_dokumen_ids = [];
+        }
+
+        // Bukti dari LKPS (SISTER/PDDikti): generate PDF per tabel terpilih, lampirkan ke record ini.
+        if (! empty($this->lkpsBuktiSheets)) {
+            $prodi = $this->lkpsProdi();
+            if ($prodi && ! empty($prodi->id_prodi_pddikti)) {
+                $svc = new LkpsExportService($prodi, $this->lkpsTs());
+                $semuaTabel = collect($svc->tables())->keyBy(fn ($t) => $t[0]);
+                $dipilih = $semuaTabel->only($this->lkpsBuktiSheets)->values();
+                if ($dipilih->isNotEmpty()) {
+                    $tabel = $dipilih->map(fn ($t) => $svc->table($t[0]))->all();
+                    $judulTabel = $dipilih->map(fn ($t) => $t[1])->implode('; ');
+
+                    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.lkps-evidence', compact('svc', 'prodi', 'tabel'))
+                        ->setPaper('a4', 'landscape')->output();
+                    $tmpPath = tempnam(sys_get_temp_dir(), 'lkps-monev-') . '.pdf';
+                    file_put_contents($tmpPath, $pdf);
+                    $file = new \Illuminate\Http\UploadedFile($tmpPath, "LKPS-{$prodi->kode}-TS{$svc->ts()}.pdf", 'application/pdf', null, true);
+
+                    $doc = $service->upload($file, [
+                        'nama'          => 'Bukti LKPS: ' . \Illuminate\Support\Str::limit($judulTabel, 80),
+                        'tipe'          => 'bukti',
+                        'unit_kerja_id' => $this->unit_kerja_id,
+                        'status'        => 'approved',
+                    ], $record);
+                    if (! $record->bukti_document_id) {
+                        $record->update(['bukti_document_id' => $doc->id]);
+                    }
+                    @unlink($tmpPath);
+                }
+            }
+            $this->lkpsBuktiSheets = [];
         }
 
         session()->flash('success', $this->pelaksanaan ? 'Data monev diperbarui.' : 'Data monev disimpan.');
