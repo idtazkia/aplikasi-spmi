@@ -38,15 +38,17 @@ class Index extends Component
 
     public function mount(): void
     {
-        // Default: RIP & periode Renstra Universitas yang sedang aktif — Renstra lama/arsip
-        // (mis. Fakultas dgn Renstra "selesai" periode lampau) disembunyikan dulu sampai
-        // pengguna sengaja memilih "Semua RIP"/"Semua Periode".
+        // Default: RIP, periode, & status Renstra Universitas yang sedang aktif — Renstra
+        // lama/arsip (mis. Fakultas dgn Renstra "selesai" periode lampau, termasuk yang
+        // kebetulan periodenya tumpang-tindih dgn yang aktif) disembunyikan dulu sampai
+        // pengguna sengaja memilih "Semua RIP"/"Semua Periode"/"Semua Status".
         $activeUniv = Renstra::whereNull('parent_renstra_id')->where('status', 'aktif')
             ->orderByDesc('tahun_awal')->first();
         if ($activeUniv) {
             $this->filterRip     = (string) $activeUniv->rip_id;
             $this->filterPeriode = "{$activeUniv->tahun_awal}-{$activeUniv->tahun_akhir}";
         }
+        $this->filterStatus = 'aktif';
     }
 
     public function updatingSearch(): void

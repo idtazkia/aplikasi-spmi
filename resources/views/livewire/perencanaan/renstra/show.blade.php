@@ -107,7 +107,7 @@
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex items-start gap-3 flex-1 min-w-0">
                         <span class="flex-shrink-0 px-2.5 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white whitespace-nowrap" style="background-color:#2451a8">
-                            {{ sprintf('RS-%03d', $ss->urutan) }}
+                            {{ sprintf('SS-%d', $ss->urutan) }}
                         </span>
                         <div class="flex-1 min-w-0">
                             <p class="font-semibold text-slate-800">{{ $ss->judul }}</p>
@@ -271,6 +271,7 @@
                 <table class="spmi-table">
                     <thead>
                         <tr class="border-b border-slate-100 bg-slate-50">
+                            <th class="text-left px-4 py-2.5 font-medium text-slate-500">Kode</th>
                             <th class="text-left px-4 py-2.5 font-medium text-slate-500">Nama IKU</th>
                             <th class="text-left px-4 py-2.5 font-medium text-slate-500">Baseline</th>
                             <th class="text-left px-4 py-2.5 font-medium text-slate-500">Target</th>
@@ -290,6 +291,7 @@
                         $capaian = ($rt && $targetVal > 0) ? round(((float) $rt->nilai_aktual / $targetVal) * 100, 1) : null;
                         @endphp
                         <tr class="hover:bg-slate-50">
+                            <td class="px-4 py-2.5 text-slate-500 tabular-nums whitespace-nowrap">{{ sprintf('SS-%d.%d', $ss->urutan, $iku->urutan) }}</td>
                             <td class="px-4 py-2.5">
                                 <div class="flex items-center gap-2">
                                     <p class="font-medium text-slate-800">{{ $iku->nama }}</p>
