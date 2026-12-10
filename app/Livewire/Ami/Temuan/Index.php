@@ -7,6 +7,7 @@ use App\Models\AmiJadwal;
 use App\Models\AmiPeriode;
 use App\Models\AmiTemuan;
 use App\Models\Auditor;
+use App\Models\SasaranMutu;
 use App\Models\User;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -441,6 +442,25 @@ class Index extends Component
         $verifDocLibrary = $this->verifDocLibrary();
         $verifDocPilihan = $this->verifDocPilihan();
 
-        return view('livewire.ami.temuan.index', compact('temuans', 'periodes', 'users', 'auditors', 'stats', 'unitKerjas', 'rtlDocLibrary', 'rtlDocPilihan', 'buktiDocLibrary', 'buktiDocPilihan', 'verifDocLibrary', 'verifDocPilihan'));
+        // Jumlah butir Renop per Standar Mutu (standar_mutu_id + related_standar_mutu_ids) utk
+        // badge kecil "N Renop" per baris temuan — satu query utk semua baris di halaman ini.
+        $standarIdsDiHalaman = $temuans->pluck('standar_mutu_id')->filter()->unique()->values();
+        $renopCountByStandar = collect();
+        if ($standarIdsDiHalaman->isNotEmpty()) {
+            $renopCountByStandar = SasaranMutu::where(function ($q) use ($standarIdsDiHalaman) {
+                $q->whereIn('standar_mutu_id', $standarIdsDiHalaman);
+                foreach ($standarIdsDiHalaman as $sid) {
+                    $q->orWhereJsonContains('related_standar_mutu_ids', $sid);
+                }
+            })->get()->flatMap(function ($sm) use ($standarIdsDiHalaman) {
+                $ids = array_intersect(
+                    array_merge($sm->standar_mutu_id ? [$sm->standar_mutu_id] : [], $sm->related_standar_mutu_ids ?? []),
+                    $standarIdsDiHalaman->all()
+                );
+                return $ids;
+            })->countBy();
+        }
+
+        return view('livewire.ami.temuan.index', compact('temuans', 'periodes', 'users', 'auditors', 'stats', 'unitKerjas', 'rtlDocLibrary', 'rtlDocPilihan', 'buktiDocLibrary', 'buktiDocPilihan', 'verifDocLibrary', 'verifDocPilihan', 'renopCountByStandar'));
     }
 }

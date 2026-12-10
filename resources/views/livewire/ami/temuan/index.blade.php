@@ -192,6 +192,11 @@
                             @if($t->standarMutu)
                             <span class="font-mono">{{ $t->standarMutu->kode }}</span>
                             @endif
+                            @if(($renopCountByStandar[$t->standar_mutu_id] ?? 0) > 0)
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-50 text-violet-600" title="Jumlah butir Renop terkait standar ini">
+                                {{ $renopCountByStandar[$t->standar_mutu_id] }} Renop
+                            </span>
+                            @endif
                         </div>
                     </div>
                     <div class="flex items-center gap-1 flex-shrink-0 flex-wrap w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
