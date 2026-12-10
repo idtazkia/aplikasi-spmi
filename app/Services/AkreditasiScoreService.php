@@ -548,4 +548,44 @@ class AkreditasiScoreService
             'detail' => $detail,
         ];
     }
+
+    /**
+     * Ketersediaan BUKTI (bukan penilaian) utk Kriteria 1 LAMEMBA (Orientasi Strategis:
+     * Misi/Visi/Tujuan-Sasaran/Strategi, 15 indikator) — dipakai utk status 3-tingkat di Capaian:
+     * belum ada bukti / ada bukti belum diverifikasi / sudah dinilai.
+     * Bukti = realisasi Sasaran Strategis (butir Renop & IKU turunannya) milik unit prodi ini ATAU
+     * unit leluhurnya (Fakultas/Universitas — Sasaran Strategis lazimnya di-PIC di jenjang itu,
+     * bukan per-prodi). Hanya mengecek ADA/TIDAKNYA data realisasi; judgment "sesuai dgn pemangku
+     * kepentingan/nilai-nilai" pada tiap poin tetap manual oleh asesor.
+     */
+    public function cekBuktiOrientasiStrategisLamemba(int $prodiId, int $tahunAkademikId): array
+    {
+        $kosong = ['ada_bukti' => false, 'jumlah_sasaran' => 0, 'jumlah_realisasi_renop' => 0, 'jumlah_realisasi_iku' => 0];
+
+        $prodi = ProgramStudi::find($prodiId);
+        if (! $prodi || ! $prodi->unit_kerja_id) return $kosong;
+
+        $unitIds = [];
+        $u = \App\Models\UnitKerja::find($prodi->unit_kerja_id);
+        while ($u) {
+            $unitIds[] = $u->id;
+            $u = $u->parent_id ? \App\Models\UnitKerja::find($u->parent_id) : null;
+        }
+
+        $sasaranIds = \App\Models\SasaranStrategis::whereIn('pic_unit_id', $unitIds)->pluck('id');
+        if ($sasaranIds->isEmpty()) return $kosong;
+
+        $butirIds = SasaranMutu::whereIn('sasaran_strategis_id', $sasaranIds)->pluck('id');
+        $ikuIds   = Iku::whereIn('sasaran_strategis_id', $sasaranIds)->pluck('id');
+
+        $jmlRenop = $butirIds->isEmpty() ? 0 : \App\Models\SasaranMutuRealization::whereIn('sasaran_mutu_id', $butirIds)->count();
+        $jmlIku   = $ikuIds->isEmpty() ? 0 : \App\Models\IkuRealization::whereIn('iku_id', $ikuIds)->count();
+
+        return [
+            'ada_bukti'              => ($jmlRenop + $jmlIku) > 0,
+            'jumlah_sasaran'         => $sasaranIds->count(),
+            'jumlah_realisasi_renop' => $jmlRenop,
+            'jumlah_realisasi_iku'   => $jmlIku,
+        ];
+    }
 }

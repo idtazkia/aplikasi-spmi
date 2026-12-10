@@ -259,6 +259,18 @@
                             @elseif($isBiner)
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
                                       style="background-color:#eef2ff;color:#4338ca;">{{ $maks >= 2 ? 'Memenuhi / Melampaui?' : 'Melampaui SN-Dikti?' }}</span>
+                                @if(! $isFilled && isset($buktiOrientasi))
+                                    @if($buktiOrientasi['ada_bukti'])
+                                        <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold" style="background-color:#fffbeb;color:#92400e;"
+                                             title="{{ $buktiOrientasi['jumlah_realisasi_renop'] }} realisasi Renop · {{ $buktiOrientasi['jumlah_realisasi_iku'] }} realisasi IKU, dari {{ $buktiOrientasi['jumlah_sasaran'] }} Sasaran Strategis terkait">
+                                            ● Ada bukti, belum diverifikasi
+                                        </div>
+                                    @else
+                                        <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold" style="background-color:#f1f5f9;color:#64748b;">
+                                            ○ Belum ada bukti realisasi
+                                        </div>
+                                    @endif
+                                @endif
                             @else
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
                                       style="background-color:#fef3c7;color:#b45309;">Rubrik Penilaian</span>
