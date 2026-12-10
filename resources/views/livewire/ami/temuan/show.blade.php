@@ -72,6 +72,18 @@
                 @endif
                 <span class="inline-flex items-center gap-1"><strong class="text-slate-600">Ditemukan:</strong> {{ $temuan->penemu?->nama_lengkap ?? '-' }} · {{ $temuan->created_at?->format('d M Y') }}</span>
             </div>
+            @if($renopTerkait->isNotEmpty())
+            <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                <span class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Program Renop terkait (referensi):</span>
+                @foreach($renopTerkait as $r)
+                <a href="{{ route('perencanaan.renop.show', $r->renop_id) }}" target="_blank"
+                   class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-50 text-violet-700 hover:bg-violet-100"
+                   title="{{ $r->renop?->nama }}">
+                    {{ Str::limit($r->judul, 40) }}
+                </a>
+                @endforeach
+            </div>
+            @endif
         </div>
 
         {{-- Body --}}

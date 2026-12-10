@@ -4,6 +4,7 @@ namespace App\Livewire\Ami\Temuan;
 
 use App\Models\AmiCarRtl;
 use App\Models\AmiTemuan;
+use App\Models\SasaranMutu;
 use App\Models\User;
 use App\Services\DocumentService;
 use Livewire\Attributes\Layout;
@@ -221,6 +222,15 @@ class Show extends Component
                 ->orderBy('nama_lengkap')->get(['id', 'nama_lengkap'])
             : User::orderBy('nama_lengkap')->limit(100)->get(['id', 'nama_lengkap']);
 
+        // Butir Renop terkait Standar Mutu temuan ini — konteks referensi saja, sama pola dgn
+        // AMI Pelaksanaan Show & Laporan Jilid (lihat RenopStandarMutuMappingSeeder).
+        $renopTerkait = $this->temuan->standar_mutu_id
+            ? SasaranMutu::where('standar_mutu_id', $this->temuan->standar_mutu_id)
+                ->orWhereJsonContains('related_standar_mutu_ids', $this->temuan->standar_mutu_id)
+                ->with('renop')
+                ->get()
+            : collect();
+
         return view('livewire.ami.temuan.show', [
             'bolehRtl'        => $this->bolehTanganiRtl(),
             'picUsers'        => $picUsers,
@@ -228,6 +238,7 @@ class Show extends Component
             'rtlDocPilihan'   => $this->rtlDocPilihan(),
             'buktiDocLibrary' => $this->buktiDocLibrary(),
             'buktiDocPilihan' => $this->buktiDocPilihan(),
+            'renopTerkait'    => $renopTerkait,
         ]);
     }
 }
