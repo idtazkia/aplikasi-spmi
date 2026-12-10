@@ -23,9 +23,9 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
-        <env name="DB_URL" value=""/>
+        <!-- DB diisi lewat .env.testing (per-mesin, bukan di sini): migrasi
+             pakai beberapa raw SQL (MODIFY COLUMN dkk) yg cuma valid di MySQL,
+             SQLite in-memory bawaan Laravel gagal di tengah migrate:fresh. -->
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
