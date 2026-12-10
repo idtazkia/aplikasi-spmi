@@ -84,6 +84,19 @@
                             <p class="mt-1 text-[11px] text-slate-400">Hanya standar yang unit ini menjadi PIC Pelaksanaan-nya.</p>
                             @endif
                         </div>
+                        @if($standar_mutu_id && $renopTerkait->isNotEmpty())
+                        <div class="p-3 rounded-lg bg-violet-50 border border-violet-100">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-violet-700 mb-1.5">Program Renop terkait standar ini (referensi)</p>
+                            <ul class="space-y-1">
+                                @foreach($renopTerkait as $r)
+                                <li class="text-xs text-slate-600">
+                                    <a href="{{ route('perencanaan.renop.show', $r->renop_id) }}" target="_blank" class="font-medium text-violet-700 hover:underline">{{ $r->renop?->nama }}</a>
+                                    — {{ $r->judul }}
+                                </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                        @endif
                         @if($standar_mutu_id)
                         <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1.5">Indikator Standar</label>

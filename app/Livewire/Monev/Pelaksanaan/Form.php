@@ -5,6 +5,7 @@ namespace App\Livewire\Monev\Pelaksanaan;
 use App\Models\Document;
 use App\Models\MonevPelaksanaan;
 use App\Models\MonevPeriode;
+use App\Models\SasaranMutu;
 use App\Models\StandarMutu;
 use App\Models\UnitKerja;
 use App\Services\DocumentService;
@@ -382,6 +383,16 @@ class Form extends Component
             ? \App\Models\Document::whereIn('id', $this->pilihan_dokumen_ids)->get()
             : collect();
 
+        // Butir Renop (SasaranMutu) yg merujuk Standar Mutu terpilih — konteks saja, bantu
+        // petugas melihat program kerja Renop apa yg terkait standar yg sedang dinilai ini
+        // (lihat RenopStandarMutuMappingSeeder; tak mempengaruhi isi/skor Monev).
+        $renopTerkait = $this->standar_mutu_id
+            ? SasaranMutu::where('standar_mutu_id', $this->standar_mutu_id)
+                ->orWhereJsonContains('related_standar_mutu_ids', $this->standar_mutu_id)
+                ->with('renop')
+                ->get()
+            : collect();
+
         // Indikator yang SUDAH diisi (punya catatan capaian) di periode & unit yang sama —
         // untuk diwarnai redup abu di daftar & ditolak agar tak ganda.
         $indikatorTerisi = ($this->monev_periode_id && $this->unit_kerja_id)
@@ -392,6 +403,6 @@ class Form extends Component
                 ->pluck('standar_indikator_id')->map(fn ($v) => (int) $v)->all()
             : [];
 
-        return view('livewire.monev.pelaksanaan.form', compact('periodes', 'unitKerjas', 'standars', 'indikators', 'dokumenLibrary', 'pilihanDokumens', 'indikatorTerisi'));
+        return view('livewire.monev.pelaksanaan.form', compact('periodes', 'unitKerjas', 'standars', 'indikators', 'dokumenLibrary', 'pilihanDokumens', 'indikatorTerisi', 'renopTerkait'));
     }
 }
