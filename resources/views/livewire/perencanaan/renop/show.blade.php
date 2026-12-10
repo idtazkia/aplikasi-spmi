@@ -195,11 +195,21 @@
                                             @if(!empty($keg['jadwal']))
                                             <span class="flex flex-wrap gap-1.5 mt-1">
                                                 @foreach($keg['jadwal'] as $jd)
-                                                @php $tgl = $jd['tanggal'] ?? null; @endphp
-                                                @if($tgl)
+                                                @php
+                                                    $tgl = $jd['tanggal'] ?? null;
+                                                    // Jadwal manual via form (input type=date) selalu ISO & ter-parse Carbon;
+                                                    // jadwal hasil impor (mis. Renop dari Excel) bisa berupa rentang teks
+                                                    // bebas (mis. "Des 2026–Agu 2027") — tampilkan apa adanya, jangan error.
+                                                    $tglDisplay = null;
+                                                    if ($tgl) {
+                                                        try { $tglDisplay = \Illuminate\Support\Carbon::parse($tgl)->translatedFormat('d M Y'); }
+                                                        catch (\Throwable $e) { $tglDisplay = $tgl; }
+                                                    }
+                                                @endphp
+                                                @if($tglDisplay)
                                                 <span class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full" style="background:#F1F5F9;color:#475569" title="{{ $jd['keterangan'] ?? '' }}">
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                                                    {{ \Illuminate\Support\Carbon::parse($tgl)->translatedFormat('d M Y') }}@if(!empty($jd['keterangan'])) · {{ $jd['keterangan'] }}@endif
+                                                    {{ $tglDisplay }}@if(!empty($jd['keterangan'])) · {{ $jd['keterangan'] }}@endif
                                                 </span>
                                                 @endif
                                                 @endforeach
