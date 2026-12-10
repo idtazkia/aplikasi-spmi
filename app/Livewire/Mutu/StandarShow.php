@@ -5,6 +5,7 @@ namespace App\Livewire\Mutu;
 use App\Models\Document;
 use App\Models\StandarDokumenReferensi;
 use App\Models\StandarIndikator;
+use App\Models\SasaranMutu;
 use App\Models\StandarMutu;
 use App\Models\StandarPernyataan;
 use Livewire\Attributes\Layout;
@@ -355,6 +356,14 @@ class StandarShow extends Component
         $picPelaksanaanStandar = $this->standar->picPelaksanaan;
         $allUnits = \App\Models\UnitKerja::where('is_active', true)->orderBy('nama_unit')->get();
 
-        return view('livewire.mutu.standar-show', compact('availableDocuments', 'picPelaksanaanStandar', 'allUnits'));
+        // Butir Renop yg mengacu standar ini — baik sbg standar UTAMA (standar_mutu_id)
+        // maupun TAMBAHAN (related_standar_mutu_ids, hasil RenopStandarMutuMappingSeeder).
+        // $standar->sasaranMutus (relasi FK lama) tak menangkap kasus kedua, makanya query baru.
+        $sasaranMutuTerkait = SasaranMutu::where('standar_mutu_id', $this->standar->id)
+            ->orWhereJsonContains('related_standar_mutu_ids', $this->standar->id)
+            ->with('renop')
+            ->get();
+
+        return view('livewire.mutu.standar-show', compact('availableDocuments', 'picPelaksanaanStandar', 'allUnits', 'sasaranMutuTerkait'));
     }
 }

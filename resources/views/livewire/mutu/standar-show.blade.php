@@ -65,7 +65,7 @@
         'pernyataan' => ['label' => 'Pernyataan ABCD', 'count' => $standar->pernyataans->count()],
         'indikator'  => ['label' => 'Indikator', 'count' => $standar->indikators->count()],
         'dokumen'    => ['label' => 'Dokumen Referensi', 'count' => $standar->dokumenReferensis->count()],
-        'sasaran'    => ['label' => 'Sasaran Terkait', 'count' => $standar->sasaranMutus->count()],
+        'sasaran'    => ['label' => 'Sasaran Terkait', 'count' => $sasaranMutuTerkait->count()],
     ];
     @endphp
     <div class="bg-slate-100 rounded-xl p-1 flex gap-1 mb-5 w-full sm:w-auto sm:inline-flex">
@@ -283,10 +283,15 @@
     <div>
         <p class="text-sm text-slate-500 mb-3">Sasaran mutu di Renop yang mengacu ke standar ini.</p>
         <div class="space-y-2.5">
-            @forelse($standar->sasaranMutus as $sm)
+            @forelse($sasaranMutuTerkait as $sm)
             <div class="bg-white rounded-xl border border-slate-200 px-5 py-3 flex items-center gap-3" style="border-left:3px solid #2451a8">
                 <div class="flex-1 min-w-0">
-                    <p class="font-semibold text-sm text-slate-800">{{ $sm->judul }}</p>
+                    <p class="font-semibold text-sm text-slate-800">
+                        {{ $sm->judul }}
+                        @if((int) $sm->standar_mutu_id !== (int) $standar->id)
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-50 text-violet-600 ml-1">standar tambahan</span>
+                        @endif
+                    </p>
                     <div class="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
                         @if($sm->renop)
                         <span>Renop: {{ $sm->renop->nama }}</span>
