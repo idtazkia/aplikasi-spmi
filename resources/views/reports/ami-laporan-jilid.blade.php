@@ -223,7 +223,12 @@
             <tr>
                 <td class="num">{{ $loop->iteration }}</td>
                 <td class="num" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:9px;">{{ $t->nomorPtk() }}</td>
-                <td>{{ $t->standarMutu?->kode }}@if($t->standarMutu?->nama)<br><span class="muted">{{ $t->standarMutu->nama }}</span>@endif</td>
+                <td>{{ $t->standarMutu?->kode }}@if($t->standarMutu?->nama)<br><span class="muted">{{ $t->standarMutu->nama }}</span>@endif
+                    @php $renopRef = $renopByStandar->get($t->standar_mutu_id); @endphp
+                    @if($renopRef && $renopRef->isNotEmpty())
+                    <br><span class="muted" style="font-size:8px;">Renop: {{ $renopRef->pluck('judul')->implode('; ') }}</span>
+                    @endif
+                </td>
                 <td class="just">{{ $t->checklist?->temuan_auditor ?: $t->deskripsi_temuan }}</td>
                 <td class="num tick">{!! $ob ? '&#10003;' : '' !!}</td>
                 <td class="num tick">{!! $minor ? '&#10003;' : '' !!}</td>

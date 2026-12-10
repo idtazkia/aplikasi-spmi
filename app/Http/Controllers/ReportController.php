@@ -325,7 +325,30 @@ class ReportController extends Controller
         // memuat gambar dari path file). Helper terpusat, dipakai juga oleh form PTK & surat tugas.
         $logoSrc = \App\Models\InstitusiProfil::logoSrc();
 
-        return compact('periode', 'ketua', 'anggota', 'auditiUnits', 'temuanByUnit', 'temuanPositifByUnit', 'narasi', 'rekap', 'institusi', 'kepalaLpm', 'logoSrc');
+        // Butir Renop per Standar Mutu temuan — referensi tambahan di tabel Ringkasan Temuan
+        // (standar_mutu_id + related_standar_mutu_ids, hasil RenopStandarMutuMappingSeeder).
+        $standarIdsDiTemuan = $temuanNegatif->pluck('standar_mutu_id')->filter()->unique()->values();
+        $renopByStandar = collect();
+        if ($standarIdsDiTemuan->isNotEmpty()) {
+            $renopByStandar = \App\Models\SasaranMutu::whereIn('standar_mutu_id', $standarIdsDiTemuan)
+                ->orWhere(function ($q) use ($standarIdsDiTemuan) {
+                    foreach ($standarIdsDiTemuan as $sid) {
+                        $q->orWhereJsonContains('related_standar_mutu_ids', $sid);
+                    }
+                })
+                ->get()
+                ->flatMap(function ($sm) use ($standarIdsDiTemuan) {
+                    $ids = array_intersect(
+                        array_merge($sm->standar_mutu_id ? [$sm->standar_mutu_id] : [], $sm->related_standar_mutu_ids ?? []),
+                        $standarIdsDiTemuan->all()
+                    );
+                    return array_map(fn ($sid) => ['sid' => $sid, 'sm' => $sm], $ids);
+                })
+                ->groupBy('sid')
+                ->map(fn ($rows) => collect($rows)->pluck('sm'));
+        }
+
+        return compact('periode', 'ketua', 'anggota', 'auditiUnits', 'temuanByUnit', 'temuanPositifByUnit', 'narasi', 'rekap', 'institusi', 'kepalaLpm', 'logoSrc', 'renopByStandar');
     }
 
     public function amiLaporanJilid(AmiPeriode $periode)
@@ -520,7 +543,12 @@ class ReportController extends Controller
                     $t->addCell(null)->addText((string) $ni, $tdFont, $center);
                     $t->addCell(null)->addText($tm->nomorPtk(), $tdFont, $center);
                     $sub = $tm->standarMutu?->kode . ($tm->standarMutu?->nama ? ' — ' . $tm->standarMutu->nama : '');
-                    $t->addCell(null)->addText($sub ?: '—', $tdFont);
+                    $cSub = $t->addCell(null);
+                    $cSub->addText($sub ?: '—', $tdFont);
+                    $renopRef = $renopByStandar->get($tm->standar_mutu_id);
+                    if ($renopRef && $renopRef->isNotEmpty()) {
+                        $cSub->addText('Renop: ' . $renopRef->pluck('judul')->implode('; '), ['size' => 7.5, 'italic' => true]);
+                    }
                     $t->addCell(null)->addText((string) ($tm->checklist?->temuan_auditor ?: $tm->deskripsi_temuan), $tdFont, $justify);
                     $t->addCell(null)->addText($ob ? '✓' : '', $tdFont, $center);
                     $t->addCell(null)->addText($minor ? '✓' : '', $tdFont, $center);
