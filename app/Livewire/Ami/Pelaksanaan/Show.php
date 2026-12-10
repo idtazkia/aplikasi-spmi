@@ -6,6 +6,7 @@ use App\Models\AmiChecklist;
 use App\Models\AmiJadwal;
 use App\Models\AmiTemuan;
 use App\Models\AmiVisitLog;
+use App\Models\SasaranMutu;
 use App\Models\StandarMutu;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
@@ -607,6 +608,16 @@ class Show extends Component
             // Capaian MONEV terbaru per indikator → ditautkan ke butir checklist yang ber-standar_indikator_id sama.
             $monevByIndikator = $monevCapaian->whereNotNull('standar_indikator_id')->keyBy('standar_indikator_id');
         }
+        // Butir Renop (SasaranMutu) yg merujuk standar aktif — konteks desk evaluation tambahan bagi
+        // auditor, sama pola dgn Monev\Pelaksanaan\Form (lihat RenopStandarMutuMappingSeeder).
+        $renopTerkait = collect();
+        if ($this->activeStandarId) {
+            $renopTerkait = SasaranMutu::where('standar_mutu_id', $this->activeStandarId)
+                ->orWhereJsonContains('related_standar_mutu_ids', $this->activeStandarId)
+                ->with('renop')
+                ->get();
+        }
+
         // Capaian MONEV yang TIDAK terpetakan ke butir checklist mana pun (tetap ditampilkan agar tak hilang).
         $indikatorDiChecklist = $activeChecklists->pluck('standar_indikator_id')->filter()->unique();
         $monevTakTerpetakan = $monevCapaian->filter(
@@ -649,7 +660,7 @@ class Show extends Component
         $dokumentasiFotos = $this->jadwal->dokumentasiFotos()->get();
 
         return view('livewire.ami.pelaksanaan.show', compact(
-            'scopeStandars', 'checklistsByStandarCount', 'activeChecklists', 'activeStandar', 'visitLogs', 'stats', 'temuanByChecklist', 'temuanByStandar', 'monevCapaian', 'monevByIndikator', 'monevTakTerpetakan', 'checklistTotal', 'checklistDinilai', 'filterBelumCount', 'filterTemuanCount', 'daftarUser', 'dokumentasiFotos'
+            'scopeStandars', 'checklistsByStandarCount', 'activeChecklists', 'activeStandar', 'visitLogs', 'stats', 'temuanByChecklist', 'temuanByStandar', 'monevCapaian', 'monevByIndikator', 'monevTakTerpetakan', 'checklistTotal', 'checklistDinilai', 'filterBelumCount', 'filterTemuanCount', 'daftarUser', 'dokumentasiFotos', 'renopTerkait'
         ));
     }
 }

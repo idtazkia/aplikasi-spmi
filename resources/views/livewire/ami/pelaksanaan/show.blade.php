@@ -501,6 +501,18 @@
                             @if($activeStandar->pernyataan_standar)
                             <p class="text-xs text-slate-500 mt-1 line-clamp-2">{{ Str::limit($activeStandar->pernyataan_standar, 200) }}</p>
                             @endif
+                            @if($renopTerkait->isNotEmpty())
+                            <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                                <span class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Program Renop terkait (referensi):</span>
+                                @foreach($renopTerkait as $r)
+                                <a href="{{ route('perencanaan.renop.show', $r->renop_id) }}" target="_blank"
+                                   class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-50 text-violet-700 hover:bg-violet-100"
+                                   title="{{ $r->renop?->nama }}">
+                                    {{ Str::limit($r->judul, 40) }}
+                                </a>
+                                @endforeach
+                            </div>
+                            @endif
                         </div>
                         <div class="flex items-center gap-2 flex-shrink-0">
                             @if($bisaJalankan)
