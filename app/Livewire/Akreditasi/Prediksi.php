@@ -332,9 +332,15 @@ class Prediksi extends Component
             }
         }
 
+        // Status bukti (Renop/IKU) utk Kriteria 1 LAMEMBA — lihat cekBuktiOrientasiStrategisLamemba().
+        $buktiOrientasi = null;
+        if ($siap && $instrument->kode === 'lamemba' && $this->scope === 'prodi' && $this->prodiId) {
+            $buktiOrientasi = app(AkreditasiScoreService::class)->cekBuktiOrientasiStrategisLamemba($this->prodiId, $this->taId);
+        }
+
         return view('livewire.akreditasi.prediksi', compact(
             'prodis', 'tahunOpsi', 'univNama', 'instrument', 'siap', 'result', 'history',
-            'filledCount', 'totalIndicators', 'kriteriaDetail'
+            'filledCount', 'totalIndicators', 'kriteriaDetail', 'buktiOrientasi'
         ));
     }
 }

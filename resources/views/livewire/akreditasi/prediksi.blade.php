@@ -315,7 +315,16 @@
                                             @if($isBiner)
                                             <td class="py-2 text-center align-top">
                                                 @if($d['skor'] === null)
-                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background:#f1f5f9;color:#94a3b8;">— belum dinilai</span>
+                                                    @if($kode === 'C1' && isset($buktiOrientasi))
+                                                        @if($buktiOrientasi['ada_bukti'])
+                                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background:#fffbeb;color:#92400e;"
+                                                                  title="{{ $buktiOrientasi['jumlah_realisasi_renop'] }} realisasi Renop · {{ $buktiOrientasi['jumlah_realisasi_iku'] }} realisasi IKU, dari {{ $buktiOrientasi['jumlah_sasaran'] }} Sasaran Strategis terkait">● Ada bukti, belum diverifikasi</span>
+                                                        @else
+                                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background:#f1f5f9;color:#94a3b8;">○ Belum ada bukti realisasi</span>
+                                                        @endif
+                                                    @else
+                                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" style="background:#f1f5f9;color:#94a3b8;">— belum dinilai</span>
+                                                    @endif
                                                 @elseif((float)$d['skor'] >= (float)($d['maks'] ?? 1))
                                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#dcfce7;color:#15803d;">Melampaui</span>
                                                 @elseif((float)$d['skor'] >= 1)
