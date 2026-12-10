@@ -1,5 +1,7 @@
 <div>
-    @php $bisaKelola = auth()->user()->canManageAkreditasiProdi($proses->program_studi_id); @endphp    @section('title', $proses->nama)
+    @php $bisaKelola = auth()->user()->canManageAkreditasiProdi($proses->program_studi_id); @endphp
+    @php $bisaImporDkps = $this->bisaImporDkps(); @endphp
+    @section('title', $proses->nama)
     @section('breadcrumb')
         <span class="text-slate-400">Akreditasi</span>
         <span class="mx-2 text-slate-300">/</span>
@@ -229,10 +231,18 @@
         <div class="flex items-center justify-between mb-3">
             <p class="text-sm text-slate-500">Bukti pendukung untuk indikator akreditasi. Verifikasi oleh tim review.</p>
             @if($bisaKelola)
-            <button wire:click="openEvidenceUpload(null)" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-white text-sm font-medium" style="background-color:#f07820">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                Upload Evidence
-            </button>
+            <div class="flex items-center gap-2">
+                @if($bisaImporDkps)
+                <button wire:click="openEvidenceLkps(null)" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border" style="border-color:#2451a8;color:#2451a8">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2 2 3 4 3h8c2 0 4-1 4-3V9l-5-5H8C6 4 4 5 4 7z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 4v4a1 1 0 001 1h4"/></svg>
+                    Generate dari LKPS
+                </button>
+                @endif
+                <button wire:click="openEvidenceUpload(null)" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-white text-sm font-medium" style="background-color:#f07820">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    Upload Evidence
+                </button>
+            </div>
             @endif
         </div>
         <div class="space-y-3">
@@ -462,6 +472,51 @@
                     <button type="submit" class="px-5 py-2 text-sm font-medium text-white rounded-lg" style="background:#2451a8" wire:loading.attr="disabled" wire:target="saveEvidence,evidenceFile">
                         <span wire:loading.remove wire:target="saveEvidence">Upload</span>
                         <span wire:loading wire:target="saveEvidence">Mengupload...</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- Generate Evidence dari LKPS modal --}}
+    <div x-data x-show="$wire.showEvidenceLkpsModal" x-transition.opacity class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+        <div class="absolute inset-0 bg-black/50" @click="$wire.showEvidenceLkpsModal = false"></div>
+        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-lg" @click.stop>
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+                <h3 class="font-semibold text-slate-800">Generate Evidence dari LKPS</h3>
+                <button @click="$wire.showEvidenceLkpsModal = false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+            </div>
+            <form wire:submit="generateEvidenceLkps" class="px-6 py-5 space-y-3">
+                <p class="text-xs text-slate-500">PDF dibuat otomatis dari data SISTER/PDDikti (tabel yang sama dengan export DKPS resmi) dan langsung terlampir sebagai evidence — status tetap "belum diverifikasi" sampai direview.</p>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Indikator Terkait</label>
+                    <select wire:model="evidenceLkpsIndicatorId" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                        <option value="">-- Opsional (jika tidak terkait indikator spesifik) --</option>
+                        @foreach($indicators as $ind)
+                        <option value="{{ $ind->id }}">{{ $ind->kode }} · {{ Str::limit($ind->nama, 60) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Tabel LKPS <span class="text-red-500">*</span></label>
+                    <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
+                        @foreach($this->lkpsTablesTersedia() as [$sheet, $judul, $sumber, $auto])
+                        <label class="flex items-start gap-2 px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer">
+                            <input type="checkbox" wire:model="evidenceLkpsSheets" value="{{ $sheet }}" class="mt-0.5 rounded border-slate-300">
+                            <span>
+                                <span class="font-medium text-slate-700">{{ $judul }}</span>
+                                <span class="block text-xs text-slate-400">{{ $sumber }}</span>
+                            </span>
+                        </label>
+                        @endforeach
+                    </div>
+                    @error('evidenceLkpsSheets') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                </div>
+                <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">
+                    <button type="button" @click="$wire.showEvidenceLkpsModal = false" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium text-white rounded-lg" style="background:#2451a8" wire:loading.attr="disabled" wire:target="generateEvidenceLkps">
+                        <span wire:loading.remove wire:target="generateEvidenceLkps">Generate</span>
+                        <span wire:loading wire:target="generateEvidenceLkps">Membuat PDF...</span>
                     </button>
                 </div>
             </form>

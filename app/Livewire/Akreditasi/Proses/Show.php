@@ -48,6 +48,11 @@ class Show extends Component
     public string $evidenceDeskripsi = '';
     public $evidenceFile = null;
 
+    // Evidence — generate otomatis dari tabel LKPS (SISTER/PDDikti)
+    public bool $showEvidenceLkpsModal = false;
+    public ?int $evidenceLkpsIndicatorId = null;
+    public array $evidenceLkpsSheets = [];
+
     // Delete modals
     public bool $showDeleteLedModal = false;
     public ?int $deletingLedId = null;
@@ -307,6 +312,76 @@ class Show extends Component
 
         session()->flash('success', 'Evidence diunggah.');
         $this->showEvidenceModal = false;
+    }
+
+    /** Tabel LKPS yang tersedia dari SISTER/PDDikti utk prodi+TS proses ini (lihat bisaImporDkps()). */
+    public function lkpsTablesTersedia(): array
+    {
+        if (! $this->bisaImporDkps()) return [];
+        $svc = new \App\Services\Lkps\LkpsExportService($this->proses->programStudi, $this->proses->ts_tahun);
+        return $svc->tables();
+    }
+
+    public function openEvidenceLkps(?int $indicatorId = null): void
+    {
+        abort_unless($this->bisaKelola() && $this->bisaImporDkps(), 403);
+        $this->resetValidation();
+        $this->reset(['evidenceLkpsIndicatorId', 'evidenceLkpsSheets']);
+        $this->evidenceLkpsIndicatorId = $indicatorId;
+        $this->showEvidenceLkpsModal = true;
+    }
+
+    /**
+     * Generate PDF evidence dari tabel LKPS (data SISTER/PDDikti) yang dipilih, tanpa perlu
+     * download-lalu-upload manual. Memakai view PDF yang sama dgn export DKPS resmi, hanya
+     * dibatasi ke sheet yang dipilih. Evidence yang terbentuk tetap berstatus belum diverifikasi
+     * — generate cuma menghilangkan langkah cari/upload berkas, bukan langkah verifikasi manusia.
+     */
+    public function generateEvidenceLkps(DocumentService $service): void
+    {
+        abort_unless($this->bisaKelola() && $this->bisaImporDkps(), 403);
+        $this->validate([
+            'evidenceLkpsIndicatorId' => 'nullable|exists:instrument_indicators,id',
+            'evidenceLkpsSheets'      => 'required|array|min:1',
+        ], [], ['evidenceLkpsSheets' => 'Tabel LKPS']);
+
+        $prodi = $this->proses->programStudi;
+        $svc = new \App\Services\Lkps\LkpsExportService($prodi, $this->proses->ts_tahun);
+        $semuaTabel = collect($svc->tables())->keyBy(fn ($t) => $t[0]);
+        $dipilih = $semuaTabel->only($this->evidenceLkpsSheets)->values();
+        if ($dipilih->isEmpty()) {
+            $this->addError('evidenceLkpsSheets', 'Tabel yang dipilih tidak valid.');
+            return;
+        }
+
+        $tabel = $dipilih->map(fn ($t) => $svc->table($t[0]))->all();
+        $judulTabel = $dipilih->map(fn ($t) => $t[1])->implode('; ');
+        $indicator = $this->evidenceLkpsIndicatorId ? InstrumentIndicator::find($this->evidenceLkpsIndicatorId) : null;
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.lkps-evidence', compact('svc', 'prodi', 'tabel'))
+            ->setPaper('a4', 'landscape')->output();
+
+        $tmpPath = tempnam(sys_get_temp_dir(), 'lkps-evidence-') . '.pdf';
+        file_put_contents($tmpPath, $pdf);
+        $file = new \Illuminate\Http\UploadedFile($tmpPath, "LKPS-{$prodi->kode}-TS{$svc->ts()}.pdf", 'application/pdf', null, true);
+
+        $doc = $service->upload($file, [
+            'nama'   => 'Evidence LKPS: ' . \Illuminate\Support\Str::limit($judulTabel, 80) . ($indicator ? ' — ' . $indicator->nama : ''),
+            'tipe'   => 'bukti',
+            'status' => 'approved',
+        ], $this->proses);
+
+        AkreditasiBuktiEvidence::create([
+            'akreditasi_proses_id'    => $this->proses->id,
+            'instrument_indicator_id' => $this->evidenceLkpsIndicatorId,
+            'document_id'             => $doc->id,
+            'deskripsi_bukti'         => "Digenerate otomatis dari LKPS (SISTER/PDDikti), TS {$svc->tsLabel($svc->ts())} — {$judulTabel}.",
+            'uploaded_by'             => auth()->id(),
+        ]);
+
+        @unlink($tmpPath);
+        session()->flash('success', 'Evidence dari LKPS berhasil dibuat — masih perlu diverifikasi.');
+        $this->showEvidenceLkpsModal = false;
     }
 
     public function verifyEvidence(int $id, string $status): void
