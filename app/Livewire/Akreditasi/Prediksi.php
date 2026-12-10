@@ -215,15 +215,25 @@ class Prediksi extends Component
         $syaratPerluOk = $syaratPerluTotal === 0 || $syaratPerluMelampaui === $syaratPerluTotal;
         $gateOk        = ! $instrument->gate_no_zero || $tidakMemenuhi === 0;
 
+        // Syarat Kualifikasi & Luaran Dosen (Tabel 8 LAMEMBA) — gerbang terpisah dari 58 poin,
+        // dihitung otomatis dari data LKPS (SISTER) bila tersedia & jenjang didukung (S1).
+        // null = belum bisa diverifikasi otomatis (BUKAN berarti gagal) → tidak memblok Unggul,
+        // persis perilaku lama sebelum pengecekan ini ada. false = terverifikasi GAGAL → blok Unggul.
+        $kualDosen = null;
+        if ($gateOk && $this->scope === 'prodi' && $this->prodiId && $instrument->kode === 'lamemba') {
+            $kualDosen = app(AkreditasiScoreService::class)->cekKualifikasiDosenLamemba($this->prodiId, $this->taId);
+        }
+        $kualDosenOk = $kualDosen === null ? null : $kualDosen['lulus'];
+
         // Penentuan status. Ambang Unggul (min5/min2) hanya dipakai bila TERSEDIA di grade_thresholds
         // (bersumber dari dokumen resmi, mis. LAMEMBA). Bila tidak ada (mis. LAMSPAK — dokumen matriks
         // yang tersedia tak memuat rumus ambang Unggul), status hanya menegaskan gerbang dasar dan
         // melaporkan cacah pelampauan sbg info, TANPA mengklaim tingkat Unggul yang tak bersumber.
         if (! $gateOk) {
             $peringkat = 'Tidak Terakreditasi';
-        } elseif ($min5 !== null && $syaratPerluOk && ($melampaui >= $min5 || $persentase >= 90)) {
+        } elseif ($min5 !== null && $syaratPerluOk && $kualDosenOk !== false && ($melampaui >= $min5 || $persentase >= 90)) {
             $peringkat = 'Terakreditasi Unggul (5 Tahun)';
-        } elseif ($min2 !== null && $syaratPerluOk && ($melampaui >= $min2 || $persentase >= 70)) {
+        } elseif ($min2 !== null && $syaratPerluOk && $kualDosenOk !== false && ($melampaui >= $min2 || $persentase >= 70)) {
             $peringkat = 'Terakreditasi Unggul (2 Tahun)';
         } else {
             $peringkat = 'Terakreditasi';
@@ -240,10 +250,14 @@ class Prediksi extends Component
             $kurang = $syaratPerluTotal - $syaratPerluMelampaui;
             $gap['Syarat Perlu'] = "{$kurang} dari {$syaratPerluTotal} indikator syarat perlu belum melampaui (" . implode(', ', $syaratPerluKurang) . ') — wajib untuk Unggul';
         }
+        if ($kualDosen !== null) {
+            $parts = array_map(fn ($v) => ($v['ok'] ? '✅' : '❌') . " {$v['syarat']} (aktual: {$v['nilai']})", $kualDosen['detail']);
+            $gap['Kualifikasi Dosen'] = ($kualDosen['lulus'] ? 'MEMENUHI' : 'BELUM memenuhi') . ' syarat Tabel 8 LAMEMBA (dari data LKPS): ' . implode(' · ', $parts);
+        }
         if ($min2 === null && $min5 === null && $gateOk) {
             $gap['Catatan'] = "{$melampaui}/{$totalPoin} butir Pelampauan SN-Dikti ({$persentase}%). Ambang resmi status Unggul instrumen ini belum tersedia di dokumen matriks — verifikasi ke LPM/lembaga sebelum mengklaim status Unggul.";
-        } elseif ($gateOk) {
-            $gap['Catatan'] = 'Status Unggul juga mensyaratkan pemenuhan kualifikasi & luaran dosen — verifikasi manual.';
+        } elseif ($gateOk && $kualDosen === null) {
+            $gap['Catatan'] = 'Status Unggul juga mensyaratkan pemenuhan kualifikasi & luaran dosen (Tabel 8 LAMEMBA) — data LKPS prodi ini belum lengkap atau jenjangnya belum didukung utk diverifikasi otomatis, cek manual.';
         }
 
         AccreditationScore::updateOrCreate(

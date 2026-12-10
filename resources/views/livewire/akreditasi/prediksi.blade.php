@@ -356,14 +356,18 @@
             @php
                 $isCatatan = $label === 'Catatan';
                 $isSyarat  = $label === 'Syarat Perlu';
+                $isDosen   = $label === 'Kualifikasi Dosen';
+                $dosenGagal = $isDosen && str_starts_with($gap, 'BELUM');
                 $style = $isCatatan ? 'background-color:#fffbeb;color:#92400e;border-color:#fde68a;'
-                       : ($isSyarat ? 'background-color:#fef2f2;color:#b91c1c;border-color:#fecaca;'
-                       : 'background-color:#dbeafe;color:#1d4ed8;border-color:#bfdbfe;');
+                       : (($isSyarat || $dosenGagal) ? 'background-color:#fef2f2;color:#b91c1c;border-color:#fecaca;'
+                       : ($isDosen ? 'background-color:#f0fdf4;color:#15803d;border-color:#bbf7d0;'
+                       : 'background-color:#dbeafe;color:#1d4ed8;border-color:#bfdbfe;'));
             @endphp
             <div class="flex items-start gap-2 px-3 py-2 rounded-lg border text-xs" style="{{ $style }}">
                 <svg class="w-3.5 h-3.5 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     @if($isCatatan)<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    @elseif($isSyarat)<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    @elseif($isSyarat || $dosenGagal)<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    @elseif($isDosen)<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
                     @else<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>@endif
                 </svg>
                 <span><span class="font-bold">{{ $label }}:</span> {{ $gap }}</span>

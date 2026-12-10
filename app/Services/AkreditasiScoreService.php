@@ -480,4 +480,72 @@ class AkreditasiScoreService
             'sumber' => 'Peringkat SK ' . $records->count() . " prodi ({$ket})",
         ];
     }
+
+    /**
+     * Syarat Kualifikasi & Luaran Dosen (Tabel 8, Panduan Penilaian Akreditasi Unggul LAMEMBA,
+     * Lampiran 9 Peraturan LAMEMBA No. 2/2025) — gerbang TERPISAH dari 58 poin Pelampauan SN-Dikti,
+     * wajib dipenuhi juga untuk klaim status Terakreditasi Unggul. Baru didukung utk jenjang
+     * Sarjana (S1), satu-satunya baris Tabel 8 yang terverifikasi dari dokumen resmi dan relevan
+     * dgn prodi yang ada. Return null bila data LKPS belum lengkap / jenjang belum didukung —
+     * artinya "belum bisa diverifikasi otomatis", BUKAN "gagal".
+     *
+     * Rasio DT:mahasiswa & kualifikasi (Doktor/Lektor) diambil snapshot tahun TS (status saat ini).
+     * Publikasi dijumlah 3 tahun (TS-2..TS) dibagi DT saat ini sbg PROKSI "% DT yang punya publikasi"
+     * (yang tercatat di LkpsMetricValue adalah cacah judul, bukan headcount dosen unik — proksi yang
+     * sama dipakai metodologi auto_lkps instrumen lain, mis. IAPT-3.3).
+     */
+    public function cekKualifikasiDosenLamemba(int $prodiId, int $tahunAkademikId): ?array
+    {
+        $prodi = ProgramStudi::find($prodiId);
+        if (! $prodi || strtoupper((string) $prodi->jenjang) !== 'S1') return null;
+
+        $tsTahun = \App\Models\TahunAkademik::find($tahunAkademikId)?->tahun_mulai;
+        if (! $tsTahun) return null;
+
+        $nilai = function (string $kode, int $tahun) use ($prodiId) {
+            $taId = $this->repSemesterId($tahun);
+            if (! $taId) return null;
+            $metricId = \App\Models\LkpsMetric::where('kode', $kode)->value('id');
+            if (! $metricId) return null;
+            return \App\Models\LkpsMetricValue::where('lkps_metric_id', $metricId)
+                ->where('program_studi_id', $prodiId)
+                ->where('tahun_akademik_id', $taId)
+                ->value('nilai');
+        };
+
+        $tsTahun = (int) $tsTahun;
+        $mhs    = $nilai('JML_MHS_AKTIF', $tsTahun);
+        $dt     = $nilai('JML_DOSEN_TETAP', $tsTahun);
+        $s3     = $nilai('JML_DOSEN_S3', $tsTahun);
+        $lektor = $nilai('JML_DOSEN_LEKTOR', $tsTahun);
+        if ($mhs === null || $dt === null || $s3 === null || $lektor === null) return null;
+
+        $pub3 = 0.0; $adaDataPub = false;
+        foreach ([$tsTahun - 2, $tsTahun - 1, $tsTahun] as $y) {
+            $v = $nilai('JML_PUBLIKASI', $y);
+            if ($v !== null) { $pub3 += (float) $v; $adaDataPub = true; }
+        }
+
+        $dt = (float) $dt; $mhs = (float) $mhs; $s3 = (float) $s3; $lektor = (float) $lektor;
+        $dtDibutuhkan = (int) ceil($mhs / 60); // rasio DT:mahasiswa 60:1 (Tabel 8 + Informasi Tambahan)
+        $pctLektor = $dt > 0 ? round($lektor / $dt * 100, 1) : 0.0;
+        $pctPub    = ($adaDataPub && $dt > 0) ? round($pub3 / $dt * 100, 1) : null;
+
+        $syaratDt     = $dt >= $dtDibutuhkan;
+        $syaratDoktor = $s3 >= 1;
+        $syaratLektor = $pctLektor >= 40;
+        $syaratPub    = $pctPub !== null && $pctPub >= 20;
+
+        $detail = [
+            'dosen_tetap'      => ['nilai' => (int) $dt, 'syarat' => "≥{$dtDibutuhkan} DT (rasio 60 mhs:1 DT, {$mhs} mhs aktif)", 'ok' => $syaratDt],
+            'doktor'           => ['nilai' => (int) $s3, 'syarat' => '≥1 DT berkualifikasi Doktor', 'ok' => $syaratDoktor],
+            'jenjang_akademik' => ['nilai' => "{$pctLektor}%", 'syarat' => '≥40% DT berjabatan min. Lektor', 'ok' => $syaratLektor],
+            'publikasi'        => ['nilai' => $pctPub !== null ? "{$pctPub}%" : 'data belum lengkap', 'syarat' => '≥20% (proksi judul/DT, 3 th terakhir)', 'ok' => $syaratPub],
+        ];
+
+        return [
+            'lulus'  => $syaratDt && $syaratDoktor && $syaratLektor && $syaratPub,
+            'detail' => $detail,
+        ];
+    }
 }
