@@ -67,7 +67,13 @@ class Editor extends Component
         'auto_iku'     => 'Otomatis · IKU Renstra',
         'auto_tracer'  => 'Otomatis · Tracer Study',
         'rubrik'       => 'Manual · Rubrik (pilih level)',
+        'kualitatif'   => 'Manual · Kualitatif biner (LAMEMBA — nilai diisi di menu Capaian)',
     ];
+
+    /** Metode yg boleh menautkan referensi Standar Mutu: auto_standar (dipakai utk hitung skor)
+     *  + kualitatif (cuma referensi/bantu auditor, TAK mempengaruhi skor — lihat
+     *  LamembaStandarMappingSeeder). */
+    private const METODE_PAKAI_STANDAR = ['auto_standar', 'kualitatif'];
 
     public function mount(): void
     {
@@ -195,7 +201,7 @@ class Editor extends Component
         $ind = InstrumentIndicator::findOrFail($this->editId);
 
         $rules = [
-            'e_metode'  => 'required|in:auto_lkps,auto_standar,auto_sasaran,auto_iku,auto_tracer,rubrik',
+            'e_metode'  => 'required|in:auto_lkps,auto_standar,auto_sasaran,auto_iku,auto_tracer,rubrik,kualitatif',
             'e_satuan'  => 'nullable|string|max:30',
             'e_rentang' => 'required|integer|min:1|max:5',
             'e_offset'  => 'required|integer|min:0|max:5',
@@ -226,9 +232,9 @@ class Editor extends Component
             'lkps_ambang'   => $this->bangunAmbang(),
         ]);
 
-        // Sinkronkan mapping Standar Mutu (hanya relevan utk auto_standar; kosongkan bila metode lain).
+        // Sinkronkan mapping Standar Mutu (auto_standar = dipakai hitung skor; kualitatif = referensi saja).
         AkreditasiMapping::where('instrument_indicator_id', $ind->id)->where('mappable_type', StandarMutu::class)->delete();
-        if ($this->e_metode === 'auto_standar') {
+        if (in_array($this->e_metode, self::METODE_PAKAI_STANDAR, true)) {
             foreach (array_unique($this->e_standar_ids) as $sid) {
                 AkreditasiMapping::create([
                     'mappable_type'           => StandarMutu::class,
@@ -328,7 +334,7 @@ class Editor extends Component
 
         // Daftar Standar Mutu utk picker mapping (hanya dibangun saat sedang edit indikator auto_standar).
         $standarOptions = collect();
-        if ($this->editId && $this->e_metode === 'auto_standar') {
+        if ($this->editId && in_array($this->e_metode, self::METODE_PAKAI_STANDAR, true)) {
             $standarOptions = StandarMutu::orderBy('kode')->get();
             if (trim($this->e_standarSearch) !== '') {
                 $q = mb_strtolower(trim($this->e_standarSearch));
