@@ -4,6 +4,7 @@ namespace App\Livewire\Ami\Temuan;
 
 use App\Models\AmiJadwal;
 use App\Models\AmiTemuan;
+use App\Models\SasaranMutu;
 use App\Models\StandarMutu;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -132,6 +133,16 @@ class Form extends Component
                 ->orWhereHas('auditors', fn($a) => $a->where('auditors.id', $auditorId))))
             ->orderByDesc('tanggal_pelaksanaan')->get();
         $standars = StandarMutu::orderBy('kategori')->orderBy('kelompok')->orderBy('urutan')->get();
-        return view('livewire.ami.temuan.form', compact('jadwals', 'standars'));
+
+        // Butir Renop terkait Standar Mutu terpilih — konteks saja, sama pola dgn
+        // Monev\Pelaksanaan\Form & AMI Pelaksanaan Show (lihat RenopStandarMutuMappingSeeder).
+        $renopTerkait = $this->standar_mutu_id
+            ? SasaranMutu::where('standar_mutu_id', $this->standar_mutu_id)
+                ->orWhereJsonContains('related_standar_mutu_ids', $this->standar_mutu_id)
+                ->with('renop')
+                ->get()
+            : collect();
+
+        return view('livewire.ami.temuan.form', compact('jadwals', 'standars', 'renopTerkait'));
     }
 }

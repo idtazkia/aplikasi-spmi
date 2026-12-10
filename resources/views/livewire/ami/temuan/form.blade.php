@@ -48,12 +48,22 @@
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1.5">Standar Terkait</label>
-                            <select wire:model="standar_mutu_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                            <select wire:model.live="standar_mutu_id" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
                                 <option value="">-- (opsional) --</option>
                                 @foreach($standars as $s)
                                 <option value="{{ $s->id }}">{{ $s->kode }} · {{ Str::limit($s->nama, 40) }}</option>
                                 @endforeach
                             </select>
+                            @if($renopTerkait->isNotEmpty())
+                            <div class="mt-2 p-2.5 rounded-lg bg-violet-50 border border-violet-100">
+                                <p class="text-[10px] font-bold uppercase tracking-wider text-violet-700 mb-1">Program Renop terkait standar ini (referensi)</p>
+                                <ul class="space-y-0.5">
+                                    @foreach($renopTerkait as $r)
+                                    <li class="text-xs text-slate-600">{{ $r->renop?->nama }} — {{ $r->judul }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                            @endif
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-slate-700 mb-1.5">Kriteria — Klausul Standar yang Dilanggar</label>
