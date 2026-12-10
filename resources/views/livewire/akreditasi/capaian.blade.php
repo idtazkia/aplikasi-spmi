@@ -259,15 +259,39 @@
                             @elseif($isBiner)
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
                                       style="background-color:#eef2ff;color:#4338ca;">{{ $maks >= 2 ? 'Memenuhi / Melampaui?' : 'Melampaui SN-Dikti?' }}</span>
-                                @if(! $isFilled && isset($buktiOrientasi))
-                                    @if($buktiOrientasi['ada_bukti'])
-                                        <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold" style="background-color:#fffbeb;color:#92400e;"
-                                             title="{{ $buktiOrientasi['jumlah_realisasi_renop'] }} realisasi Renop · {{ $buktiOrientasi['jumlah_realisasi_iku'] }} realisasi IKU, dari {{ $buktiOrientasi['jumlah_sasaran'] }} Sasaran Strategis terkait">
-                                            ● Ada bukti, belum diverifikasi
-                                        </div>
+                                @if(! $isFilled)
+                                    @php $buktiDok = $buktiPerIndikator[$ind->id] ?? null; @endphp
+                                    @if($buktiDok)
+                                        @php
+                                            $dokStyle = match($buktiDok['status']) {
+                                                'valid' => 'background-color:#f0fdf4;color:#15803d;',
+                                                'tidak_valid' => 'background-color:#fef2f2;color:#b91c1c;',
+                                                'perlu_revisi' => 'background-color:#fff4ec;color:#c2410c;',
+                                                default => 'background-color:#fffbeb;color:#92400e;',
+                                            };
+                                            $dokLabel = match($buktiDok['status']) {
+                                                'valid' => '✓ Bukti dokumen: Valid',
+                                                'tidak_valid' => '✗ Bukti dokumen: Tidak Valid',
+                                                'perlu_revisi' => '⚠ Bukti dokumen: Perlu Revisi',
+                                                default => '● Ada bukti dokumen, belum diverifikasi',
+                                            };
+                                        @endphp
+                                        <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold" style="{{ $dokStyle }}"
+                                             title="{{ $buktiDok['jumlah'] }} dokumen diunggah di menu Proses Akreditasi">{{ $dokLabel }}</div>
+                                    @elseif(isset($buktiOrientasi))
+                                        @if($buktiOrientasi['ada_bukti'])
+                                            <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold" style="background-color:#fffbeb;color:#92400e;"
+                                                 title="{{ $buktiOrientasi['jumlah_realisasi_renop'] }} realisasi Renop · {{ $buktiOrientasi['jumlah_realisasi_iku'] }} realisasi IKU, dari {{ $buktiOrientasi['jumlah_sasaran'] }} Sasaran Strategis terkait — belum ada dokumen diunggah">
+                                                ● Ada realisasi Renop/IKU, belum ada dokumen
+                                            </div>
+                                        @else
+                                            <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold" style="background-color:#f1f5f9;color:#64748b;">
+                                                ○ Belum ada bukti
+                                            </div>
+                                        @endif
                                     @else
                                         <div class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold" style="background-color:#f1f5f9;color:#64748b;">
-                                            ○ Belum ada bukti realisasi
+                                            ○ Belum ada bukti
                                         </div>
                                     @endif
                                 @endif

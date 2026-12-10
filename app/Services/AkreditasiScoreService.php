@@ -588,4 +588,32 @@ class AkreditasiScoreService
             'jumlah_realisasi_iku'   => $jmlIku,
         ];
     }
+
+    /**
+     * Status bukti/evidence per indikator — sumber OTORITATIF (dokumen diunggah & diverifikasi
+     * via menu Proses Akreditasi, tabel akreditasi_bukti_evidences), berlaku generik utk SEMUA
+     * kriteria (evidence terikat langsung ke instrument_indicator_id, tidak terbatas Kriteria 1
+     * spt cekBuktiOrientasiStrategisLamemba — itu proksi Renop/IKU, ini bukti dokumen sungguhan).
+     * @return array<int,array{status:string,jumlah:int}> keyed by instrument_indicator_id.
+     *   status: 'valid' | 'tidak_valid' | 'perlu_revisi' | 'belum_diverifikasi' (dari evidence
+     *   paling relevan — valid diutamakan bila ada salah satu valid).
+     */
+    public function statusBuktiPerIndikator(int $prosesId): array
+    {
+        return \App\Models\AkreditasiBuktiEvidence::where('akreditasi_proses_id', $prosesId)
+            ->get()
+            ->groupBy('instrument_indicator_id')
+            ->map(function ($rows) {
+                $status = $rows->contains(fn ($r) => $r->status_verifikasi === 'valid') ? 'valid'
+                    : ($rows->first()->status_verifikasi ?? 'belum_diverifikasi');
+                return ['status' => $status, 'jumlah' => $rows->count()];
+            })
+            ->all();
+    }
+
+    /** Resolusi AkreditasiProses terkini utk satu prodi (konvensi: proses terbaru by id). */
+    public function prosesTerkiniUntukProdi(int $prodiId): ?\App\Models\AkreditasiProses
+    {
+        return \App\Models\AkreditasiProses::where('program_studi_id', $prodiId)->latest('id')->first();
+    }
 }

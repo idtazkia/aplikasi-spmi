@@ -316,6 +316,7 @@ class Prediksi extends Component
                 foreach ($aktif($criteria)->sortBy('urutan') as $ind) {
                     $a = $achievements->get($ind->id);
                     $rows[] = [
+                        'ind_id'  => $ind->id,
                         'kode'    => $ind->kode,
                         'nama'    => $ind->nama,
                         'dimensi' => $ind->dimensi,
@@ -332,15 +333,20 @@ class Prediksi extends Component
             }
         }
 
-        // Status bukti (Renop/IKU) utk Kriteria 1 LAMEMBA — lihat cekBuktiOrientasiStrategisLamemba().
+        // Status bukti dokumen (AkreditasiBuktiEvidence, menu Proses Akreditasi) — generik semua
+        // kriteria. Tambahan khusus C1: proksi Renop/IKU sbg info pelengkap bila dok kosong.
+        $buktiPerIndikator = [];
         $buktiOrientasi = null;
         if ($siap && $instrument->kode === 'lamemba' && $this->scope === 'prodi' && $this->prodiId) {
-            $buktiOrientasi = app(AkreditasiScoreService::class)->cekBuktiOrientasiStrategisLamemba($this->prodiId, $this->taId);
+            $svc = app(AkreditasiScoreService::class);
+            $proses = $svc->prosesTerkiniUntukProdi($this->prodiId);
+            if ($proses) $buktiPerIndikator = $svc->statusBuktiPerIndikator($proses->id);
+            $buktiOrientasi = $svc->cekBuktiOrientasiStrategisLamemba($this->prodiId, $this->taId);
         }
 
         return view('livewire.akreditasi.prediksi', compact(
             'prodis', 'tahunOpsi', 'univNama', 'instrument', 'siap', 'result', 'history',
-            'filledCount', 'totalIndicators', 'kriteriaDetail', 'buktiOrientasi'
+            'filledCount', 'totalIndicators', 'kriteriaDetail', 'buktiOrientasi', 'buktiPerIndikator'
         ));
     }
 }
