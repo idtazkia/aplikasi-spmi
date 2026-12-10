@@ -29,6 +29,7 @@
     if (($monevInstChart['belum_dinilai'] ?? 0) > 0) $alerts[] = [$monevInstChart['belum_dinilai'], '#1D4ED8', 'indikator MONEV belum dinilai', route('monev.monitoring')];
     if (($monevInstChart['menyimpang'] ?? 0) > 0) $alerts[] = [$monevInstChart['menyimpang'], '#B3261E', 'indikator menyimpang', route('monev.pelaksanaan.index')];
     if (($unitBelumRenopCount ?? 0) > 0) $alerts[] = [$unitBelumRenopCount, '#B3261E', 'unit belum punya Renop tahun ini', route('perencanaan.renop.index')];
+    if (($renopBelumStandarCount ?? 0) > 0) $alerts[] = [$renopBelumStandarCount, '#B85607', 'butir Renop belum terhubung Standar Mutu', route('perencanaan.renop.index')];
     // ── Donut Capaian MONEV (conic-gradient) ──
     $capColors = ['memenuhi'=>'#16a34a','melampaui'=>'#0d9488','belum_memenuhi'=>'#f07820','menyimpang'=>'#dc2626','belum_dinilai'=>'#94a3b8'];
     $capLabels = ['memenuhi'=>'Memenuhi','melampaui'=>'Melampaui','belum_memenuhi'=>'Belum Memenuhi','menyimpang'=>'Menyimpang','belum_dinilai'=>'Belum Dinilai'];

@@ -100,6 +100,10 @@ class Dashboard extends Component
             : collect();
         $unitBelumRenopCount = $unitWajibRenopIds->diff($unitPunyaRenopIds)->count();
 
+        // Kelengkapan mapping butir Renop → Standar Mutu (RenopStandarMutuMappingSeeder) —
+        // insight gap, bukan skor; referensi saja, tak mempengaruhi PPEPP/skor lain.
+        $renopBelumStandarCount = SasaranMutu::whereNull('standar_mutu_id')->count();
+
         // ── Grafik institusi ──
         $monevPeriodeAktif = MonevPeriode::where('status', 'aktif')->orderByDesc('tanggal_mulai')->first();
         $monevInstRows = $monevPeriodeAktif
@@ -152,7 +156,7 @@ class Dashboard extends Component
         return view('livewire.dashboard', compact(
             'tahunAkademik', 'activePeriode', 'dokumenCount', 'ripAktif', 'faseAktif',
             'renstraAktif', 'renopAktif', 'roadmapStats', 'totalRoadmap',
-            'totalSasaranMutu', 'overdueCount', 'stats', 'unitBelumRenopCount',
+            'totalSasaranMutu', 'overdueCount', 'stats', 'unitBelumRenopCount', 'renopBelumStandarCount',
             'monevPeriodeAktif', 'monevInstChart', 'temuanInstChart',
             'trenLabels', 'trenTercapai', 'trenRata', 'ppeppStatus',
         ));
