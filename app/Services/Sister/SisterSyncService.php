@@ -28,9 +28,16 @@ class SisterSyncService
     ) {}
 
     /**
-     * Tarik portofolio prodi dari SISTER. $tahun bisa satu TahunAkademik atau
-     * koleksi — API dipanggil SEKALI, hasilnya ditulis ke semua tahun (efisien,
-     * karena count lifetime sama tiap tahun).
+     * Tarik portofolio prodi dari SISTER. $tahun bisa satu TahunAkademik atau koleksi.
+     *
+     * Roster dosen homebase diambil PER TAHUN (bukan satu snapshot "saat ini" yang
+     * dipakai utk semua tahun) — krn PDDikti GetListPenugasanDosen men-TAG tiap
+     * penugasan dgn id_tahun_ajaran, dan prodi baru/dosen pindah homebase memang
+     * TIDAK semestinya punya data dosen di tahun² sebelum penugasan itu tercatat
+     * (insiden: Doktor Ekonomi Syariah homebase baru tercatat sejak 2026, tapi
+     * versi lama kode ini "membocorkan" status dosen hari ini ke TS-2/TS-1 juga).
+     * API /referensi/sdm (resolusi NIDN→id_sdm) tetap di-cache lintas tahun krn
+     * itu idola, bukan portofolio — amannya sama tiap panggil.
      */
     public function syncProdi(ProgramStudi $prodi, TahunAkademik|\Illuminate\Support\Collection $tahun): array
     {
@@ -46,18 +53,20 @@ class SisterSyncService
             return $hasil;
         }
 
-        // Daftar dosen homebase prodi (dari PDDikti): NIDN sebagai kunci ke SISTER
-        $dosen = $this->dosenHomebase($prodi->id_prodi_pddikti);
-        if ($dosen->isEmpty()) {
-            $hasil['error'] = 'Tidak ada dosen homebase aktif untuk prodi ini.';
-            return $hasil;
+        // Roster homebase + id_sdm PER TAHUN (kunci = tahun_mulai TA)
+        $idSdmPerTahun = [];
+        foreach ($tahuns as $t) {
+            $dosenTahunIni = $this->dosenHomebase($prodi->id_prodi_pddikti, (string) $t->tahun_mulai);
+            $idSdmPerTahun[(int) $t->tahun_mulai] = $dosenTahunIni
+                ->map(fn ($d) => $this->sister->idSdmByNidn((string) ($d['nidn'] ?? '')))
+                ->filter()->unique()->values();
         }
 
-        // Resolusi id_sdm tiap dosen (NIDN → id_sdm via referensi SISTER)
-        $idSdm = $dosen->map(fn ($d) => $this->sister->idSdmByNidn((string) ($d['nidn'] ?? '')))
-            ->filter()->unique()->values();
-        if ($idSdm->isEmpty()) {
-            $hasil['error'] = 'Tidak ada dosen yang ter-resolve id_sdm-nya di SISTER (cek NIDN).';
+        // Himpunan gabungan SEMUA id_sdm yg relevan di rentang tahun ini — API portofolio
+        // ditarik sekali per id_sdm (bukan per tahun) lalu dipetakan ulang ke roster tahunnya.
+        $idSdmSemua = collect($idSdmPerTahun)->flatMap(fn ($c) => $c)->unique()->values();
+        if ($idSdmSemua->isEmpty()) {
+            $hasil['error'] = 'Tidak ada dosen homebase (tercatat per tahun ajaran di PDDikti) utk prodi ini pada rentang tahun yg diminta.';
             return $hasil;
         }
 
@@ -70,23 +79,31 @@ class SisterSyncService
             if (!isset($metricIds[$kodeMetrik])) { $hasil['dilewati']++; continue; }
 
             try {
-                // Tarik item portofolio (sekali per dosen) → kumpulkan TAHUN tiap item
-                $tahunItem = []; $totalItem = 0; $tanpaTanggal = 0;
-                foreach ($idSdm as $sdm) {
+                // Tarik item portofolio (sekali per dosen yg PERNAH relevan) → kumpulkan
+                // TAHUN tiap item, per id_sdm (bukan digabung rata, krn roster beda per tahun).
+                $tahunItemPerSdm = []; $totalItem = 0; $tanpaTanggal = 0;
+                foreach ($idSdmSemua as $sdm) {
+                    $tahunItemPerSdm[(string) $sdm] = [];
                     foreach ($this->sister->get($q['path'], ['id_sdm' => (string) $sdm]) as $it) {
                         $totalItem++;
                         $th = $this->tahunItem($it);
-                        $th ? ($tahunItem[] = $th) : $tanpaTanggal++;
+                        $th ? ($tahunItemPerSdm[(string) $sdm][] = $th) : $tanpaTanggal++;
                     }
                 }
 
-                // Simpan nilai PER TAHUN-TUNGGAL (item bertanggal tahun = tahun_mulai TA).
+                // Simpan nilai PER TAHUN-TUNGGAL: hanya dosen yg homebase prodi ini PADA
+                // tahun itu yg ikut dihitung, dan hanya item bertanggal tahun = tahun_mulai TA.
                 // Jendela 3-tahun (TS-2…TS) diterapkan saat SKOR (dariLkps), bukan di sini —
                 // agar kolom LKPS tiap tahun benar & jumlahnya ≤ total. rentang 0 = lifetime.
                 foreach ($tahuns as $t) {
-                    $nilai = $rentang <= 0
-                        ? $totalItem
-                        : count(array_filter($tahunItem, fn ($y) => $y === (int) $t->tahun_mulai));
+                    $idSdmTahunIni = $idSdmPerTahun[(int) $t->tahun_mulai] ?? collect();
+                    $nilai = 0;
+                    foreach ($idSdmTahunIni as $sdm) {
+                        $items = $tahunItemPerSdm[(string) $sdm] ?? [];
+                        $nilai += $rentang <= 0
+                            ? count($items)
+                            : count(array_filter($items, fn ($y) => $y === (int) $t->tahun_mulai));
+                    }
 
                     LkpsMetricValue::updateOrCreate(
                         [
@@ -112,48 +129,71 @@ class SisterSyncService
             }
         }
 
-        // --- Jabatan akademik: jumlah dosen tetap Lektor ke atas (current) ---
+        // --- Jabatan akademik: jumlah dosen tetap Lektor ke atas, DIHITUNG PER TAHUN ---
+        // Riwayat jabatan tiap dosen ditarik SEKALI (hemat panggilan API), lalu status
+        // "lektor ke atas atau tidak" dihitung ULANG utk tiap TS dari tanggal_mulai riwayatnya
+        // — BUKAN status "hari ini" yang di-broadcast ke semua tahun (salah utk histori &
+        // prodi baru: lihat jabatanPadaTahun()).
         $jab = (array) config('sister.jabatan', []);
         $jabMetricId = !empty($jab) ? LkpsMetric::where('kode', $jab['metrik'])->value('id') : null;
         if ($jabMetricId) {
             try {
-                $lektor = 0;
-                foreach ($idSdm as $sdm) {
-                    if ($this->isLektorKeatas($this->jabatanTerkini($this->sister->get($jab['path'], ['id_sdm' => (string) $sdm])), $jab['lektor_keatas'])) {
-                        $lektor++;
-                    }
+                $riwayatJabatan = [];
+                foreach ($idSdmSemua as $sdm) {
+                    $riwayatJabatan[(string) $sdm] = $this->sister->get($jab['path'], ['id_sdm' => (string) $sdm]);
                 }
+                $detailPerTahun = [];
                 foreach ($tahuns as $t) {
+                    $idSdmTahunIni = $idSdmPerTahun[(int) $t->tahun_mulai] ?? collect();
+                    $lektor = 0;
+                    foreach ($idSdmTahunIni as $sdm) {
+                        $list = $riwayatJabatan[(string) $sdm] ?? [];
+                        if ($this->isLektorKeatas($this->jabatanPadaTahun($list, (int) $t->tahun_mulai), $jab['lektor_keatas'])) {
+                            $lektor++;
+                        }
+                    }
                     LkpsMetricValue::updateOrCreate(
                         ['lkps_metric_id' => $jabMetricId, 'program_studi_id' => $prodi->id, 'unit_kerja_id' => null, 'tahun_akademik_id' => $t->id],
                         ['nilai' => $lektor, 'sumber_input' => 'api_sister', 'diimpor_at' => now(), 'created_by' => auth()->id() ?? 1]
                     );
+                    $detailPerTahun[] = "{$t->tahun_mulai}:{$lektor}";
                 }
                 $hasil['diisi']++;
-                $hasil['detail'][$jab['metrik']] = "{$lektor} dosen Lektor+";
+                $hasil['detail'][$jab['metrik']] = 'dosen Lektor+ per tahun: ' . implode(', ', $detailPerTahun);
             } catch (SisterException $e) {
                 $hasil['dilewati']++;
                 $hasil['detail'][$jab['metrik']] = 'ERROR: ' . $e->getMessage();
             }
         }
 
-        // --- Sertifikasi dosen (serdos): jumlah dosen tetap bersertifikat pendidik ---
+        // --- Sertifikasi dosen (serdos): jumlah dosen tetap bersertifikat pendidik, PER TAHUN ---
+        // Sama seperti jabatan di atas: riwayat ditarik sekali, status serdos dihitung ulang
+        // per TS dari tahun sertifikasinya (serdosPadaTahun()), bukan status "sudah/belum
+        // serdos hari ini" yang dulu disalin mentah ke semua tahun.
         $srd = (array) config('sister.serdos', []);
         $srdMetricId = !empty($srd) ? LkpsMetric::where('kode', $srd['metrik'])->value('id') : null;
         if ($srdMetricId) {
             try {
-                $serdos = 0;
-                foreach ($idSdm as $sdm) {
-                    if (!empty($this->sister->get($srd['path'], ['id_sdm' => (string) $sdm]))) $serdos++;
+                $riwayatSerdos = [];
+                foreach ($idSdmSemua as $sdm) {
+                    $riwayatSerdos[(string) $sdm] = $this->sister->get($srd['path'], ['id_sdm' => (string) $sdm]);
                 }
+                $detailPerTahun = [];
                 foreach ($tahuns as $t) {
+                    $idSdmTahunIni = $idSdmPerTahun[(int) $t->tahun_mulai] ?? collect();
+                    $serdos = 0;
+                    foreach ($idSdmTahunIni as $sdm) {
+                        $list = $riwayatSerdos[(string) $sdm] ?? [];
+                        if ($this->serdosPadaTahun($list, (int) $t->tahun_mulai)) $serdos++;
+                    }
                     LkpsMetricValue::updateOrCreate(
                         ['lkps_metric_id' => $srdMetricId, 'program_studi_id' => $prodi->id, 'unit_kerja_id' => null, 'tahun_akademik_id' => $t->id],
                         ['nilai' => $serdos, 'sumber_input' => 'api_sister', 'diimpor_at' => now(), 'created_by' => auth()->id() ?? 1]
                     );
+                    $detailPerTahun[] = "{$t->tahun_mulai}:{$serdos}";
                 }
                 $hasil['diisi']++;
-                $hasil['detail'][$srd['metrik']] = "{$serdos} dosen serdos";
+                $hasil['detail'][$srd['metrik']] = 'dosen serdos per tahun: ' . implode(', ', $detailPerTahun);
             } catch (SisterException $e) {
                 $hasil['dilewati']++;
                 $hasil['detail'][$srd['metrik']] = 'ERROR: ' . $e->getMessage();
@@ -270,12 +310,40 @@ class SisterSyncService
         return self::JENJANG_RANK[strtoupper(trim((string) $j))] ?? 0;
     }
 
-    /** Jabatan fungsional terkini (tanggal_mulai terbaru) dari daftar riwayat. */
-    protected function jabatanTerkini(array $list): ?string
+    /**
+     * Jabatan fungsional efektif SEBAGAIMANA PADA suatu tahun ajaran (bukan "hari ini") —
+     * dari riwayat jabatan, pilih record ber-tanggal_mulai terbaru yg TIDAK melampaui akhir
+     * tahun ajaran itu (tahun_mulai + 1, longgar krn TA berjalan lintas 2 tahun kalender).
+     * Null bila dosen belum punya jabatan pada/sebelum tahun itu (mis. prodi/dosen baru).
+     */
+    protected function jabatanPadaTahun(array $list, int $tahunMulai): ?string
     {
-        if (empty($list)) return null;
-        usort($list, fn ($a, $b) => strcmp((string) ($b['tanggal_mulai'] ?? ''), (string) ($a['tanggal_mulai'] ?? '')));
-        return $list[0]['jabatan_fungsional'] ?? null;
+        $cutoff = ($tahunMulai + 1) . '-12-31';
+        $relevan = array_values(array_filter(
+            $list,
+            fn ($it) => (string) ($it['tanggal_mulai'] ?? '') !== '' && (string) $it['tanggal_mulai'] <= $cutoff
+        ));
+        if (empty($relevan)) return null;
+        usort($relevan, fn ($a, $b) => strcmp((string) $b['tanggal_mulai'], (string) $a['tanggal_mulai']));
+        return $relevan[0]['jabatan_fungsional'] ?? null;
+    }
+
+    /**
+     * Sudah bersertifikat pendidik (serdos) PADA suatu tahun ajaran — ada record sertifikasi
+     * dgn tahun_sertifikasi (atau tanggal) <= tahun itu. Sama spt jabatanPadaTahun(): histori
+     * tidak boleh "ikut" status hari ini, apalagi utk tahun sebelum dosen/prodi ada.
+     */
+    protected function serdosPadaTahun(array $list, int $tahunMulai): bool
+    {
+        foreach ($list as $it) {
+            $thn = $it['tahun_sertifikasi'] ?? null;
+            if (!$thn) {
+                $tgl = $it['tanggal'] ?? $it['tanggal_sertifikasi'] ?? null;
+                $thn = $tgl ? (int) substr((string) $tgl, 0, 4) : null;
+            }
+            if ($thn !== null && (int) $thn <= $tahunMulai + 1) return true;
+        }
+        return false;
     }
 
     /** Apakah nama jabatan termasuk Lektor ke atas (Lektor / Lektor Kepala / Guru Besar). */
