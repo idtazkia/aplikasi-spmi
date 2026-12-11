@@ -150,6 +150,60 @@
         </a>
     </div>
 
+    {{-- Progress LKPS per Prodi (institusi) --}}
+    @if(count($progressProdi))
+    <div class="bg-white rounded-xl border border-[#E4E2DB] mb-6 overflow-hidden">
+        <div class="px-5 py-3 border-b border-slate-100">
+            <h3 class="text-sm font-semibold text-slate-700">Progress Pengisian LKPS per Program Studi</h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Kelengkapan data metrik LKPS tiap prodi utk TS {{ $tsLabel }} — klik prodi utk lihat detail.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="text-left text-[11px] uppercase tracking-wide text-slate-400 bg-slate-50/60">
+                        <th class="px-4 py-2.5">Program Studi</th>
+                        <th class="px-3 py-2.5">Instrumen</th>
+                        <th class="px-3 py-2.5">Kelengkapan Data</th>
+                        <th class="px-3 py-2.5 text-center">Metrik Terisi</th>
+                        <th class="px-4 py-2.5">Update Terakhir</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50">
+                    @foreach($progressProdi as $p)
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="px-4 py-3">
+                            <a href="{{ route('akreditasi.lkps-dashboard', ['prodiId' => $p['id']]) }}" wire:navigate class="font-medium hover:underline" style="color:#1A4F8A;">
+                                {{ $p['nama'] }}
+                            </a>
+                            <span class="text-[11px] text-slate-400"> ({{ $p['jenjang'] }})</span>
+                        </td>
+                        <td class="px-3 py-3 text-xs">
+                            @if($p['instrumen'])
+                                <span class="font-mono px-1.5 py-0.5 rounded" style="background:#dbeafe;color:#1d4ed8;">{{ $p['instrumen'] }}</span>
+                            @else
+                                <span class="text-slate-300">—</span>
+                            @endif
+                        </td>
+                        <td class="px-3 py-3" style="min-width:140px;">
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                                    <div class="h-full rounded-full" style="width:{{ $p['pct'] }}%;background:{{ $p['pct'] >= 80 ? '#16a34a' : ($p['pct'] >= 40 ? '#d97706' : '#dc2626') }};"></div>
+                                </div>
+                                <span class="text-xs font-semibold tabular-nums" style="color:#0E1F33;">{{ $p['pct'] }}%</span>
+                            </div>
+                        </td>
+                        <td class="px-3 py-3 text-center text-xs tabular-nums text-slate-500">{{ $p['terisi'] }} / {{ $p['total'] }}</td>
+                        <td class="px-4 py-3 text-xs text-slate-400">
+                            {{ $p['updateTerakhir'] ? $p['updateTerakhir']->translatedFormat('d M Y, H:i') : 'belum pernah' }}
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
+
     {{-- Target vs Capaian Institusi (IAPT) --}}
     @if($capaian['ready'])
     @php $pctCapai = $capaian['total'] ? round($capaian['tercapai']/$capaian['total']*100) : 0; @endphp

@@ -3,6 +3,9 @@
 namespace App\Livewire\Akreditasi\Lkps;
 
 use App\Models\AkreditasiInstrument;
+use App\Models\LkpsMetric;
+use App\Models\LkpsMetricValue;
+use App\Models\ProgramStudi;
 use App\Models\TahunAkademik;
 use App\Models\UnitKerja;
 use App\Services\Akreditasi\CapaianTargetService;
@@ -36,6 +39,45 @@ class LkptDashboard extends Component
         };
     }
 
+    /**
+     * Progres pengisian LKPS lintas semua prodi, utk TS terpilih — sudut pandang
+     * institusi (Rektor): prodi mana yg datanya masih bolong & kapan terakhir disinkron.
+     * @return array<int,array{nama:string,jenjang:string,instrumen:?string,terisi:int,total:int,pct:int,updateTerakhir:?\Carbon\Carbon}>
+     */
+    private function progressLkpsPerProdi(): array
+    {
+        $taId = TahunAkademik::where('semester', 'genap')->where('tahun_mulai', $this->ts)->value('id');
+        $totalMetrik = LkpsMetric::where('is_active', true)->count();
+
+        $prodis = ProgramStudi::where('is_active', true)
+            ->when(($ids = auth()->user()->accessibleProdiIds()) !== null, fn ($q) => $q->whereIn('id', $ids ?? []))
+            ->with('instrument')->orderBy('nama')->get();
+
+        if (! $taId || $prodis->isEmpty()) return [];
+
+        $nilai = LkpsMetricValue::where('tahun_akademik_id', $taId)
+            ->whereIn('program_studi_id', $prodis->pluck('id'))
+            ->whereNotNull('nilai')
+            ->get(['program_studi_id', 'lkps_metric_id', 'diimpor_at', 'updated_at'])
+            ->groupBy('program_studi_id');
+
+        return $prodis->map(function ($p) use ($nilai, $totalMetrik) {
+            $rows = $nilai->get($p->id, collect());
+            $terisi = $rows->pluck('lkps_metric_id')->unique()->count();
+            $update = $rows->map(fn ($v) => $v->diimpor_at ?? $v->updated_at)->filter()->sort()->last();
+            return [
+                'nama'           => $p->nama,
+                'jenjang'        => strtoupper($p->jenjang ?? ''),
+                'instrumen'      => $p->instrument?->kode ? strtoupper($p->instrument->kode) : null,
+                'terisi'         => $terisi,
+                'total'          => $totalMetrik,
+                'pct'            => $totalMetrik > 0 ? (int) round($terisi / $totalMetrik * 100) : 0,
+                'updateTerakhir' => $update,
+                'id'             => $p->id,
+            ];
+        })->all();
+    }
+
     public function render(): \Illuminate\View\View
     {
         $svc = new LkptExportService($this->ts);
@@ -64,8 +106,9 @@ class LkptDashboard extends Component
         );
 
         return view('livewire.akreditasi.lkps.lkpt-dashboard', [
-            'groups'       => $groups,
-            'capaian'      => $capaian,
+            'groups'          => $groups,
+            'capaian'         => $capaian,
+            'progressProdi'   => $this->progressLkpsPerProdi(),
             'chartMhs'     => $svc->chartMahasiswaTren(),
             'chartRiset'   => $svc->chartRisetTren(),
             'chartFak'     => $svc->chartPerFakultas(),
