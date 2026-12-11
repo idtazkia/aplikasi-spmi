@@ -24,6 +24,7 @@ class CapaianTargetService
 
         $criteriaIds = InstrumentCriteria::where('akreditasi_instrument_id', $instr->id)->pluck('id');
         $indikators = InstrumentIndicator::whereIn('instrument_criteria_id', $criteriaIds)
+            ->where('is_arsip', false)
             ->whereNotNull('lkps_ambang')->orderBy('urutan')->get();
         if ($indikators->isEmpty()) return $kosong;
 

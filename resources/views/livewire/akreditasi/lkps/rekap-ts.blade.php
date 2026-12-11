@@ -65,7 +65,8 @@
                             </th>
                         @endforeach
                         <th class="text-center" style="width:60px;">Tren</th>
-                        <th class="text-center" style="width:110px;">Target Ambang</th>
+                        <th class="text-center" style="width:90px;">Target</th>
+                        <th class="text-center" style="width:110px;">Status</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -96,12 +97,15 @@
                                 <span style="color:#cbd5e1;">—</span>
                             @endif
                         </td>
+                        <td class="text-center text-xs mono" style="color:{{ $tg ? '#0E1F33' : '#cbd5e1' }};">
+                            {{ $tg ? $tg['target_label'] : '—' }}
+                        </td>
                         <td class="text-center text-xs">
                             @if($tg)
                                 <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-semibold"
                                       style="{{ $tg['tercapai'] ? 'background-color:#f0fdf4;color:#15803d;' : 'background-color:#fff4ec;color:#c2410c;' }}"
                                       title="Skor {{ $tg['skor_tercapai'] }}/{{ $tg['skor_maks'] }} (ambang resmi auto_lkps instrumen aktif)">
-                                    {{ $tg['target_label'] }} · {{ $tg['skor_tercapai'] }}/{{ $tg['skor_maks'] }}
+                                    {{ $tg['tercapai'] ? 'Tercapai' : 'Belum Tercapai' }} ({{ $tg['skor_tercapai'] }}/{{ $tg['skor_maks'] }})
                                 </span>
                             @else
                                 <span style="color:#cbd5e1;">—</span>
@@ -117,7 +121,7 @@
         <p class="text-xs" style="color:#8594A6;">
             Catatan: nilai per tahun diambil dari semester representatif (genap/akhir tahun akademik, fallback ganjil bila genap kosong). Metrik aliran (publikasi/penelitian/PkM) sebaiknya diisi sebagai total tahunan.
             Rentang tahun tiap indikator dapat disesuaikan per matriks lembaga (default 3 tahun).
-            <br>Kolom <b>Tren</b> membandingkan TS vs TS-1 (selalu bisa dihitung). Kolom <b>Target Ambang</b> hanya terisi bila metrik ini jadi formula TUNGGAL indikator <code>auto_lkps</code> pada instrumen aktif prodi (mis. LAMDIK/LAMSOSHUM/LAMTEKNIK) — kosong untuk LAMEMBA/LAMSPAK/BANPT karena matriksnya kualitatif/evidence-based, bukan berarti data hilang.
+            <br>Kolom <b>Tren</b> membandingkan TS vs TS-1 (selalu bisa dihitung). Kolom <b>Target & Status</b> hanya terisi bila metrik ini jadi formula TUNGGAL indikator <code>auto_lkps</code> (bukan arsip) pada instrumen aktif prodi (mis. LAMDIK/LAMSOSHUM/LAMTEKNIK) — kosong untuk LAMEMBA/LAMSPAK/BANPT karena matriksnya kualitatif/evidence-based, bukan berarti data hilang.
         </p>
     @else
         <div class="bg-white rounded-xl p-12 text-center text-sm" style="border:1px solid #E4E2DB;color:#5B6B7E;">
