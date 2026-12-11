@@ -87,7 +87,7 @@
         @endforeach
 
         <p class="text-xs" style="color:#8594A6;">
-            Catatan: nilai per tahun diambil dari semester representatif (ganjil). Metrik aliran (publikasi/penelitian/PkM) sebaiknya diisi sebagai total tahunan.
+            Catatan: nilai per tahun diambil dari semester representatif (genap/akhir tahun akademik, fallback ganjil bila genap kosong). Metrik aliran (publikasi/penelitian/PkM) sebaiknya diisi sebagai total tahunan.
             Rentang tahun tiap indikator dapat disesuaikan per matriks lembaga (default 3 tahun).
         </p>
     @else
