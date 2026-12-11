@@ -6,8 +6,13 @@ use App\Models\AkreditasiProdiAktif;
 use App\Models\AmiCarRtl;
 use App\Models\AmiJadwal;
 use App\Models\AppNotification;
+use App\Models\LkpsMetric;
+use App\Models\LkpsMetricValue;
 use App\Models\MonevPeriode;
+use App\Models\ProgramStudi;
 use App\Models\RtmKeputusan;
+use App\Models\TahunAkademik;
+use App\Models\UnitKerja;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
@@ -169,14 +174,72 @@ class NotificationService
 
         foreach ($periodes as $p) {
             $days = (int) round(now()->diffInDays($p->deadline_pengisian, false));
-            $this->broadcastToAdmins(
-                'monev_due',
-                "Deadline Monev: {$p->nama}",
-                "Pengisian monev untuk periode ini akan berakhir dalam {$days} hari ({$p->deadline_pengisian->format('d M Y')}).",
-                $days <= 3 ? 'critical' : 'warning',
-                route('monev.pelaksanaan.index', ['periode' => $p->id]),
-                'Isi Monev',
-                $p,
+            $level = $days <= 3 ? 'critical' : 'warning';
+            $pesan = "Pengisian monev untuk periode ini akan berakhir dalam {$days} hari ({$p->deadline_pengisian->format('d M Y')}).";
+
+            $this->broadcastToAdmins('monev_due', "Deadline Monev: {$p->nama}", $pesan, $level, route('monev.pelaksanaan.index', ['periode' => $p->id]), 'Isi Monev', $p);
+            $count++;
+
+            // Periode dgn scope_unit_ids EKSPLISIT (bukan null/"semua unit") → kirim juga
+            // langsung ke pimpinan tiap unit yg wajib isi, bukan cuma admin/LPM yg tahu.
+            foreach (UnitKerja::whereIn('id', $p->scope_unit_ids ?? []) as $unit) {
+                $pimpinan = $unit->pimpinan();
+                if (! $pimpinan) continue;
+                $this->notify(
+                    $pimpinan,
+                    'monev_due',
+                    "Deadline Monev {$unit->nama_unit}: {$p->nama}",
+                    $pesan,
+                    $level,
+                    route('monev.pelaksanaan.index', ['periode' => $p->id]),
+                    'Isi Monev',
+                    $p,
+                );
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    /**
+     * Kelengkapan data LKPS tiap prodi utk Tahun Akademik AKTIF — notif ke pimpinan
+     * (Kaprodi) prodi ybs kalau masih ada metrik aktif yg belum terisi. Sebelumnya
+     * institusi (Rektor) bisa lihat progres lintas-prodi di Dashboard LKPT, tapi
+     * Kaprodi sendiri tak pernah diberi tahu scr langsung apa yg masih kosong.
+     */
+    public function generateLkpsBelumLengkapNotifications(): int
+    {
+        $ta = TahunAkademik::aktif();
+        $metrikAktif = LkpsMetric::where('is_active', true)->get(['id', 'kode', 'nama']);
+        if (! $ta || $metrikAktif->isEmpty()) return 0;
+
+        $count = 0;
+        $prodis = ProgramStudi::where('is_active', true)->with('unitKerja')->get();
+
+        foreach ($prodis as $prodi) {
+            $terisiIds = LkpsMetricValue::where('program_studi_id', $prodi->id)
+                ->where('tahun_akademik_id', $ta->id)
+                ->whereNotNull('nilai')
+                ->pluck('lkps_metric_id')->unique();
+
+            $kosong = $metrikAktif->whereNotIn('id', $terisiIds);
+            if ($kosong->isEmpty()) continue;
+
+            $pimpinan = $prodi->unitKerja?->pimpinan();
+            if (! $pimpinan) continue;
+
+            $daftar = $kosong->pluck('nama')->take(5)->implode(', ');
+            $sisa = $kosong->count() > 5 ? ' dan ' . ($kosong->count() - 5) . ' metrik lainnya' : '';
+
+            $this->notify(
+                $pimpinan,
+                'lkps_belum_lengkap',
+                "LKPS {$prodi->nama} belum lengkap ({$kosong->count()}/{$metrikAktif->count()} metrik kosong)",
+                "Untuk tahun akademik {$ta->nama}, metrik berikut belum diisi: {$daftar}{$sisa}. Segera lengkapi di Data Metrik LKPS.",
+                $kosong->count() > (int) ceil($metrikAktif->count() / 2) ? 'warning' : 'info',
+                route('akreditasi.lkps-data'),
+                'Isi Data Metrik LKPS',
+                $prodi,
             );
             $count++;
         }
@@ -224,6 +287,7 @@ class NotificationService
             'audit_upcoming'     => $this->generateAuditUpcomingNotifications(),
             'monev_due'          => $this->generateMonevDueNotifications(),
             'rtm_overdue'        => $this->generateRtmKeputusanOverdueNotifications(),
+            'lkps_belum_lengkap' => $this->generateLkpsBelumLengkapNotifications(),
         ];
     }
 }
