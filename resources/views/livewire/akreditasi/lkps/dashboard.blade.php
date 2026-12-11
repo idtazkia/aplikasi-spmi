@@ -84,6 +84,10 @@
             <span class="text-sm font-bold text-slate-700 tabular-nums">{{ $pctCapai }}%</span>
         </div>
     </div>
+    @else
+    <div class="bg-white rounded-xl border border-dashed border-[#E4E2DB] p-4 mb-6 text-xs text-slate-400">
+        Belum ada indikator otomatis (<code>auto_lkps</code>) aktif untuk instrumen <b>{{ $prodiInstrumentKode ? strtoupper($prodiInstrumentKode) : '-' }}</b> pada prodi ini — wajar untuk instrumen kualitatif/evidence-based seperti LAMEMBA/LAMSPAK/BANPT (status capaiannya dinilai lewat dokumen bukti di menu Proses Akreditasi, bukan dihitung dari angka LKPS).
+    </div>
     @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
