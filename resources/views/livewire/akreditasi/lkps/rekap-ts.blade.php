@@ -64,10 +64,16 @@
                                 <div class="text-[9px] font-normal normal-case" style="color:#8594A6;">{{ $svc->namaTahun($k['tahun']) }}</div>
                             </th>
                         @endforeach
+                        <th class="text-center" style="width:60px;">Tren</th>
+                        <th class="text-center" style="width:110px;">Target Ambang</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach($items as $m)
+                    @php
+                        $tr = $tren[$m->id] ?? null;
+                        $tg = $target[$m->id] ?? null;
+                    @endphp
                     <tr>
                         <td><span class="font-mono text-xs px-2 py-0.5 rounded" style="background:#dbeafe;color:#1d4ed8;">{{ $m->kode }}</span></td>
                         <td style="color:#0E1F33;">{{ $m->nama }}
@@ -79,6 +85,28 @@
                                 {{ $v !== null ? rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',') : '—' }}
                             </td>
                         @endforeach
+                        <td class="text-center" title="Dibanding {{ $svc->namaTahun($kolom[count($kolom)-2]['tahun'] ?? 0) }}">
+                            @if($tr === 'naik')
+                                <span style="color:#16a34a;font-weight:600;">▲</span>
+                            @elseif($tr === 'turun')
+                                <span style="color:#dc2626;font-weight:600;">▼</span>
+                            @elseif($tr === 'stabil')
+                                <span style="color:#94a3b8;font-weight:600;">—</span>
+                            @else
+                                <span style="color:#cbd5e1;">—</span>
+                            @endif
+                        </td>
+                        <td class="text-center text-xs">
+                            @if($tg)
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-semibold"
+                                      style="{{ $tg['tercapai'] ? 'background-color:#f0fdf4;color:#15803d;' : 'background-color:#fff4ec;color:#c2410c;' }}"
+                                      title="Skor {{ $tg['skor_tercapai'] }}/{{ $tg['skor_maks'] }} (ambang resmi auto_lkps instrumen aktif)">
+                                    {{ $tg['target_label'] }} · {{ $tg['skor_tercapai'] }}/{{ $tg['skor_maks'] }}
+                                </span>
+                            @else
+                                <span style="color:#cbd5e1;">—</span>
+                            @endif
+                        </td>
                     </tr>
                     @endforeach
                 </tbody>
@@ -89,6 +117,7 @@
         <p class="text-xs" style="color:#8594A6;">
             Catatan: nilai per tahun diambil dari semester representatif (genap/akhir tahun akademik, fallback ganjil bila genap kosong). Metrik aliran (publikasi/penelitian/PkM) sebaiknya diisi sebagai total tahunan.
             Rentang tahun tiap indikator dapat disesuaikan per matriks lembaga (default 3 tahun).
+            <br>Kolom <b>Tren</b> membandingkan TS vs TS-1 (selalu bisa dihitung). Kolom <b>Target Ambang</b> hanya terisi bila metrik ini jadi formula TUNGGAL indikator <code>auto_lkps</code> pada instrumen aktif prodi (mis. LAMDIK/LAMSOSHUM/LAMTEKNIK) — kosong untuk LAMEMBA/LAMSPAK/BANPT karena matriksnya kualitatif/evidence-based, bukan berarti data hilang.
         </p>
     @else
         <div class="bg-white rounded-xl p-12 text-center text-sm" style="border:1px solid #E4E2DB;color:#5B6B7E;">
