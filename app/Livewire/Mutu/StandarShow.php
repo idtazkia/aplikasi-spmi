@@ -3,6 +3,7 @@
 namespace App\Livewire\Mutu;
 
 use App\Models\Document;
+use App\Models\ProgramStudi;
 use App\Models\StandarDokumenReferensi;
 use App\Models\StandarIndikator;
 use App\Models\SasaranMutu;
@@ -15,7 +16,7 @@ use Livewire\Component;
 class StandarShow extends Component
 {
     public StandarMutu $standar;
-    public string $activeTab = 'pernyataan'; // pernyataan|indikator|dokumen|sasaran
+    public string $activeTab = 'pernyataan'; // pernyataan|indikator|dokumen|sasaran|akreditasi
 
     // Pernyataan modal
     public bool $showPernyataanModal = false;
@@ -364,6 +365,28 @@ class StandarShow extends Component
             ->with('renop')
             ->get();
 
-        return view('livewire.mutu.standar-show', compact('availableDocuments', 'picPelaksanaanStandar', 'allUnits', 'sasaranMutuTerkait'));
+        // Indikator instrumen LAM (prodi/fakultas) yang tertaut ke standar ini — dikelompokkan
+        // per instrumen, lengkap dgn prodi mana saja yg memakai instrumen itu, supaya kelihatan
+        // "standar ini diturunkan/berhubungan ke mana" tanpa harus buka Matriks satu-satu.
+        $akreditasiTerkait = $this->standar->akreditasiMappings()
+            ->with('indicator.criteria.instrument')
+            ->get()
+            ->filter(fn ($m) => $m->indicator?->criteria?->instrument)
+            ->groupBy(fn ($m) => $m->indicator->criteria->instrument->id)
+            ->map(function ($mappings) {
+                $instrument = $mappings->first()->indicator->criteria->instrument;
+                $prodis = $instrument->level === 'program_studi'
+                    ? ProgramStudi::where('akreditasi_instrument_id', $instrument->id)->where('is_active', true)->orderBy('nama')->pluck('nama')
+                    : collect();
+                return [
+                    'instrument' => $instrument,
+                    'prodis'     => $prodis,
+                    'mappings'   => $mappings->sortBy(fn ($m) => $m->indicator->kode)->values(),
+                ];
+            })
+            ->sortBy(fn ($g) => $g['instrument']->nama)
+            ->values();
+
+        return view('livewire.mutu.standar-show', compact('availableDocuments', 'picPelaksanaanStandar', 'allUnits', 'sasaranMutuTerkait', 'akreditasiTerkait'));
     }
 }

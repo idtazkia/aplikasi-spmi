@@ -66,6 +66,7 @@
         'indikator'  => ['label' => 'Indikator', 'count' => $standar->indikators->count()],
         'dokumen'    => ['label' => 'Dokumen Referensi', 'count' => $standar->dokumenReferensis->count()],
         'sasaran'    => ['label' => 'Sasaran Terkait', 'count' => $sasaranMutuTerkait->count()],
+        'akreditasi' => ['label' => 'Indikator LAM Terkait', 'count' => $akreditasiTerkait->sum(fn ($g) => $g['mappings']->count())],
     ];
     @endphp
     <div class="bg-slate-100 rounded-xl p-1 flex gap-1 mb-5 w-full sm:w-auto sm:inline-flex">
@@ -306,6 +307,64 @@
             @empty
             <div class="bg-white rounded-xl border border-dashed border-slate-300 py-10 text-center">
                 <p class="text-sm text-slate-400">Belum ada sasaran mutu di Renop yang mengacu ke standar ini.</p>
+            </div>
+            @endforelse
+        </div>
+    </div>
+    @endif
+
+    {{-- Tab: Indikator LAM Terkait --}}
+    @if($activeTab === 'akreditasi')
+    <div>
+        <p class="text-sm text-slate-500 mb-3">Indikator instrumen akreditasi (LAM/BAN-PT) di tingkat prodi/fakultas maupun institusi yang ditautkan ke standar ini lewat menu Matriks Penilaian LAM.</p>
+        <div class="space-y-4">
+            @forelse($akreditasiTerkait as $grup)
+            @php($instrument = $grup['instrument'])
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <span class="font-semibold text-sm text-slate-800">{{ $instrument->nama }}</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-100 text-slate-500 ml-1.5">{{ strtoupper($instrument->kode) }}</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ml-1" style="background:{{ $instrument->level === 'institusi' ? '#ede9fe' : '#dbeafe' }};color:{{ $instrument->level === 'institusi' ? '#6d28d9' : '#1d4ed8' }}">
+                            {{ $instrument->level === 'institusi' ? 'Tingkat Institusi' : 'Tingkat Program Studi' }}
+                        </span>
+                    </div>
+                    @if($instrument->level === 'program_studi')
+                    <div class="flex flex-wrap gap-1 justify-end">
+                        @forelse($grup['prodis'] as $nama)
+                        <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-50 text-slate-500 border border-slate-200">{{ $nama }}</span>
+                        @empty
+                        <span class="text-[11px] text-slate-400 italic">belum ada prodi yang memakai instrumen ini</span>
+                        @endforelse
+                    </div>
+                    @endif
+                </div>
+                <div class="divide-y divide-slate-50">
+                    @foreach($grup['mappings'] as $m)
+                    @php($ind = $m->indicator)
+                    <div class="px-5 py-2.5 flex items-start gap-3">
+                        <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 mt-0.5 shrink-0">{{ $ind->kode }}</span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm text-slate-700 leading-snug">{{ $ind->nama }}</p>
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] text-slate-400">
+                                <span>{{ $ind->criteria?->nama }}</span>
+                                <span>&middot;</span>
+                                <span>{{ $ind->metodeLabel() }}</span>
+                                @if($ind->is_arsip)
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 text-amber-600 font-medium">diarsipkan</span>
+                                @endif
+                                @if($m->catatan)
+                                <span class="italic">&ldquo;{{ $m->catatan }}&rdquo;</span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                    @endforeach
+                </div>
+            </div>
+            @empty
+            <div class="bg-white rounded-xl border border-dashed border-slate-300 py-10 text-center">
+                <p class="text-sm text-slate-400">Belum ada indikator LAM yang ditautkan ke standar ini. Tautkan lewat menu <a href="{{ route('akreditasi.matriks') }}" wire:navigate class="underline" style="color:#2451a8">Matriks Penilaian LAM</a>.</p>
             </div>
             @endforelse
         </div>
