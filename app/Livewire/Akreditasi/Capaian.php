@@ -21,6 +21,7 @@ class Capaian extends Component
     public ?int $taId        = null;
     public string $activeTab = '';
     public array $scores     = []; // [indicator_id => skor]
+    public array $statuses   = []; // [indicator_id => status_capaian] — kualitatif (LAMEMBA/LAMSPAK)
     public array $meta       = []; // [indicator_id => ['metode'=>..,'sumber'=>..]]
 
     public function mount(): void
@@ -67,15 +68,20 @@ class Capaian extends Component
 
     private function loadScores(): void
     {
-        $this->scores = [];
-        $this->meta   = [];
+        $this->scores   = [];
+        $this->statuses = [];
+        $this->meta     = [];
         if (! $this->targetSiap()) return;
 
-        $this->achScope(IndicatorAchievement::where('tahun_akademik_id', $this->taId))
+        $this->achScope(IndicatorAchievement::with('indicator')->where('tahun_akademik_id', $this->taId))
             ->each(function ($a) {
                 $key = (string) $a->instrument_indicator_id;
-                $this->scores[$key] = (string) ($a->skor ?? '');
-                $this->meta[$key]   = ['metode' => $a->metode, 'sumber' => $a->sumber_detail];
+                $this->scores[$key]   = (string) ($a->skor ?? '');
+                $maks = (int) ($a->indicator?->skor_maks ?? 1);
+                $this->statuses[$key] = $a->status_capaian
+                    ?? IndicatorAchievement::statusDariSkor($a->skor !== null ? (float) $a->skor : null, $maks)
+                    ?? '';
+                $this->meta[$key]     = ['metode' => $a->metode, 'sumber' => $a->sumber_detail];
             });
     }
 
@@ -121,10 +127,20 @@ class Capaian extends Component
             // Indikator otomatis tidak boleh ditimpa input manual — dihitung dari PPEPP.
             if ($ind->isOtomatis()) continue;
 
-            $key  = (string) $ind->id;
-            $skor = isset($this->scores[$key]) && $this->scores[$key] !== ''
-                ? min((float) $ind->skor_maks, max(0, (float) $this->scores[$key]))
-                : null;
+            $key = (string) $ind->id;
+            $isKualitatif = $ind->metode_skor === 'kualitatif';
+
+            if ($isKualitatif) {
+                // LAMEMBA/LAMSPAK: status 4 kategori dipilih manual, skor resmi diturunkan darinya.
+                $status = $this->statuses[$key] ?? '';
+                $status = $status !== '' ? $status : null;
+                $skor   = $status ? IndicatorAchievement::skorDariStatus($status, (int) $ind->skor_maks) : null;
+            } else {
+                $status = null;
+                $skor = isset($this->scores[$key]) && $this->scores[$key] !== ''
+                    ? min((float) $ind->skor_maks, max(0, (float) $this->scores[$key]))
+                    : null;
+            }
 
             IndicatorAchievement::updateOrCreate(
                 [
@@ -134,9 +150,10 @@ class Capaian extends Component
                     'tahun_akademik_id'       => $this->taId,
                 ],
                 [
-                    'skor'       => $skor,
-                    'metode'     => 'rubrik',
-                    'created_by' => auth()->id(),
+                    'skor'           => $skor,
+                    'status_capaian' => $status,
+                    'metode'         => 'rubrik',
+                    'created_by'     => auth()->id(),
                 ]
             );
         }

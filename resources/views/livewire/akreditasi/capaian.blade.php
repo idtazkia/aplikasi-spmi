@@ -344,24 +344,25 @@
                                 @unless($isFilled)
                                     <div class="text-[10px] mt-1" style="color:#94a3b8;">menunggu data PPEPP</div>
                                 @endunless
-                            @elseif($isBiner && $maks >= 2)
-                                {{-- Ternary LAMSPAK: Tidak Memenuhi(0) / Memenuhi(1) / Melampaui SN-Dikti(2) --}}
-                                <select wire:model.lazy="scores.{{ $ind->id }}"
-                                    class="w-44 px-2 py-1.5 text-sm rounded-lg border focus:outline-none transition-colors"
-                                    style="{{ !$isFilled ? 'background-color:#ffffff;border-color:#cbd5e1;color:#0E1F33;' : ((float)$scores[$key] >= 2 ? 'background-color:#f0fdf4;border-color:#86efac;color:#15803d;' : ((float)$scores[$key] >= 1 ? 'background-color:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;' : 'background-color:#fef2f2;border-color:#fecaca;color:#b91c1c;')) }}">
-                                    <option value="">— pilih —</option>
-                                    <option value="2">2 — Melampaui SN-Dikti</option>
-                                    <option value="1">1 — Memenuhi</option>
-                                    <option value="0">0 — Tidak Memenuhi</option>
-                                </select>
                             @elseif($isBiner)
-                                {{-- Biner LAMEMBA: Melampaui / Belum --}}
-                                <select wire:model.lazy="scores.{{ $ind->id }}"
-                                    class="w-40 px-2 py-1.5 text-sm rounded-lg border focus:outline-none transition-colors"
-                                    style="{{ $isFilled ? ((float)$scores[$key] >= 1 ? 'background-color:#f0fdf4;border-color:#86efac;color:#15803d;' : 'background-color:#fef2f2;border-color:#fecaca;color:#b91c1c;') : 'background-color:#ffffff;border-color:#cbd5e1;color:#0E1F33;' }}">
+                                @php
+                                    $statusKey = $statuses[$key] ?? '';
+                                    $statusStyle = match($statusKey) {
+                                        'melampaui'  => 'background-color:#f0fdf4;border-color:#86efac;color:#15803d;',
+                                        'memenuhi'   => 'background-color:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;',
+                                        'menyimpang' => 'background-color:#fff4ec;border-color:#fed7aa;color:#c2410c;',
+                                        'tidak_memenuhi' => 'background-color:#fef2f2;border-color:#fecaca;color:#b91c1c;',
+                                        default => 'background-color:#ffffff;border-color:#cbd5e1;color:#0E1F33;',
+                                    };
+                                @endphp
+                                {{-- 4 kategori (selaras istilah status Monev): skor resmi diturunkan dari status ini --}}
+                                <select wire:model.lazy="statuses.{{ $ind->id }}"
+                                    class="w-44 px-2 py-1.5 text-sm rounded-lg border focus:outline-none transition-colors"
+                                    style="{{ $statusStyle }}">
                                     <option value="">— pilih —</option>
-                                    <option value="1">Melampaui SN-Dikti</option>
-                                    <option value="0">Belum melampaui</option>
+                                    @foreach(\App\Models\IndicatorAchievement::STATUS as $val => $label)
+                                    <option value="{{ $val }}" @selected($statusKey === $val)>{{ $label }}</option>
+                                    @endforeach
                                 </select>
                             @else
                                 {{-- Rubrik: pilih level, bukan ketik bebas --}}
