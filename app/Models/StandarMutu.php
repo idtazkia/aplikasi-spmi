@@ -111,6 +111,11 @@ class StandarMutu extends Model
         return $this->hasMany(StandarDokumenReferensi::class);
     }
 
+    public function buktiDokumens()
+    {
+        return $this->hasMany(StandarBuktiDokumen::class);
+    }
+
     public function dokumens()
     {
         return $this->belongsToMany(Document::class, 'standar_dokumen_referensis')

@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Mutu;
 
+use App\Models\BuktiDokumenKatalog;
 use App\Models\Document;
 use App\Models\ProgramStudi;
+use App\Models\StandarBuktiDokumen;
 use App\Models\StandarDokumenReferensi;
 use App\Models\StandarIndikator;
 use App\Models\SasaranMutu;
@@ -16,7 +18,7 @@ use Livewire\Component;
 class StandarShow extends Component
 {
     public StandarMutu $standar;
-    public string $activeTab = 'pernyataan'; // pernyataan|indikator|dokumen|sasaran|akreditasi
+    public string $activeTab = 'pernyataan'; // pernyataan|indikator|dokumen|bukti|sasaran|akreditasi
 
     // Pernyataan modal
     public bool $showPernyataanModal = false;
@@ -27,6 +29,7 @@ class StandarShow extends Component
     public string $competence = '';
     public string $degree     = '';
     public array  $landasan   = [];   // [{jenis, rincian}, ...]
+    public array  $klausulIso21001 = []; // ["7.1.2", "7.2", ...]
 
     // Indikator modal
     public bool $showIndikatorModal = false;
@@ -50,6 +53,11 @@ class StandarShow extends Component
     public string $newPeran       = 'pendukung';
     public string $newCatatan     = '';
 
+    // Katalog bukti dokumen modal
+    public bool $showBuktiModal      = false;
+    public ?int $newBuktiKatalogId   = null;
+    public string $newBuktiCatatan   = '';
+
     // Delete modals
     public bool $showDeletePernyataanModal = false;
     public ?int $deletingPernyataanId = null;
@@ -57,6 +65,8 @@ class StandarShow extends Component
     public ?int $deletingIndikatorId = null;
     public bool $showDeleteDokumenModal = false;
     public ?int $deletingDokumenId = null;
+    public bool $showDeleteBuktiModal = false;
+    public ?int $deletingBuktiId = null;
 
     public function mount(StandarMutu $standar): void
     {
@@ -73,7 +83,7 @@ class StandarShow extends Component
     public function openPernyataanCreate(): void
     {
         $this->resetValidation();
-        $this->reset(['editingPernyataanId', 'audience', 'behavior', 'competence', 'degree', 'landasan']);
+        $this->reset(['editingPernyataanId', 'audience', 'behavior', 'competence', 'degree', 'landasan', 'klausulIso21001']);
         $this->pKlasifikasi = 'iku';
         $this->showPernyataanModal = true;
     }
@@ -89,6 +99,7 @@ class StandarShow extends Component
         $this->competence = $p->competence;
         $this->degree     = $p->degree;
         $this->landasan   = $p->landasan ?? [];
+        $this->klausulIso21001 = $p->klausul_iso21001 ?? [];
         $this->showPernyataanModal = true;
     }
 
@@ -101,6 +112,17 @@ class StandarShow extends Component
     {
         unset($this->landasan[$idx]);
         $this->landasan = array_values($this->landasan);
+    }
+
+    public function addKlausulIso21001(): void
+    {
+        $this->klausulIso21001[] = '';
+    }
+
+    public function removeKlausulIso21001(int $idx): void
+    {
+        unset($this->klausulIso21001[$idx]);
+        $this->klausulIso21001 = array_values($this->klausulIso21001);
     }
 
     public function savePernyataan(): void
@@ -125,6 +147,7 @@ class StandarShow extends Component
             'competence' => $this->competence,
             'degree'     => $this->degree,
             'landasan'   => array_values(array_filter($this->landasan, fn ($l) => ! empty(trim($l['rincian'] ?? '')))) ?: null,
+            'klausul_iso21001' => array_values(array_filter(array_map('trim', $this->klausulIso21001))) ?: null,
         ];
 
         if ($this->editingPernyataanId) {
@@ -138,7 +161,7 @@ class StandarShow extends Component
         }
 
         $this->showPernyataanModal = false;
-        $this->reset(['editingPernyataanId', 'audience', 'behavior', 'competence', 'degree', 'landasan']);
+        $this->reset(['editingPernyataanId', 'audience', 'behavior', 'competence', 'degree', 'landasan', 'klausulIso21001']);
     }
 
     public function confirmDeletePernyataan(int $id): void
@@ -340,6 +363,57 @@ class StandarShow extends Component
         $this->deletingDokumenId = null;
     }
 
+    // ─── Katalog Bukti Dokumen ───
+
+    public function openBuktiAdd(): void
+    {
+        $this->resetValidation();
+        $this->reset(['newBuktiKatalogId', 'newBuktiCatatan']);
+        $this->showBuktiModal = true;
+    }
+
+    public function attachBukti(): void
+    {
+        $this->validate([
+            'newBuktiKatalogId' => 'required|exists:bukti_dokumen_katalogs,id',
+            'newBuktiCatatan'   => 'nullable|string|max:500',
+        ]);
+
+        $exists = StandarBuktiDokumen::where('standar_mutu_id', $this->standar->id)
+            ->where('bukti_dokumen_katalog_id', $this->newBuktiKatalogId)
+            ->exists();
+
+        if ($exists) {
+            session()->flash('error', 'Katalog bukti ini sudah terlampir pada standar ini.');
+            return;
+        }
+
+        StandarBuktiDokumen::create([
+            'standar_mutu_id'          => $this->standar->id,
+            'bukti_dokumen_katalog_id' => $this->newBuktiKatalogId,
+            'catatan'                  => $this->newBuktiCatatan ?: null,
+        ]);
+
+        session()->flash('success', 'Katalog bukti berhasil dilampirkan.');
+        $this->showBuktiModal = false;
+    }
+
+    public function confirmDetachBukti(int $id): void
+    {
+        $this->deletingBuktiId = $id;
+        $this->showDeleteBuktiModal = true;
+    }
+
+    public function detachBukti(): void
+    {
+        if ($this->deletingBuktiId) {
+            StandarBuktiDokumen::findOrFail($this->deletingBuktiId)->delete();
+            session()->flash('success', 'Katalog bukti dilepas.');
+        }
+        $this->showDeleteBuktiModal = false;
+        $this->deletingBuktiId = null;
+    }
+
     public function render(): \Illuminate\View\View
     {
         $this->standar->load([
@@ -349,10 +423,12 @@ class StandarShow extends Component
             'indikators.pernyataan',
             'picPelaksanaan',
             'dokumenReferensis.document',
+            'buktiDokumens.katalog',
             'sasaranMutus.renop',
         ]);
 
         $availableDocuments = Document::orderBy('nama')->limit(200)->get();
+        $availableBuktiKatalog = BuktiDokumenKatalog::orderBy('kode')->get();
         // PIC Pelaksanaan standar = default warisan untuk indikator yang tak di-override.
         $picPelaksanaanStandar = $this->standar->picPelaksanaan;
         $allUnits = \App\Models\UnitKerja::where('is_active', true)->orderBy('nama_unit')->get();
@@ -387,6 +463,6 @@ class StandarShow extends Component
             ->sortBy(fn ($g) => $g['instrument']->nama)
             ->values();
 
-        return view('livewire.mutu.standar-show', compact('availableDocuments', 'picPelaksanaanStandar', 'allUnits', 'sasaranMutuTerkait', 'akreditasiTerkait'));
+        return view('livewire.mutu.standar-show', compact('availableDocuments', 'availableBuktiKatalog', 'picPelaksanaanStandar', 'allUnits', 'sasaranMutuTerkait', 'akreditasiTerkait'));
     }
 }

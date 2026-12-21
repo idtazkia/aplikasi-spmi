@@ -65,6 +65,7 @@
         'pernyataan' => ['label' => 'Pernyataan ABCD', 'count' => $standar->pernyataans->count()],
         'indikator'  => ['label' => 'Indikator', 'count' => $standar->indikators->count()],
         'dokumen'    => ['label' => 'Dokumen Referensi', 'count' => $standar->dokumenReferensis->count()],
+        'bukti'      => ['label' => 'Katalog Bukti Dokumen', 'count' => $standar->buktiDokumens->count()],
         'sasaran'    => ['label' => 'Sasaran Terkait', 'count' => $sasaranMutuTerkait->count()],
         'akreditasi' => ['label' => 'Indikator LAM Terkait', 'count' => $akreditasiTerkait->sum(fn ($g) => $g['mappings']->count())],
     ];
@@ -129,6 +130,16 @@
                                 <span class="font-bold">{{ $l['jenis'] ?? '' }}</span>
                                 <span style="color:#6d28d9;">{{ $l['rincian'] ?? '' }}</span>
                             </span>
+                            @endforeach
+                        </div>
+                    </div>
+                    @endif
+                    @if(!empty($p->klausul_iso21001))
+                    <div class="border-t border-slate-100 pt-3 mt-3">
+                        <span class="text-[10px] font-bold tracking-widest uppercase text-slate-400">Klausul SNI ISO 21001:2018</span>
+                        <div class="flex flex-wrap gap-1.5 mt-1.5">
+                            @foreach($p->klausul_iso21001 as $kl)
+                            <span class="inline-flex items-center px-2 py-1 rounded-md text-[11px] font-mono" style="background:#ecfdf5;border:1px solid #c6f0d8;color:#047857;">{{ $kl }}</span>
                             @endforeach
                         </div>
                     </div>
@@ -272,6 +283,56 @@
                 <button wire:click="openDokumenAdd" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-white text-sm font-medium" style="background-color:#2451a8">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     Lampirkan Dokumen
+                </button>
+            </div>
+            @endforelse
+        </div>
+    </div>
+    @endif
+
+    {{-- Tab: Katalog Bukti Dokumen --}}
+    @if($activeTab === 'bukti')
+    <div>
+        <div class="flex justify-between items-center mb-3">
+            <p class="text-sm text-slate-500">Contoh jenis bukti dokumen pemenuhan indikator yang relevan utk standar ini, dari katalog bukti bersama (kode BK).</p>
+            <button wire:click="openBuktiAdd" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-white text-sm font-medium flex-shrink-0" style="background-color:#f07820">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                Lampirkan Katalog Bukti
+            </button>
+        </div>
+        <div class="space-y-2.5">
+            @forelse($standar->buktiDokumens as $bd)
+            @php $kat = $bd->katalog; @endphp
+            <div class="bg-white rounded-xl border border-slate-200 px-5 py-3.5" style="border-left:3px solid #059669">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap mb-1">
+                            <span class="font-mono text-xs px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold flex-shrink-0">{{ $kat?->kode }}</span>
+                            <p class="font-semibold text-sm text-slate-800">{{ $kat?->nama }}</p>
+                            @if($kat?->status_iso75)
+                            <span class="text-[10px] px-1.5 py-0.5 rounded font-medium bg-slate-100 text-slate-500">{{ $kat->status_iso75 }}</span>
+                            @endif
+                        </div>
+                        <div class="flex items-center gap-3 flex-wrap text-xs text-slate-500">
+                            @if($kat?->pic_kode)<span>PIC: <strong class="text-slate-600">{{ $kat->pic_kode }}</strong></span>@endif
+                            @if($kat?->lokasi_simpan)<span>Lokasi: {{ $kat->lokasi_simpan }}</span>@endif
+                            @if($kat?->frekuensi)<span>Frekuensi: {{ $kat->frekuensi }}</span>@endif
+                        </div>
+                        @if($bd->catatan)
+                        <p class="text-xs text-slate-500 mt-1 italic">"{{ $bd->catatan }}"</p>
+                        @endif
+                    </div>
+                    <button wire:click="confirmDetachBukti({{ $bd->id }})" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 flex-shrink-0" title="Lepas">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101"/></svg>
+                    </button>
+                </div>
+            </div>
+            @empty
+            <div class="bg-white rounded-xl border border-dashed border-slate-300 py-10 text-center">
+                <p class="text-sm text-slate-400 mb-2">Belum ada katalog bukti dokumen yang dilampirkan.</p>
+                <button wire:click="openBuktiAdd" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-white text-sm font-medium" style="background-color:#2451a8">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Lampirkan Katalog Bukti
                 </button>
             </div>
             @endforelse
@@ -444,6 +505,29 @@
                         </div>
                         @empty
                         <p class="text-xs text-slate-400">Belum ada landasan. Klik "Tambah" untuk menautkan dasar aturan/referensi.</p>
+                        @endforelse
+                    </div>
+                </div>
+
+                {{-- Klausul SNI ISO 21001:2018 --}}
+                <div class="pt-1">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-sm font-medium" style="color:#047857;">Klausul SNI ISO 21001:2018 <span class="text-xs font-normal text-slate-400">(mis. 7.1.2, 8.5.5)</span></label>
+                        <button type="button" wire:click="addKlausulIso21001" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-white" style="background:#059669;">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                            Tambah
+                        </button>
+                    </div>
+                    <div class="space-y-2">
+                        @forelse($klausulIso21001 as $idx => $kl)
+                        <div class="flex items-center gap-2" wire:key="iso-{{ $idx }}">
+                            <input wire:model="klausulIso21001.{{ $idx }}" type="text" placeholder="cth. 7.1.2" class="flex-1 min-w-0 px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono">
+                            <button type="button" wire:click="removeKlausulIso21001({{ $idx }})" class="p-1.5 text-slate-400 hover:text-red-500 flex-shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                        @empty
+                        <p class="text-xs text-slate-400">Belum ada klausul ISO 21001. Klik "Tambah" untuk menautkan.</p>
                         @endforelse
                     </div>
                 </div>
@@ -685,11 +769,50 @@
         </div>
     </div>
 
-    {{-- Delete Modals (3) --}}
+    {{-- ── Katalog Bukti Modal ── --}}
+    <div x-data x-show="$wire.showBuktiModal" x-transition.opacity
+         class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">
+        <div class="absolute inset-0 bg-black/50" @click="$wire.showBuktiModal = false"></div>
+        <div class="relative bg-white rounded-xl shadow-xl w-full max-w-lg" @click.stop>
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+                <h3 class="font-semibold text-slate-800">Lampirkan Katalog Bukti Dokumen</h3>
+                <button @click="$wire.showBuktiModal = false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form wire:submit="attachBukti" class="px-6 py-5 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Pilih Katalog Bukti <span class="text-red-500">*</span></label>
+                    <select wire:model="newBuktiKatalogId" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm @error('newBuktiKatalogId') border-red-400 @enderror">
+                        <option value="">-- Pilih Katalog Bukti --</option>
+                        @foreach($availableBuktiKatalog as $kat)
+                        <option value="{{ $kat->id }}">{{ $kat->kode }} — {{ \Illuminate\Support\Str::limit($kat->nama, 60) }}</option>
+                        @endforeach
+                    </select>
+                    @error('newBuktiKatalogId') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Catatan</label>
+                    <textarea wire:model="newBuktiCatatan" rows="2" placeholder="Keterangan tambahan..."
+                        class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm resize-none"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">
+                    <button type="button" @click="$wire.showBuktiModal = false" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium text-white rounded-lg" style="background-color:#2451a8" wire:loading.attr="disabled" wire:target="attachBukti">
+                        <span wire:loading.remove wire:target="attachBukti">Lampirkan</span>
+                        <span wire:loading wire:target="attachBukti">Menyimpan...</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- Delete Modals (4) --}}
     @foreach([
         ['key' => 'Pernyataan', 'show' => 'showDeletePernyataanModal', 'action' => 'deletePernyataan'],
         ['key' => 'Indikator',  'show' => 'showDeleteIndikatorModal',  'action' => 'deleteIndikator'],
         ['key' => 'Dokumen',    'show' => 'showDeleteDokumenModal',    'action' => 'detachDokumen'],
+        ['key' => 'Katalog Bukti', 'show' => 'showDeleteBuktiModal',   'action' => 'detachBukti'],
     ] as $modal)
     <div x-data x-show="$wire.{{ $modal['show'] }}" x-transition.opacity
          class="fixed inset-0 z-50 flex items-center justify-center p-4" style="display:none">

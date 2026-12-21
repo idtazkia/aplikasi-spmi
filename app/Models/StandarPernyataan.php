@@ -9,11 +9,12 @@ class StandarPernyataan extends Model
     protected $fillable = [
         'standar_mutu_id', 'urutan', 'klasifikasi',
         'audience', 'behavior', 'competence', 'degree',
-        'pernyataan_lengkap', 'landasan',
+        'pernyataan_lengkap', 'landasan', 'klausul_iso21001',
     ];
 
     protected $casts = [
-        'landasan' => 'array',
+        'landasan'         => 'array',
+        'klausul_iso21001' => 'array',
     ];
 
     /** Jenis landasan/referensi yang bisa dipilih. */
