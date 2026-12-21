@@ -59,6 +59,14 @@
         </div>
     </div>
 
+    {{-- Strategi Pencapaian / Pelaksanaan --}}
+    @if($standar->strategi_pencapaian)
+    <div class="bg-white rounded-xl border border-slate-200 px-5 py-4 mb-5" style="border-left:3px solid #f07820">
+        <span class="text-[10px] font-bold tracking-widest uppercase text-slate-400">Strategi Pencapaian / Pelaksanaan</span>
+        <div class="text-sm text-slate-700 mt-1.5 leading-relaxed" style="white-space:pre-line">{{ $standar->strategi_pencapaian }}</div>
+    </div>
+    @endif
+
     {{-- Pill tabs --}}
     @php
     $tabs = [
