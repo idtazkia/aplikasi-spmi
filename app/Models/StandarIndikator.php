@@ -38,6 +38,12 @@ class StandarIndikator extends Model
         return $this->belongsTo(StandarPernyataan::class, 'standar_pernyataan_id');
     }
 
+    /** Contoh bukti dokumen pemenuhan KHUSUS indikator ini (lebih presisi dari tautan di level Standar). */
+    public function buktiDokumens()
+    {
+        return $this->hasMany(StandarIndikatorBuktiDokumen::class);
+    }
+
     /** Unit PIC Pelaksanaan KHUSUS indikator ini (override; boleh >1). */
     public function picUnits()
     {

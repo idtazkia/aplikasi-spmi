@@ -8,6 +8,7 @@ use App\Models\ProgramStudi;
 use App\Models\StandarBuktiDokumen;
 use App\Models\StandarDokumenReferensi;
 use App\Models\StandarIndikator;
+use App\Models\StandarIndikatorBuktiDokumen;
 use App\Models\SasaranMutu;
 use App\Models\StandarMutu;
 use App\Models\StandarPernyataan;
@@ -57,6 +58,8 @@ class StandarShow extends Component
     public bool $showBuktiModal      = false;
     public ?int $newBuktiKatalogId   = null;
     public string $newBuktiCatatan   = '';
+    public ?int $buktiIndikatorId    = null; // null = lampirkan ke Standar; terisi = lampirkan khusus ke Indikator ini
+    public ?string $buktiIndikatorKode = null; // utk judul modal, saat buktiIndikatorId terisi
 
     // Delete modals
     public bool $showDeletePernyataanModal = false;
@@ -67,6 +70,7 @@ class StandarShow extends Component
     public ?int $deletingDokumenId = null;
     public bool $showDeleteBuktiModal = false;
     public ?int $deletingBuktiId = null;
+    public bool $deletingBuktiIsIndikator = false;
 
     public function mount(StandarMutu $standar): void
     {
@@ -365,10 +369,12 @@ class StandarShow extends Component
 
     // ─── Katalog Bukti Dokumen ───
 
-    public function openBuktiAdd(): void
+    public function openBuktiAdd(?int $indikatorId = null): void
     {
         $this->resetValidation();
         $this->reset(['newBuktiKatalogId', 'newBuktiCatatan']);
+        $this->buktiIndikatorId = $indikatorId;
+        $this->buktiIndikatorKode = $indikatorId ? StandarIndikator::find($indikatorId)?->kode : null;
         $this->showBuktiModal = true;
     }
 
@@ -378,6 +384,27 @@ class StandarShow extends Component
             'newBuktiKatalogId' => 'required|exists:bukti_dokumen_katalogs,id',
             'newBuktiCatatan'   => 'nullable|string|max:500',
         ]);
+
+        if ($this->buktiIndikatorId) {
+            $exists = StandarIndikatorBuktiDokumen::where('standar_indikator_id', $this->buktiIndikatorId)
+                ->where('bukti_dokumen_katalog_id', $this->newBuktiKatalogId)
+                ->exists();
+
+            if ($exists) {
+                session()->flash('error', 'Katalog bukti ini sudah terlampir pada indikator ini.');
+                return;
+            }
+
+            StandarIndikatorBuktiDokumen::create([
+                'standar_indikator_id'     => $this->buktiIndikatorId,
+                'bukti_dokumen_katalog_id' => $this->newBuktiKatalogId,
+                'catatan'                  => $this->newBuktiCatatan ?: null,
+            ]);
+
+            session()->flash('success', 'Katalog bukti berhasil dilampirkan ke indikator.');
+            $this->showBuktiModal = false;
+            return;
+        }
 
         $exists = StandarBuktiDokumen::where('standar_mutu_id', $this->standar->id)
             ->where('bukti_dokumen_katalog_id', $this->newBuktiKatalogId)
@@ -398,20 +425,26 @@ class StandarShow extends Component
         $this->showBuktiModal = false;
     }
 
-    public function confirmDetachBukti(int $id): void
+    public function confirmDetachBukti(int $id, bool $isIndikator = false): void
     {
         $this->deletingBuktiId = $id;
+        $this->deletingBuktiIsIndikator = $isIndikator;
         $this->showDeleteBuktiModal = true;
     }
 
     public function detachBukti(): void
     {
         if ($this->deletingBuktiId) {
-            StandarBuktiDokumen::findOrFail($this->deletingBuktiId)->delete();
+            if ($this->deletingBuktiIsIndikator) {
+                StandarIndikatorBuktiDokumen::findOrFail($this->deletingBuktiId)->delete();
+            } else {
+                StandarBuktiDokumen::findOrFail($this->deletingBuktiId)->delete();
+            }
             session()->flash('success', 'Katalog bukti dilepas.');
         }
         $this->showDeleteBuktiModal = false;
         $this->deletingBuktiId = null;
+        $this->deletingBuktiIsIndikator = false;
     }
 
     public function render(): \Illuminate\View\View
@@ -421,6 +454,7 @@ class StandarShow extends Component
             'pernyataans.indikators.standarMutu.picPelaksanaan',
             'indikators.picUnits',
             'indikators.pernyataan',
+            'indikators.buktiDokumens.katalog',
             'picPelaksanaan',
             'dokumenReferensis.document',
             'buktiDokumens.katalog',

@@ -209,6 +209,18 @@
                     @if($i->strategi)
                     <p class="text-xs text-slate-500 mt-1.5"><strong>Strategi:</strong> {{ $i->strategi }}</p>
                     @endif
+                    <div class="mt-2 flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[10px] font-bold tracking-widest uppercase text-slate-400">Bukti:</span>
+                        @forelse($i->buktiDokumens as $ibd)
+                        <span class="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-md text-[11px] font-mono bg-emerald-50 text-emerald-700 border border-emerald-100" title="{{ $ibd->katalog?->nama }}">
+                            {{ $ibd->katalog?->kode }}
+                            <button type="button" wire:click="confirmDetachBukti({{ $ibd->id }}, true)" class="text-emerald-400 hover:text-red-500 leading-none">&times;</button>
+                        </span>
+                        @empty
+                        <span class="text-[11px] text-slate-300 italic">belum ada</span>
+                        @endforelse
+                        <button type="button" wire:click="openBuktiAdd({{ $i->id }})" class="text-[11px] px-1.5 py-0.5 rounded-md text-blue-600 hover:bg-blue-50 font-medium">+ Tambah</button>
+                    </div>
                 </div>
                 <div class="flex items-center gap-1 flex-shrink-0">
                     <button wire:click="openIndikatorEdit({{ $i->id }})" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50">
@@ -775,7 +787,12 @@
         <div class="absolute inset-0 bg-black/50" @click="$wire.showBuktiModal = false"></div>
         <div class="relative bg-white rounded-xl shadow-xl w-full max-w-lg" @click.stop>
             <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
-                <h3 class="font-semibold text-slate-800">Lampirkan Katalog Bukti Dokumen</h3>
+                <div>
+                    <h3 class="font-semibold text-slate-800">Lampirkan Katalog Bukti Dokumen</h3>
+                    @if($buktiIndikatorId)
+                    <p class="text-xs text-slate-400 mt-0.5">Khusus utk indikator <span class="font-mono">{{ $buktiIndikatorKode }}</span>, bukan utk seluruh standar</p>
+                    @endif
+                </div>
                 <button @click="$wire.showBuktiModal = false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
