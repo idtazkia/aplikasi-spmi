@@ -63,7 +63,18 @@
     @if($standar->strategi_pencapaian)
     <div class="bg-white rounded-xl border border-slate-200 px-5 py-4 mb-5" style="border-left:3px solid #f07820">
         <span class="text-[10px] font-bold tracking-widest uppercase text-slate-400">Strategi Pencapaian / Pelaksanaan</span>
-        <div class="text-sm text-slate-700 mt-1.5 leading-relaxed" style="white-space:pre-line">{{ $standar->strategi_pencapaian }}</div>
+        <div class="text-sm text-slate-700 mt-1.5 leading-relaxed">
+            @foreach(explode("\n", $standar->strategi_pencapaian) as $line)
+                @php
+                    $trimmed = trim($line);
+                @endphp
+                @if(preg_match('/^==\s*(.+?)\s*==$/', $trimmed, $m))
+                <div class="mt-3 mb-1 text-xs font-bold uppercase tracking-wide first:mt-0" style="color:#f07820">{{ $m[1] }}</div>
+                @elseif($trimmed !== '')
+                <div>{{ $line }}</div>
+                @endif
+            @endforeach
+        </div>
     </div>
     @endif
 

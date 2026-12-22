@@ -8,68 +8,76 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Impor Strategi Pelaksanaan (kolom P, naskah Standar Mutu TA 2026/2027) ke
- * StandarMutu::strategi_pencapaian — digabung per Kode Standar (bukan per
- * indikator, krn baris butir LAM di Excel tak bisa dipetakan aman 1:1 ke
- * Indikator aplikasi). Merge aditif: butir yang sudah ada (mis. isian manual
- * sebelumnya) dipertahankan, cuma butir baru yang ditambahkan & dinomori ulang.
+ * StandarMutu::strategi_pencapaian — dikelompokkan per instrumen sumber
+ * (UIT/TIP/KPI/HES/FEBS), BUKAN digabung rata jadi satu daftar panjang,
+ * supaya standar yang dipakai lintas prodi (mis. standar universitas) tetap
+ * terbaca jelas asal tiap butirnya. Setiap kelompok ditandai header "== Label =="
+ * yang di-render khusus oleh view (lihat standar-show.blade.php).
+ *
+ * PENTING: seeder ini OVERWRITE penuh (deterministik), bukan merge-parse teks
+ * lama — supaya idempoten tanpa bergantung pada regex pem-parse teks berisiko.
+ * Isian manual yang sudah ada SEBELUM Excel diimpor (hanya TAZ-PDK.SM.01)
+ * di-hardcode di self::LEGACY_PREAMBLE agar tidak hilang, ditaruh di awal
+ * tanpa header kelompok. Jangan jalankan ulang seeder ini setelah ada
+ * revisi manual baru pada strategi_pencapaian via alur Revisi Standar,
+ * krn akan tertimpa balik ke versi hasil impor ini.
  */
 class StandarStrategiPencapaianSeeder extends Seeder
 {
+    private const LEGACY_PREAMBLE = [
+        'TAZ-PDK.SM.01' => [
+            'Melakukan kajian dan sosialisasi berbagai regulasi yang terkait dengan Standar Nasional Pendidikan Tinggi (SN-Dikti), Kerangka Kualifikasi Nasional Indonesia, dan Standar Luaran Pendidikan, serta memantau perubahannya secara berkala.',
+            'Meningkatkan pemahaman pimpinan pada tingkat universitas, fakultas, dan program studi, serta dosen terhadap visi, misi, dan tujuan universitas, Fakultas, dan Program Studi sehingga mereka mampu merefleksikan dan mengimplementasikan ke dalam rumusan kompetensi mahasiswa.',
+            'Meningkatkan pemahaman pimpinan pada tingkat universitas, fakultas, dan program studi, serta dosen terhadap visi, misi, dan tujuan universitas, Fakultas, dan Program Studi sehingga mereka mampu merefleksikan dan mengimplementasikan ke dalam rumusan kompetensi mahasiswa.',
+            'Memfasilitasi pimpinan fakultas, prodi, dan dosen aktif dalam asosiasi profesi.',
+            'Membina hubungan dengan pemerintah, dunia usaha, industri, dan kelompok ahli.',
+            'Mengundang narasumber luar kampus dan menyelenggarakan workshop/seminar.',
+            'Peningkatan pemahaman visi, misi, dan tujuan.',
+            'Studi banding dan benchmarking ke perguruan tinggi lain.',
+            'Mengundang narasumber dan menyelenggarakan workshop/seminar penyusunan kompetensi lulusan dan kurikulum.',
+            'Kajian dan sosialisasi regulasi SKPI dan Standar Luaran Pendidikan.',
+            'Workshop dan diseminasi penyusunan SKPI.',
+            'Menjajagi kerjasama dengan asosiasi profesi untuk penerbitan Sertifikat Kompetensi.',
+        ],
+    ];
+
     public function run(): void
     {
         $map = json_decode(file_get_contents(__DIR__.'/data/standar_strategi_pencapaian_2026_2027.json'), true);
 
         DB::transaction(function () use ($map) {
-            foreach ($map as $kode => $items) {
+            foreach ($map as $kode => $groups) {
                 $standar = StandarMutu::where('kode', $kode)->first();
                 if (! $standar) {
                     $this->command?->warn("Kode standar tidak ditemukan, dilewati: {$kode}");
                     continue;
                 }
 
-                $existing = $this->parseNumberedItems($standar->strategi_pencapaian);
-                $existingLower = array_map(fn ($t) => mb_strtolower(trim($t)), $existing);
+                $lines = [];
+                foreach (self::LEGACY_PREAMBLE[$kode] ?? [] as $i => $item) {
+                    $lines[] = ($i + 1).') '.$item;
+                }
 
-                $merged = $existing;
-                foreach ($items as $item) {
-                    if (! in_array(mb_strtolower(trim($item)), $existingLower, true)) {
-                        $merged[] = $item;
-                        $existingLower[] = mb_strtolower(trim($item));
+                foreach ($groups as $label => $items) {
+                    if (empty($items)) {
+                        continue;
+                    }
+                    if (! empty($lines)) {
+                        $lines[] = '';
+                    }
+                    $lines[] = "== {$label} ==";
+                    foreach (array_values($items) as $i => $item) {
+                        $lines[] = ($i + 1).') '.$item;
                     }
                 }
 
-                $new = $this->formatNumbered($merged);
+                $new = trim(implode("\n", $lines));
+
                 if ($new !== ($standar->strategi_pencapaian ?? '')) {
                     $standar->strategi_pencapaian = $new;
                     $standar->save();
                 }
             }
         });
-    }
-
-    private function parseNumberedItems(?string $text): array
-    {
-        if (! $text) {
-            return [];
-        }
-        $text = trim($text);
-        // Potong HANYA di awal baris (newline diikuti "N) "), supaya pola "N)" yang kebetulan
-        // ada DI DALAM isi butir (mis. singkatan "SWOT WO-1)") tidak ikut terpotong jadi butir baru.
-        $parts = preg_split('/\n(?=\d+\)\s)/', $text);
-
-        return array_values(array_filter(array_map(
-            fn ($p) => trim(preg_replace('/^\d+\)\s*/', '', trim($p))),
-            $parts
-        )));
-    }
-
-    private function formatNumbered(array $items): string
-    {
-        $lines = [];
-        foreach (array_values($items) as $i => $item) {
-            $lines[] = ($i + 1).') '.$item;
-        }
-
-        return implode("\n", $lines);
     }
 }
