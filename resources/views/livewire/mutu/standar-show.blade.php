@@ -59,29 +59,12 @@
         </div>
     </div>
 
-    {{-- Strategi Pencapaian / Pelaksanaan --}}
-    @if($standar->strategi_pencapaian)
-    <div class="bg-white rounded-xl border border-slate-200 px-5 py-4 mb-5" style="border-left:3px solid #f07820">
-        <span class="text-[10px] font-bold tracking-widest uppercase text-slate-400">Strategi Pencapaian / Pelaksanaan</span>
-        <div class="text-sm text-slate-700 mt-1.5 leading-relaxed">
-            @foreach(explode("\n", $standar->strategi_pencapaian) as $line)
-                @php
-                    $trimmed = trim($line);
-                @endphp
-                @if(preg_match('/^==\s*(.+?)\s*==$/', $trimmed, $m))
-                <div class="mt-3 mb-1 text-xs font-bold uppercase tracking-wide first:mt-0" style="color:#f07820">{{ $m[1] }}</div>
-                @elseif($trimmed !== '')
-                <div>{{ $line }}</div>
-                @endif
-            @endforeach
-        </div>
-    </div>
-    @endif
-
     {{-- Pill tabs --}}
     @php
+    $strategiCount = $standar->strategi_pencapaian ? preg_match_all('/^\d+\)/m', $standar->strategi_pencapaian) : 0;
     $tabs = [
         'pernyataan' => ['label' => 'Pernyataan ABCD', 'count' => $standar->pernyataans->count()],
+        'strategi'   => ['label' => 'Strategi Pencapaian', 'count' => $strategiCount],
         'indikator'  => ['label' => 'Indikator', 'count' => $standar->indikators->count()],
         'dokumen'    => ['label' => 'Dokumen Referensi', 'count' => $standar->dokumenReferensis->count()],
         'bukti'      => ['label' => 'Katalog Bukti Dokumen', 'count' => $standar->buktiDokumens->count()],
@@ -184,6 +167,33 @@
             </div>
             @endforelse
         </div>
+    </div>
+    @endif
+
+    {{-- Tab: Strategi Pencapaian / Pelaksanaan --}}
+    @if($activeTab === 'strategi')
+    <div>
+        <p class="text-sm text-slate-500 mb-3">Strategi pelaksanaan standar ini, dikelompokkan per instrumen akreditasi sumbernya.</p>
+        @if($standar->strategi_pencapaian)
+        <div class="bg-white rounded-xl border border-slate-200 px-5 py-4" style="border-left:3px solid #f07820">
+            <div class="text-sm text-slate-700 leading-relaxed">
+                @foreach(explode("\n", $standar->strategi_pencapaian) as $line)
+                    @php
+                        $trimmed = trim($line);
+                    @endphp
+                    @if(preg_match('/^==\s*(.+?)\s*==$/', $trimmed, $m))
+                    <div class="mt-3 mb-1 text-xs font-bold uppercase tracking-wide first:mt-0" style="color:#f07820">{{ $m[1] }}</div>
+                    @elseif($trimmed !== '')
+                    <div>{{ $line }}</div>
+                    @endif
+                @endforeach
+            </div>
+        </div>
+        @else
+        <div class="bg-white rounded-xl border border-dashed border-slate-300 py-10 text-center">
+            <p class="text-sm text-slate-400">Belum ada strategi pencapaian untuk standar ini.</p>
+        </div>
+        @endif
     </div>
     @endif
 
