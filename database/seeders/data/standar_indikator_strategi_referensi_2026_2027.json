@@ -1,0 +1,68 @@
+{
+  "TAZ-PDK.SM.03-IK08": {
+    "strategi": "Target penerimaan mahasiswa (ADS) diselaraskan dengan rencana rekrutmen dosen (SDM); pemantauan per semester.",
+    "referensi": [
+      {"jenis": "LAM", "rincian": "LKPT Tabel II-1.A.1"}
+    ]
+  },
+  "TAZ-TPK.SM.01-IK03": {
+    "strategi": "Mutakhirkan uraian tugas dan SOP berformat ISO 21001; rapat koordinasi bulanan bernotulen; susun dan publikasikan laporan kinerja tahunan; evaluasi kepuasan layanan tata kelola; unggah bukti dan capaian ke spmi.tazkia.ac.id/monev.",
+    "referensi": [
+      {"jenis": "LAM", "rincian": "LAMSPAK-14"},
+      {"jenis": "Permendiktisaintek", "rincian": "39/2025 jo. 10/2026"}
+    ]
+  },
+  "TAZ-TPK.SM.01-IK06": {
+    "strategi": "Peraturan Rektor Kode Etik; SK Komisi Etik.",
+    "referensi": [
+      {"jenis": "Permendiktisaintek", "rincian": "39/2025 Pasal 14 ayat (2), Pasal 37 ayat (3)"},
+      {"jenis": "BAN-PT", "rincian": "Peraturan BAN-PT 27/2024"},
+      {"jenis": "Statuta", "rincian": "Statuta 2025 Pasal 34"}
+    ]
+  },
+  "TAZ-TPK.SM.02-IK05": {
+    "strategi": "Inventarisasi SOP per unit; konversi ke template SOP 21001 Tazkia.",
+    "referensi": [
+      {"jenis": "Permendiktisaintek", "rincian": "39/2025"},
+      {"jenis": "BAN-PT", "rincian": "Peraturan BAN-PT 3/2019 (APT 3.0 kriteria 2)"},
+      {"jenis": "BAN-PT", "rincian": "Peraturan BAN-PT 27/2024"}
+    ]
+  },
+  "TAZ-TPK.SM.02-IK07": {
+    "strategi": "Inventarisasi SOP per unit; konversi ke template SOP 21001 Tazkia.",
+    "referensi": [
+      {"jenis": "Permendiktisaintek", "rincian": "39/2025"},
+      {"jenis": "BAN-PT", "rincian": "Peraturan BAN-PT 3/2019 (APT 3.0 kriteria 2)"},
+      {"jenis": "BAN-PT", "rincian": "Peraturan BAN-PT 27/2024"}
+    ]
+  },
+  "TAZ-KEU.SM.01-IK06": {
+    "strategi": "Jadwal audit tahunan; publikasi di tazkia.ac.id.",
+    "referensi": [
+      {"jenis": "Permendiktisaintek", "rincian": "39/2025"},
+      {"jenis": "BAN-PT", "rincian": "Peraturan BAN-PT 27/2024"},
+      {"jenis": "UU", "rincian": "16/2001 Pasal 52"},
+      {"jenis": "Lainnya", "rincian": "Permendikbud 7/2020 Pasal 11 huruf f1–f2"}
+    ]
+  },
+  "TAZ-SDM.SM.01-IK04": {
+    "strategi": "Rekrutmen dosen tetap bersama SDM; mutakhirkan homebase dan penugasan di PDDikti; pantau rasio dosen–mahasiswa setiap semester; unggah bukti dan capaian ke spmi.tazkia.ac.id/monev.",
+    "referensi": [
+      {"jenis": "LAM", "rincian": "LAMSPAK-14"},
+      {"jenis": "Permendiktisaintek", "rincian": "39/2025 jo. 10/2026"}
+    ]
+  },
+  "TAZ-SDM.SM.01-IK07": {
+    "strategi": "Program kerja Renstra T8.4; dipantau semesteran oleh PIC dan dilaporkan di spmi.tazkia.ac.id/monev.",
+    "referensi": [
+      {"jenis": "Renstra Fakultas", "rincian": "Renstra FTAR 2025–2029 v1.2 (Revisi 2) Bab V"},
+      {"jenis": "Renstra Fakultas", "rincian": "Sasaran Strategis SS-8.4"}
+    ]
+  },
+  "TAZ-MHS.SM.01-IK03": {
+    "strategi": "Unit konseling; kerja sama klinik; layanan disabilitas.",
+    "referensi": [
+      {"jenis": "Permendiktisaintek", "rincian": "39/2025 Pasal 37 ayat (2)–(3), Pasal 38 ayat (1)–(3)"}
+    ]
+  }
+}
