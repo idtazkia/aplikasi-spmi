@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class StandarIndikator extends Model
 {
     protected $fillable = [
-        'standar_mutu_id', 'standar_pernyataan_id', 'kode', 'klasifikasi', 'nama', 'formula', 'satuan', 'tipe_satuan',
+        'standar_mutu_id', 'standar_pernyataan_id', 'tahun', 'kode', 'klasifikasi', 'nama', 'formula', 'satuan', 'tipe_satuan',
         'jenis_capaian', 'target_teks', 'strategi', 'referensi',
         'baseline', 'target', 'jenis_target', 'target_min', 'target_max',
         'frekuensi', 'urutan',

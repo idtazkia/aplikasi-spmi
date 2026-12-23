@@ -54,8 +54,14 @@ class Monitoring extends Component
         $indPic = DB::table('standar_indikator_pics')->get(['standar_indikator_id', 'unit_kerja_id'])
             ->groupBy('standar_indikator_id')->map(fn ($g) => $g->pluck('unit_kerja_id')->all());
 
+        // Edisi Indikator sesuai tahun akademik periode terpilih (lihat catatan yang sama
+        // di Monev\Pelaksanaan\Form::edisiIndikatorTahun) — supaya "total/expected" tak
+        // dobel ikut-ikutan edisi lama+baru.
+        $tsMulai = $this->periode ? MonevPeriode::find($this->periode)?->tahunAkademik?->tahun_mulai : null;
+        $edisiTahun = ($tsMulai !== null && $tsMulai >= 2026) ? 2026 : 2025;
+
         // Indikator dari standar yang MASIH ADA → resolusi PIC EFEKTIF per indikator.
-        $indikators = StandarIndikator::whereHas('standarMutu')->get(['id', 'standar_mutu_id']);
+        $indikators = StandarIndikator::whereHas('standarMutu')->where('tahun', $edisiTahun)->get(['id', 'standar_mutu_id']);
         $indPerUnit = [];      // unit => [indikator id,...]
         $standarPerUnit = [];  // unit => set(standar id)
         foreach ($indikators as $ind) {

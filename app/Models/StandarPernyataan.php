@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class StandarPernyataan extends Model
 {
     protected $fillable = [
-        'standar_mutu_id', 'urutan', 'klasifikasi',
+        'standar_mutu_id', 'tahun', 'urutan', 'klasifikasi',
         'audience', 'behavior', 'competence', 'degree',
         'pernyataan_lengkap', 'landasan', 'klausul_iso21001',
     ];

@@ -127,8 +127,13 @@ class ReportController extends Controller
         $rekap = ['total' => 0, 'memenuhi' => 0, 'melampaui' => 0, 'belum_memenuhi' => 0, 'menyimpang' => 0, 'belum_dinilai' => 0, 'belum_diisi' => 0];
         $sumPersen = 0; $countPersen = 0;
 
+        // Edisi Indikator sesuai tahun akademik periode ini (lihat catatan yang sama di
+        // Monev\Pelaksanaan\Form::edisiIndikatorTahun) — biar laporan konsisten dgn "Monitoring Pengisian".
+        $tsMulai = $periode->tahunAkademik?->tahun_mulai;
+        $edisiTahun = ($tsMulai !== null && $tsMulai >= 2026) ? 2026 : 2025;
+
         foreach ($units as $u) {
-            $indikators = \App\Models\StandarIndikator::forPicUnit($u->id)->with('standarMutu')->orderBy('urutan')->get();
+            $indikators = \App\Models\StandarIndikator::forPicUnit($u->id)->where('tahun', $edisiTahun)->with('standarMutu')->orderBy('urutan')->get();
             if ($indikators->isEmpty()) continue;
 
             $monevEntries = MonevPelaksanaan::where('monev_periode_id', $periode->id)
@@ -1650,11 +1655,14 @@ class ReportController extends Controller
             $q->where('kategori', $kategori);
         }
 
+        // Edisi 2026 (konsolidasi butir instrumen akreditasi dari Excel) menggantikan
+        // edisi 2025 di katalog ini; lihat catatan yang sama di
+        // Monev\Pelaksanaan\Form::edisiIndikatorTahun.
         return $q->with([
-                'pernyataans' => fn ($q) => $q->orderBy('urutan'),
+                'pernyataans' => fn ($q) => $q->where('tahun', 2026)->orderBy('urutan'),
                 'pernyataans.indikators' => fn ($q) => $q->orderBy('urutan'),
                 'pernyataans.indikators.picUnits',
-                'indikators' => fn ($q) => $q->orderBy('urutan'),
+                'indikators' => fn ($q) => $q->where('tahun', 2026)->orderBy('urutan'),
                 'indikators.picUnits',
                 'picPelaksanaan',
                 'unitKerja',

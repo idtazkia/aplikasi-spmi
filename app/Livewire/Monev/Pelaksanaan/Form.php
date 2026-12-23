@@ -187,6 +187,18 @@ class Form extends Component
         return MonevPeriode::find($this->monev_periode_id)?->tahunAkademik?->tahun_mulai;
     }
 
+    /**
+     * Edisi Pernyataan/Indikator yang dipakai periode Monev ini: periode TA 2026/2027
+     * ke atas memakai edisi 2026 (konsolidasi butir instrumen akreditasi dari Excel),
+     * periode lama tetap memakai edisi 2025 (hand-authored, dipakai sejak awal).
+     * Data lama TIDAK dihapus — cuma tidak lagi ditawarkan sebagai pilihan baru.
+     */
+    private function edisiIndikatorTahun(): int
+    {
+        $tsMulai = MonevPeriode::find($this->monev_periode_id)?->tahunAkademik?->tahun_mulai;
+        return ($tsMulai !== null && $tsMulai >= 2026) ? 2026 : 2025;
+    }
+
     public function lkpsTersedia(): bool
     {
         $prodi = $this->lkpsProdi();
@@ -469,14 +481,17 @@ class Form extends Component
             $ids = array_map('intval', auth()->user()->accessibleUnitIds() ?? []);
             $unitKerjas = $unitKerjas->whereIn('id', $ids)->values();
         }
+        // Edisi Pernyataan/Indikator sesuai tahun akademik periode Monev yang sedang diisi.
+        $edisiTahun = $this->edisiIndikatorTahun();
         // Standar Mutu stabil yang punya ≥1 indikator dengan PIC EFEKTIF Pelaksanaan = unit pelapor.
         $standars = StandarMutu::query()
-            ->when($this->unit_kerja_id, fn($q) => $q->whereHas('indikators', fn($i) => $i->forPicUnit((int) $this->unit_kerja_id)))
+            ->when($this->unit_kerja_id, fn($q) => $q->whereHas('indikators', fn($i) => $i->where('tahun', $edisiTahun)->forPicUnit((int) $this->unit_kerja_id)))
             ->when(!$this->unit_kerja_id, fn($q) => $q->whereRaw('1=0'))
             ->orderBy('kategori')->orderBy('urutan')->get();
-        // Hanya indikator standar terpilih yang unit pelapor jadi PIC efektifnya.
+        // Hanya indikator standar terpilih (edisi sesuai periode) yang unit pelapor jadi PIC efektifnya.
         $indikators = ($this->standar_mutu_id && $this->unit_kerja_id)
             ? \App\Models\StandarIndikator::where('standar_mutu_id', $this->standar_mutu_id)
+                ->where('tahun', $edisiTahun)
                 ->forPicUnit((int) $this->unit_kerja_id)->orderBy('urutan')->get()
             : collect();
         // Pustaka dokumen untuk "Pilih dari Dokumen" (dokumen non-bukti yang sudah ada).

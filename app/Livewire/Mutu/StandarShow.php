@@ -159,6 +159,7 @@ class StandarShow extends Component
             session()->flash('success', 'Pernyataan berhasil diperbarui.');
         } else {
             $data['standar_mutu_id'] = $this->standar->id;
+            $data['tahun'] = $this->standar->indikators()->where('tahun', 2026)->exists() ? 2026 : 2025;
             $data['urutan'] = ($this->standar->pernyataans()->max('urutan') ?? 0) + 1;
             StandarPernyataan::create($data);
             session()->flash('success', 'Pernyataan berhasil ditambahkan.');
@@ -285,6 +286,7 @@ class StandarShow extends Component
             session()->flash('success', 'Indikator berhasil diperbarui.');
         } else {
             $data['standar_mutu_id'] = $this->standar->id;
+            $data['tahun'] = $this->standar->indikators()->where('tahun', 2026)->exists() ? 2026 : 2025;
             $data['urutan'] = ($this->standar->indikators()->max('urutan') ?? 0) + 1;
             $ind = StandarIndikator::create($data);
             session()->flash('success', 'Indikator berhasil ditambahkan.');
@@ -449,9 +451,17 @@ class StandarShow extends Component
 
     public function render(): \Illuminate\View\View
     {
+        // Edisi Pernyataan/Indikator yang ditampilkan: edisi terbaru (2026, konsolidasi
+        // butir instrumen akreditasi dari Excel) kalau standar ini sudah punya, kalau
+        // belum fallback ke edisi lama (2025). Data edisi lama tetap ada di database,
+        // cuma tidak ikut ditampilkan di sini supaya tak bercampur dgn yang baru.
+        $edisi = $this->standar->indikators()->where('tahun', 2026)->exists() ? 2026 : 2025;
+
         $this->standar->load([
+            'pernyataans' => fn ($q) => $q->where('tahun', $edisi),
             'pernyataans.indikators.picUnits',
             'pernyataans.indikators.standarMutu.picPelaksanaan',
+            'indikators' => fn ($q) => $q->where('tahun', $edisi),
             'indikators.picUnits',
             'indikators.pernyataan',
             'indikators.buktiDokumens.katalog',

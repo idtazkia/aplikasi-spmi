@@ -233,11 +233,17 @@ class Show extends Component
     {
         abort_unless(auth()->user()->canConductAmi($this->jadwal), 403);
         if (! $this->activeStandarId) return;
-        $standar = StandarMutu::with('indikators')->find($this->activeStandarId);
+        $standar = StandarMutu::find($this->activeStandarId);
         if (! $standar) return;
 
+        // Edisi Indikator sesuai tahun akademik periode AMI ini (lihat catatan yang sama
+        // di Monev\Pelaksanaan\Form::edisiIndikatorTahun) — supaya tak dobel lama+baru.
+        $tsMulai = $this->jadwal->periode?->tahunAkademik?->tahun_mulai;
+        $edisiTahun = ($tsMulai !== null && $tsMulai >= 2026) ? 2026 : 2025;
+        $indikators = $standar->indikators()->where('tahun', $edisiTahun)->orderBy('urutan')->get();
+
         $count = 0;
-        foreach ($standar->indikators as $i => $ind) {
+        foreach ($indikators as $i => $ind) {
             // Skip kalau sudah ada
             $exists = AmiChecklist::where('ami_jadwal_id', $this->jadwal->id)
                 ->where('standar_indikator_id', $ind->id)
